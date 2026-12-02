@@ -295,6 +295,35 @@ closure claim never overrides that re-read):
   The canonical [change-feed reference](https://github.com/tvaron3/cosmosdb-design-docs/blob/224841039b00500f72c19f1339fcd5f78b3fec0e/src/content/docs/12-change-feed.mdx#evidence-limits-and-original-chapter)
   explicitly limits cross-SDK/merge inferences; the .NET assertions, not those
   historical claims, establish these narrowly scoped mappings.
+- Emulator-test branch `035f61b103fb0008bad7e4467f4cefe68d7c43ea`,
+  [Azure/azure-cosmos-dotnet-v3#6241](https://github.com/Azure/azure-cosmos-dotnet-v3/pull/6241)
+  (unmerged, fork host `a7b9c26637e06b41fd16c22aead7ce646e8c489a`):
+  G-PART-007-1 remains **partially covered**, in-memory rank 1/risk 6.
+  `PartitionTopologyTests.IncrementalRefresh_AfterMerge_ProducesMergedRange`
+  asserts one warm range, two split ranges, then one full-keyspace EPK span;
+  the refresh reuses the split ETag in `If-None-Match` and drains 200 to 304.
+  Both parent IDs are asserted on the buffered response consumed by the SDK,
+  **not on the cached `PartitionKeyRange.Parents`** as the original acceptance
+  requires. `ContainerCore.GetFeedRangesAsync` at this revision projects cached
+  ranges to EPK spans only (lines 263-320); `CollectionRoutingMap.TryCombine`
+  retains incoming range objects (lines 221-251), but source reasoning does not
+  replace that missing assertion. The gap stays open without relaxing criteria.
+  The host returns the full current range set, not a delta; this does not verify
+  service-style delta-only paging. The canonical
+  [partitioning reference](https://github.com/tvaron3/cosmosdb-design-docs/blob/224841039b00500f72c19f1339fcd5f78b3fec0e/src/content/docs/04-partitioning.mdx#topology-changes-the-serving-entries)
+  distinguishes requested intervals from serving entries; these .NET-specific
+  cache conclusions come from the inspected source and assertions.
+  Head-bound local receipts passed Items host 28/28/shared 52/52, Reads host
+  15/15/shared 7/7, runner self-check 7/7 and ten focused loops (five Debug,
+  five preview Release), each 1/1. The fresh-client rebuild negative control
+  failed the expected prior-ETag assertion (actual null). Clean-head metadata,
+  manifests, restored source matching the branch, mutation diff and TRXs were
+  inspected and copied unchanged into this session's evidence folder.
+  The binary hash is recorded, not independently source-to-build attested.
+  Local evidence is E1: at `2026-12-02T23:33:12Z`, GitHub in-memory
+  [Items](https://github.com/Azure/azure-cosmos-dotnet-v3/runs/143872916152)
+  and [Reads](https://github.com/Azure/azure-cosmos-dotnet-v3/runs/143872922434)
+  checks were in progress; no completed passing CI receipt is recorded.
 - Unit branch `kushagrathapar-dotnet-unit-gap-tests` at
   `4540869a9a1b2c4806ab8064ab0baf79a3bc6e2a`: full coverage for 16 gaps
   (G-DIRECT-001-1, G-DIRECT-005-1, G-DIRECT-011-1, G-QUERY-003-1,

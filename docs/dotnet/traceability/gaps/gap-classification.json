@@ -20,11 +20,11 @@
         "Implement the proposed asserts and negative_control so the test fails without the behavior.",
         "Report the SDK PR and test ids back so this map can record V2 evidence; until then the gap stays open here."
       ],
-      "status": "5 (a) gaps await tests, in rank order: G-PART-007-1, G-BATCH-012-1, G-DIAG-002-1, G-DIAG-005-1, G-DIAG-001-2. Emulator-test branch 327a3c7e (host pin: fork 74ce3c84) fully covers G-CF-002-1, G-CF-001-2, G-CF-007-1, G-CF-007-2, G-CF-008-1 and B-SESSION-005-G1 (closed-on-branch). At b23e8944 (fork a7b9c266), inspected head-bound local receipts and assertions close G-CF-011-1 on branch; G-CF-008L-1 stays partially-covered in (c) because its test exercises only one lease, not the recorded multi-range scenario. G-DIAG-011-1 and G-QUERY-011-1 still await passing test evidence. All branch evidence is unmerged; there is no CI receipt for b23e8944.",
+      "status": "5 (a) gaps await complete coverage, in rank order: G-PART-007-1, G-BATCH-012-1, G-DIAG-002-1, G-DIAG-005-1, G-DIAG-001-2. Emulator-test branch 327a3c7e (host pin: fork 74ce3c84) fully covers G-CF-002-1, G-CF-001-2, G-CF-007-1, G-CF-007-2, G-CF-008-1 and B-SESSION-005-G1 (closed-on-branch). At b23e8944 (fork a7b9c266), inspected head-bound local receipts and assertions close G-CF-011-1 on branch; G-CF-008L-1 stays partially-covered in (c) because its test exercises only one lease, not the recorded multi-range scenario. At 035f61b1 (same fork), G-PART-007-1 stays partially-covered: local passes and the rebuild negative control verify conditional refresh, one returned EPK span and consumed response parents, but not cached PartitionKeyRange.Parents. The host returns a full set, not a delta. G-DIAG-011-1 and G-QUERY-011-1 still await passing test evidence. All branch evidence is unmerged. For 035f61b1, GitHub Items/Reads in-memory CI checks were in progress at 2026-12-02T23:33:12Z; no completed passing CI evidence is recorded.",
       "branch": {
         "repository": "Azure/azure-cosmos-dotnet-v3",
         "branch": "kushagrathapar-in-memory-emulator-gap-tests",
-        "commit": "b23e8944f2b036df83e8612e4be2ffb64ac2f1f5",
+        "commit": "035f61b103fb0008bad7e4467f4cefe68d7c43ea",
         "merged": false
       }
     },
@@ -8932,7 +8932,51 @@
       "concept_refs": [
         "cosmosdb-design-docs:src/content/docs/04-partitioning.mdx#topology-changes-the-serving-entries"
       ],
-      "notes": "Reclassified (c) -> inmemory after reading the emulator fix 8be02171 via gh (not run). Needs the in-memory host re-pinned past 13b9707 before the test can pass. Unit alternative remains: mock IStoreModel returning a merge page then 304.",
+      "notes": "Originally reclassified (c) -> inmemory after reading emulator fix 8be02171 via gh (not run). The inspected SDK test at 035f61b1 pins fork a7b9c266, beyond the RID and 304 fixes, and has head-bound local execution evidence. SDK PR Azure/azure-cosmos-dotnet-v3#6241 (https://github.com/Azure/azure-cosmos-dotnet-v3/pull/6241) is unmerged; this is evidence verification, not a PR review. ContainerCore.cs:263-320 force-refreshes the range cache and projects each cached range to FeedRangeEpk, dropping IDs and Parents. PartitionKeyRangeCache.cs:344-360 invokes TryCombine on the prior map; CollectionRoutingMap.cs:221-251 uses incoming Parents to retire old ranges and retains the incoming range objects. That source reasoning is not a test assertion of cached Parents. The observer buffers the same HTTP response before returning it to the SDK (EmulatorControlFixture.cs:303-316), so its parent assertions are on the consumed response, not the refreshed cache object. Preserve the original acceptance criteria, risk 6 and in-memory rank 1. The host returns the full current range set on a changed ETag, not a service-style delta; passing this scenario does not establish delta-only paging. Unit alternative remains: mock IStoreModel returning a merge delta page then 304 and inspect the resulting map.",
+      "branch_evidence": {
+        "repository": "Azure/azure-cosmos-dotnet-v3",
+        "branch": "kushagrathapar-in-memory-emulator-gap-tests",
+        "commit": "035f61b103fb0008bad7e4467f4cefe68d7c43ea",
+        "merged": false,
+        "coverage": "partial",
+        "remaining": "The recorded acceptance requires the refreshed map's merged PartitionKeyRange.Parents to contain both split children. The test only checks parents in the buffered consumed HTTP response; GetFeedRangesAsync exposes EPK spans, not cached parent metadata. Directly assert both prior IDs on the cached merged range before closure. Count/full bounds and the previous If-None-Match are now asserted through the public projection and observed requests. Separately retain the host fidelity boundary: full-set responses do not prove service-style delta-only paging.",
+        "run_evidence": "E1 inspected local receipts, not CI or a rerun here: session 8352f34d files/receipts-035f61b1 records clean SDK HEAD 035f61b103fb0008bad7e4467f4cefe68d7c43ea before and after runs. Items/Reads assigned and verified manifests bind that HEAD, Release/net6.0 and fork a7b9c26637e06b41fd16c22aead7ce646e8c489a; environment records macOS arm64, .NET SDK 9.0.321 and runtime 6.0.36. Items host.trx SHA256 e273837c670fd493d5ab7997d0480f008d6aaae58e58b08d2d43511ed256fb19 is 28/28 including this test Passed; Items verified-scenarios.json SHA256 daecfe11d2ab36e7342010b9fc65175118cea329450b035187222e20e7e6e9d1. Items shared 52/52, Reads host 15/15, Reads shared 7/7 and runner self-tests 7/7 also passed. Five Debug and five preview Release focused TRXs are 1/1 each. The fresh-client rebuild mutation diff and failure TRX SHA256 e2b528df6a38cd3f30ce9d2be99bdaaa7204dcd463dc5012d37c8a52d61cfeba fail the intended prior-ETag assertion (actual null), not a host setup assertion. Retained restored source SHA256 69980650bd3734ed48d694140d58838b8b6b73920e8252d0bf149de10b202e27 matches the exact branch file; receipt script records restoration and a final clean tree. An unchanged copy is preserved in mapping session files/part007-035f61b1/receipts-head-bound-035f61b1. Emulator source revision is environment-reported; binary SHA256 1aea729a0b0c92678d8a6e0cbe16ce9e1f70c4bb4d7ef01ce3cb40593b2b323f is recorded, not independently build-attested. GitHub in-memory Release Items (https://github.com/Azure/azure-cosmos-dotnet-v3/runs/143872916152) and Reads (https://github.com/Azure/azure-cosmos-dotnet-v3/runs/143872922434) checks were in progress at 2026-12-02T23:33:12Z; no completed passing CI receipt inspected and no E2 claim.",
+        "reported_by": "SDK emulator-test session, relayed by coordinator; branch assertions, observer, cache implementation, manifest, clean-head metadata, retained local run and mutation receipts independently read by this map",
+        "tests": [
+          {
+            "test_id": "Microsoft.Azure.Cosmos.InMemoryEmulatorTests::Microsoft.Azure.Cosmos.InMemoryEmulatorTests.PartitionTopologyTests.IncrementalRefresh_AfterMerge_ProducesMergedRange",
+            "file": "Microsoft.Azure.Cosmos/tests/Microsoft.Azure.Cosmos.InMemoryEmulatorTests/PartitionTopologyTests.cs",
+            "line": 159,
+            "end_line": 226,
+            "kind": "inmemory-emulator",
+            "categories": [
+              "InMemoryEmulator"
+            ],
+            "evidence_level": "V2",
+            "assertion_lines": [
+              163,
+              168,
+              170,
+              172,
+              182,
+              187,
+              188,
+              189,
+              190,
+              192,
+              193,
+              199,
+              200,
+              204,
+              213,
+              215,
+              216,
+              222
+            ],
+            "assertion_summary": "One warm client observes one range, then two after split, then one full [empty,FF) EPK span after merge. Split refresh uses the warm ETag; merge refresh uses the split ETag, begins with 200 and drains to 304. The consumed 200 response contains the merged ID, full bounds and both split-child parent IDs. Parents are parsed from observer.ResponseBody, not the cached map; these V2 assertions cover only that subset of the gap. Listed once in the Items host manifest (ci-scenarios.json:21); build-inmemory-emulator.yml:19 pins fork a7b9c266. Local execution is verified separately above; manifest registration is not CI execution."
+          }
+        ]
+      },
       "rank_in_class": 1
     },
     {
