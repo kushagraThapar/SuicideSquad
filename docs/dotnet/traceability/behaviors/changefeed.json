@@ -2189,8 +2189,8 @@
         {
           "gap_id": "G-CF-011-1",
           "severity": "high",
-          "summary": "All processor split tests read are mock-based. No PR test runs a processor across a real split or merge, and the merge path in PartitionSynchronizerCore (reusing the parent feed range with the last continuation) was not exercised by any test read.",
-          "suggested_test": "Unit with PartitionSynchronizerCore and a mocked range cache returning one overlapping range (merge): assert a lease is created for the parent EPK range with the last continuation and the parent is not deleted; fault-injection emulator test for split under a running processor."
+          "summary": "At the pinned SDK revision, no recorded processor test verifies lease handoff and delivery across a real split. PartitionSynchronizerCore merge handling has V2 unit evidence.",
+          "suggested_test": "Run a processor across a split and assert child-lease replacement, parent checkpoint handoff and delivery of all documents written before and after the split; retain the existing merge-unit coverage."
         }
       ],
       "peer_sdk_refs": []

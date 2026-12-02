@@ -215,7 +215,7 @@ assert. Each open gap gets the cheapest closure class that can fully close it:
 |---|---|---|
 | (a) `inmemory` | Test in `Microsoft.Azure.Cosmos.InMemoryEmulatorTests` using only host capabilities at the pin (Gateway mode, split/merge, multi-region, replication pause/resume, throttling, consistency) | 5 (4 partially covered) |
 | (b) `unit` | Unit test with mocks or fakes in `Microsoft.Azure.Cosmos.Tests` | 86 (58 partially covered) |
-| (c) `real-emulator-or-live` | Windows emulator, Direct mode, live or multi-region account; also gaps the in-memory host cannot reach yet | 14 (10 partially covered) |
+| (c) `real-emulator-or-live` | Windows emulator, Direct mode, live or multi-region account; also gaps the in-memory host cannot reach yet | 13 (9 partially covered) |
 | (d) `product-decision` | Expected behavior undecided, or a suspected product bug | 13 (3 suspected bugs) |
 
 Two gaps were closed by existing tests, spot-checked against the source:
@@ -223,8 +223,8 @@ GAP-REGION-001-a (`LocationCacheTests.VerifyRegionExcludedTest`, single-master
 write rows) and G-CF-007E-1
 (`ChangeFeedIteratorCore_OnRetriableCosmosException_HasMoreResults`).
 
-25 more gaps are `closed-on-branch` (see below), so
-2 + 25 + 5 + 86 + 14 + 13 = 145.
+26 more gaps are `closed-on-branch` (see below), so
+2 + 26 + 5 + 86 + 13 + 13 = 145.
 
 `inmemory` and `unit` gaps that still need work carry `rank_in_class` (risk
 score, then severity, then id) across all lanes. The extension re-ranked the
@@ -265,29 +265,33 @@ closure claim never overrides that re-read):
   tokens are sent). These depend on the fork host until its fixes land upstream.
 - Emulator-test branch `b23e8944f2b036df83e8612e4be2ffb64ac2f1f5`
   (fork host `a7b9c26637e06b41fd16c22aead7ce646e8c489a`):
-  `ProcessorHandlesRealSplitWithChildLeases` has V2 assertions for G-CF-011-1:
+  G-CF-011-1 is **closed on branch**, not at the SDK pin.
+  `ProcessorHandlesRealSplitWithChildLeases` has V2 assertions for it:
   all 60 IDs, two persisted child leases/no parent, parent 410/1002 and both
   child requests resuming the parent checkpoint. Zero replay is asserted only
   after a confirmed checkpoint, not as an exactly-once contract.
   `ExpiredLeaseIsTakenOverBySecondInstance` has V2 **single-lease** evidence
-  for G-CF-008L-1: long-expiration control retains A; short-expiration B takes
-  ownership within 10s and receives all 20 new IDs. It does not exercise the
-  recorded two-range/all-leases scenario, which remains open.
+  for G-CF-008L-1, which remains **partially covered** in class (c):
+  long-expiration control retains A; short-expiration B takes ownership within
+  10s and receives all 20 new IDs. It does not exercise the recorded
+  two-range/all-leases scenario, which remains open.
   Both methods are listed once in the branch's Items host CI manifest.
-- **Inspected local receipts, not CI:** Items host TRX passed 27/27, including
+- **Inspected head-bound local receipts, not CI:** Items host TRX passed 27/27, including
   both processor methods; Items shared passed 52/52, Reads host 15/15 and
-  Reads shared 7/7. The retained assigned/verified manifests record Release,
-  net6.0 and fork a7b9c266, but `sdkRevision` is **327a3c7e**, not b23e8944,
-  with no working-tree digest. These are passing local results with an
-  unresolved source-revision binding, not verified execution of the reviewed
-  head. Both processor gaps stay `partially-covered` in class (c); risk scores
-  remain 9 and 7. TRX and verified-manifest hashes are recorded in each gap.
-  The producing commands were `run_ci.py --group Items --results-directory
-  /tmp/cosmos-inmemory-items` and the equivalent Reads command. `/tmp` receipts
-  are ephemeral; their contents were inspected and copied into this mapping
-  session's evidence folder. Five Debug and five preview Release repetitions,
-  a 35/35 host-suite run, the no-split mutation, and the 2s-expiration control
-  mutation remain **reported only**, with no retained logs inspected.
+  Reads shared 7/7; the runner self-check passed 7/7. Assigned/verified
+  manifests record SDK `b23e8944`, Release/net6.0, and a7b9c266 as the
+  environment-supplied host source revision; the session recorded a clean SDK
+  worktree before and after the runs. The retained test-source SHA256 matches
+  the reviewed branch file. Ten processor loop TRXs (five Debug, five preview
+  Release) each passed 2/2. With the split removed, the test timed out waiting
+  for all 60 IDs and child leases; with patient expiration reduced to 2s, the
+  control failed because B-patient owned the lease instead of A. Both mutation
+  diffs and failure TRXs were inspected. The emulator binary SHA256 was recorded,
+  but its source-to-binary build provenance was not independently attested.
+  Receipt hashes and location are in each gap; the artifacts were copied into
+  this mapping session's evidence folder. The earlier parent-revision local
+  receipts do not bind the reviewed head, and the separately reported 35/35
+  host-suite run still has no inspected receipt. No CI run is claimed.
   The canonical [change-feed reference](https://github.com/tvaron3/cosmosdb-design-docs/blob/224841039b00500f72c19f1339fcd5f78b3fec0e/src/content/docs/12-change-feed.mdx#evidence-limits-and-original-chapter)
   explicitly limits cross-SDK/merge inferences; the .NET assertions, not those
   historical claims, establish these narrowly scoped mappings.
@@ -328,10 +332,13 @@ recheck each gap's status.
 reference by id; `validate.py` rejects an `inmemory` gap that references one.
 
 - EMU-RID-METADATA-404: RID-addressed collection and pkranges reads return
-  404, so change feed fails with "Stale cache for rid" and session tokens are
-  never sent. Blocks nine gaps, now class (c): G-CF-001-2, G-CF-002-1,
+  404 at the original host pin, so change feed fails with "Stale cache for rid"
+  and session tokens are never sent. This initially blocked nine gaps:
+  G-CF-001-2, G-CF-002-1,
   G-CF-002-2, G-CF-007-1, G-CF-007-2, G-CF-008-1, G-CF-008L-1, G-CF-011-1,
-  B-SESSION-005-G1. Unblocking needs RID-addressed reads in the host.
+  B-SESSION-005-G1. Seven are now closed on an SDK branch with passing evidence
+  against the fork; the original host pin remains affected. G-CF-002-2 and
+  G-CF-008L-1 remain open.
 - EMU-NO-FAILOVER: no region-offline or failover routes (GAP-REGION-002-a,
   GAP-RETRY-002-a, GAP-RETRY-004-a stay unit).
 - EMU-GATEWAY-ONLY: no Direct endpoint (GAP-016-a, GAP-RETRY-002-b,
@@ -350,9 +357,9 @@ own; gaps close only on passing .NET test evidence.
   `x-ms-item-count`; tagged on the 8 change feed gaps).
 - a7b9c266: EMU-EMPTY-QUERY-ENGINE-CONFIG (the account read returned
   `queryEngineConfiguration: "{}"`, so every SQL query failed in the .NET SDK).
-  G-CF-011-1, G-CF-008L-1, G-DIAG-011-1 and G-QUERY-011-1 are unblocked by
-  this but stay (c) until tests pass; G-QUERY-011-1 is also blocked by
-  EMU-QUERY-OFFSET-CONTINUATION.
+  G-CF-011-1 is closed on the SDK branch using this fork. G-CF-008L-1 retains
+  a multi-range gap; G-DIAG-011-1 and G-QUERY-011-1 still await test evidence.
+  G-QUERY-011-1 is also blocked by EMU-QUERY-OFFSET-CONTINUATION.
 - Still open: EMU-SPLIT-1007-SURFACED (fidelity, host 74ce3c84). During a
   manual split the host returns 410/1007 to Gateway-mode clients, while the
   real Gateway retries 1007 internally with a range refresh

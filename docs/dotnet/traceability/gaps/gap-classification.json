@@ -20,7 +20,7 @@
         "Implement the proposed asserts and negative_control so the test fails without the behavior.",
         "Report the SDK PR and test ids back so this map can record V2 evidence; until then the gap stays open here."
       ],
-      "status": "5 (a) gaps await tests, in rank order: G-PART-007-1, G-BATCH-012-1, G-DIAG-002-1, G-DIAG-005-1, G-DIAG-001-2. Emulator-test branch 327a3c7e (host pin: fork 74ce3c84) fully covers G-CF-002-1, G-CF-001-2, G-CF-007-1, G-CF-007-2, G-CF-008-1 and B-SESSION-005-G1 (closed-on-branch). At b23e8944 (fork a7b9c266), G-CF-011-1 has full static split assertions and G-CF-008L-1 has single-lease takeover assertions. Both stay partially-covered in (c): inspected local receipts name parent SDK revision 327a3c7e, not the reviewed head, and multi-range takeover remains untested. G-DIAG-011-1 and G-QUERY-011-1 still await passing test evidence. All branch evidence is unmerged.",
+      "status": "5 (a) gaps await tests, in rank order: G-PART-007-1, G-BATCH-012-1, G-DIAG-002-1, G-DIAG-005-1, G-DIAG-001-2. Emulator-test branch 327a3c7e (host pin: fork 74ce3c84) fully covers G-CF-002-1, G-CF-001-2, G-CF-007-1, G-CF-007-2, G-CF-008-1 and B-SESSION-005-G1 (closed-on-branch). At b23e8944 (fork a7b9c266), inspected head-bound local receipts and assertions close G-CF-011-1 on branch; G-CF-008L-1 stays partially-covered in (c) because its test exercises only one lease, not the recorded multi-range scenario. G-DIAG-011-1 and G-QUERY-011-1 still await passing test evidence. All branch evidence is unmerged; there is no CI receipt for b23e8944.",
       "branch": {
         "repository": "Azure/azure-cosmos-dotnet-v3",
         "branch": "kushagrathapar-in-memory-emulator-gap-tests",
@@ -364,12 +364,12 @@
       "gap_id": "G-CF-011-1",
       "behavior_id": "B-CHANGEFEED-011",
       "original_severity": "high",
-      "status": "partially-covered",
-      "closure_class": "real-emulator-or-live",
+      "status": "closed-on-branch",
+      "closure_class": "inmemory",
       "rank_in_class": null,
       "risk_score": 9,
       "suspected_product_bug": false,
-      "class_rationale": "Was (a). Moved by the in-memory session: a change feed from Beginning fails on page 1 with \"Stale cache for rid\" at the host pin. Previously: The merge path the gap calls unexercised is in fact covered by PartitionSynchronizerCore unit tests (V2). What remains is a processor running across a real split: the host retires the parent range with 410/1002 and preserves document LSNs in the children, so lease handoff and delivery can be witnessed end-to-end.",
+      "class_rationale": "The original in-memory host pin fails RID-addressed metadata reads. The unmerged SDK branch b23e8944 uses fork host a7b9c266 and has inspected local passing evidence plus full split assertions, so this is closed on that branch only; the host fixes remain fork-only. PartitionSynchronizerCore unit tests already cover the merge path at the SDK pin.",
       "behavior_to_assert": "A running processor whose monitored container splits replaces the parent lease with one lease per child range (parent lease document deleted), child leases start from the parent's last checkpoint, and every document written before and after the split is delivered at least once with none lost.",
       "existing_tests": [
         {
@@ -503,7 +503,7 @@
       ],
       "proposed_test": {
         "project": "Microsoft.Azure.Cosmos.InMemoryEmulatorTests",
-        "class": "ChangeFeedProcessorSplitTests",
+        "class": "ChangeFeedProcessorTests",
         "method": "ProcessorHandlesRealSplitWithChildLeases",
         "setup": "EmulatorControlFixture; 1 partition; create container 'leases' (pk /id); processor on items with a delegate recording ids; acquire/renew/feed-poll intervals of 1s.",
         "steps": "Start processor; write 30 items, wait until delivered; split partition 0 (midpoint) to completion; write 30 more items spread over both child ranges; wait until delivered; read all lease documents; StopAsync.",
@@ -525,7 +525,6 @@
         "partition split with completion",
         "pkranges read for the SDK routing-map refresh"
       ],
-      "blocked_by": "Host limitations are fixed only on fork a7b9c266. The b23e8944 split test has full static assertion coverage, and a retained local TRX contains a pass, but its assigned/verified manifests record parent SDK revision 327a3c7e without a working-tree digest. Stays (c) until execution is bound to the reviewed test source; no CI receipt.",
       "alternatives": "Merge under a running processor should stay unit-only: the host renumbers document LSNs on merge (store.rs ~3470-3500), so a pre-merge lease continuation can replay or skip items on the in-memory host. FaultInjection emulator tests could inject 410/1002 but would not change topology.",
       "concept_refs": [
         "cosmosdb-design-docs:src/content/docs/12-change-feed.mdx#range-changes-and-request-boundaries",
@@ -533,21 +532,15 @@
         "cosmosdb-design-docs:src/content/docs/12-change-feed.mdx#scenario-1-duplicate-processing-after-merge",
         "cosmosdb-design-docs:src/content/docs/04-partitioning.mdx#split-semantics-in-these-terms"
       ],
-      "notes": "Gap claim that the PartitionSynchronizerCore merge path is untested is incorrect at pin 417ca338 (see the two Merge tests). At b23e8944, ChangeFeedProcessorTests verifies PKRange lease tokens and all 60 delivered IDs across a real host split. The zero-duplicate assertion is scoped to an already-confirmed parent checkpoint, not an exactly-once guarantee. Concept reference 12-change-feed.mdx#continuation-and-initial-start and #evidence-limits-and-original-chapter distinguish opaque checkpoints from unverified merge claims. Merge under a running processor is not established by this test.",
-      "emulator_limitations": [
-        "EMU-CF-304-NO-ITEM-COUNT",
-        "EMU-EMPTY-QUERY-ENGINE-CONFIG",
-        "EMU-RID-METADATA-404"
-      ],
+      "notes": "Gap claim that the PartitionSynchronizerCore merge path is untested is incorrect at pin 417ca338 (see the two Merge tests). At b23e8944, ChangeFeedProcessorTests verifies PKRange lease tokens and all 60 delivered IDs across a real host split. The zero-duplicate assertion is scoped to an already-confirmed parent checkpoint, not an exactly-once guarantee. This branch-only closure depends on fork host a7b9c266 fixing EMU-RID-METADATA-404, EMU-CF-304-NO-ITEM-COUNT and EMU-EMPTY-QUERY-ENGINE-CONFIG; none is claimed fixed on the original host pin. Concept reference 12-change-feed.mdx#continuation-and-initial-start and #evidence-limits-and-original-chapter distinguish opaque checkpoints from unverified merge claims. Merge under a running processor is not established by this test.",
       "branch_evidence": {
         "repository": "Azure/azure-cosmos-dotnet-v3",
         "branch": "kushagrathapar-in-memory-emulator-gap-tests",
         "commit": "b23e8944f2b036df83e8612e4be2ffb64ac2f1f5",
         "merged": false,
-        "coverage": "partial",
-        "run_evidence": "E1 local receipt inspected, revision binding unverified: /tmp/cosmos-inmemory-items/host.trx SHA256 122afbde8ce0148263c685cc43c98e50ea2803c0fc0fe31fe28fbe26fa9f33d2 records 27/27 passed, including this test (1.0722652s, 60 deliveries, parent 0 -> children 1,2). verified-scenarios.json SHA256 59d4c8ad1aaf5d9f0514e3e6cd66195139a8c9e6d87831ede0abb46afeb55941 records Release/net6.0, host a7b9c26637e06b41fd16c22aead7ce646e8c489a and SDK 327a3c7e7e1ec59030ea0a1ffa43151124c68796, not b23e8944. No source/dirty-tree digest or CI receipt; not rerun here. Five Debug and five preview Release repetitions and the no-split mutation are report-only.",
-        "reported_by": "SDK emulator-test session, relayed by coordinator; branch assertions, CI manifest and retained local TRX/manifest contents independently read by this map",
-        "remaining": "Bind a passing local receipt to b23e8944 or an attested identical test source before closed-on-branch. Static assertions cover the complete recorded split behavior. The no-split mutation has no retained receipt.",
+        "coverage": "full",
+        "run_evidence": "E1 inspected local receipts, not CI or a rerun here: session 8352f34d files/receipts-b23e8944 records clean SDK HEAD b23e8944f2b036df83e8612e4be2ffb64ac2f1f5 before and after the runs; run_ci Items assigned/verified manifests bind that HEAD and report Release/net6.0 and fork a7b9c26637e06b41fd16c22aead7ce646e8c489a. Items host.trx SHA256 0ae88d85b1e9111fc82d7ee57cae6273580239cc9451e7bf7db3f8f94135be0d is 27/27 with this test Passed; verified-scenarios.json SHA256 3703d9a92577769f208148b87882c4b6df8d36cec8daa80df159e34906e5119c. Five Debug and five preview Release loop TRXs are 2/2 each. No-split mutation diff and TRX SHA256 294edbcd14b9b4fa7fb7029ca88fffa73d141bc9608c5da5623dc1255fb0647a show the expected timeout waiting for 60 IDs and child leases. The test-source SHA256 1846b60d26b3ba04edc5263c0f96361d509f2bc11341e26a34a7fcab96d85be4 matches the reviewed branch file. Emulator source revision is environment-reported; binary SHA256 1aea729a0b0c92678d8a6e0cbe16ce9e1f70c4bb4d7ef01ce3cb40593b2b323f is recorded, not independently build-attested.",
+        "reported_by": "SDK emulator-test session, relayed by coordinator; branch assertions, manifest, clean-head metadata, retained local run and mutation receipts independently read by this map",
         "tests": [
           {
             "test_id": "Microsoft.Azure.Cosmos.InMemoryEmulatorTests::Microsoft.Azure.Cosmos.InMemoryEmulatorTests.ChangeFeedProcessorTests.ProcessorHandlesRealSplitWithChildLeases",
@@ -958,7 +951,7 @@
         "query over lease container (id prefix)",
         "server _ts on lease documents"
       ],
-      "blocked_by": "Host limitations are fixed only on fork a7b9c266. b23e8944 tests one expired lease, not the recorded two-range/all-leases scenario. Its retained passing local receipt names parent SDK revision 327a3c7e with no working-tree digest. Stays (c) pending complete, revision-bound evidence.",
+      "blocked_by": "Host limitations are fixed only on fork a7b9c266. The b23e8944 single-lease test has an inspected head-bound local pass, but does not exercise the recorded two-range/all-leases scenario. Stays (c) pending that remaining evidence.",
       "alternatives": "Real emulator via EmulatorTests ChangeFeed suite (pr.emulator) with the same design; unit-only coverage cannot show the etag race on a real lease store.",
       "concept_refs": [
         "cosmosdb-design-docs:src/content/docs/12-change-feed.mdx#key-classes",
@@ -976,9 +969,9 @@
         "commit": "b23e8944f2b036df83e8612e4be2ffb64ac2f1f5",
         "merged": false,
         "coverage": "partial",
-        "run_evidence": "E1 local receipt inspected, revision binding unverified: /tmp/cosmos-inmemory-items/host.trx SHA256 122afbde8ce0148263c685cc43c98e50ea2803c0fc0fe31fe28fbe26fa9f33d2 records this test Passed (6.0278819s; takeover 0.4368424s; A delivered 20, B delivered 20). verified-scenarios.json SHA256 59d4c8ad1aaf5d9f0514e3e6cd66195139a8c9e6d87831ede0abb46afeb55941 records Release/net6.0, host a7b9c26637e06b41fd16c22aead7ce646e8c489a and SDK parent 327a3c7e7e1ec59030ea0a1ffa43151124c68796 without a source/dirty-tree digest. No CI receipt; not rerun here. Five Debug and five preview Release repetitions and a 2s-expiration patient-acquirer mutation are report-only.",
-        "reported_by": "SDK emulator-test session, relayed by coordinator; branch assertions, CI manifest and retained local TRX/manifest contents independently read by this map",
-        "remaining": "The original two-range/all-leases takeover and post-takeover no-loss scenario is not exercised by this single-lease test. Need revision-bound passing evidence for the reviewed source and the remaining multi-range scenario; do not infer balancing or concurrent-etag race coverage from this run. Mutation execution is report-only.",
+        "run_evidence": "E1 inspected local receipts, not CI or a rerun here: session 8352f34d files/receipts-b23e8944 records clean SDK HEAD b23e8944f2b036df83e8612e4be2ffb64ac2f1f5 before and after the runs; Items assigned/verified manifests bind that HEAD and report Release/net6.0 and fork a7b9c26637e06b41fd16c22aead7ce646e8c489a. Items host.trx SHA256 0ae88d85b1e9111fc82d7ee57cae6273580239cc9451e7bf7db3f8f94135be0d is 27/27 with this test Passed; verified-scenarios.json SHA256 3703d9a92577769f208148b87882c4b6df8d36cec8daa80df159e34906e5119c. Five Debug and five preview Release loop TRXs are 2/2 each. The 2s patient-expiration mutation diff and TRX SHA256 6e3932f7a24bb949aa7e9d8ff71963d1b574c549fe83980d62b94b038e18fc36 fail as expected: owner B-patient rather than A. Emulator source revision is environment-reported; binary SHA256 1aea729a0b0c92678d8a6e0cbe16ce9e1f70c4bb4d7ef01ce3cb40593b2b323f is recorded, not independently build-attested.",
+        "reported_by": "SDK emulator-test session, relayed by coordinator; branch assertions, manifest, clean-head metadata, retained local run and mutation receipts independently read by this map",
+        "remaining": "The original two-range/all-leases takeover and post-takeover no-loss scenario is not exercised by this single-lease test. Need passing evidence for the remaining multi-range scenario; do not infer balancing or concurrent-etag race coverage from this run. There is no CI receipt.",
         "tests": [
           {
             "test_id": "Microsoft.Azure.Cosmos.InMemoryEmulatorTests::Microsoft.Azure.Cosmos.InMemoryEmulatorTests.ChangeFeedProcessorTests.ExpiredLeaseIsTakenOverBySecondInstance",

@@ -488,7 +488,7 @@ Components: `core.changefeed-processor`, `core.partitioning`. Best evidence: **E
 | `Microsoft.Azure.Cosmos.ChangeFeed.Tests.PartitionControllerSplitTests.Controller_ShouldKeepParentLease_IfSplitThrows` (PartitionControllerSplitTests.cs:122) | E1 | Mocks: synchronizer throws; verifies the parent lease is never deleted (143). | Microsoft.Azure.Cosmos.Tests, Microsoft.Azure.Cosmos.Tests Coverage, Preview Tests Release (PREVIEW Microsoft.Azure.Cosmos.Tests) |
 
 Gaps:
-- **G-CF-011-1** (high; real-emulator-or-live; risk 9; partial on unmerged SDK branch `kushagrathapar-in-memory-emulator-gap-tests` @b23e8944; in-memory blocked by EMU-CF-304-NO-ITEM-COUNT, EMU-EMPTY-QUERY-ENGINE-CONFIG, EMU-RID-METADATA-404): All processor split tests read are mock-based. No PR test runs a processor across a real split or merge, and the merge path in PartitionSynchronizerCore (reusing the parent feed range with the last continuation) was not exercised by any test read.
+- **G-CF-011-1** (high; inmemory; risk 9; full on unmerged SDK branch `kushagrathapar-in-memory-emulator-gap-tests` @b23e8944): At the pinned SDK revision, no recorded processor test verifies lease handoff and delivery across a real split. PartitionSynchronizerCore merge handling has V2 unit evidence.
 
 ### B-CHANGEFEED-012: Estimator lag is the LSN difference per lease, with a sentinel of 1 for unknown positions
 
@@ -1982,6 +1982,7 @@ Gaps:
 | inmemory | - | G-CF-007-1 | B-007 | closed-on-branch | 6 | `ChangeFeedContinuationTests.NotModifiedContinuationResumesInNewIterator` | - |
 | inmemory | - | G-CF-007-2 | B-007 | closed-on-branch | 4 | `ChangeFeedContinuationTests.WholeContainerNotModifiedTokenCoversAllRanges` | - |
 | inmemory | - | G-CF-008-1 | B-008 | closed-on-branch | 7 | `ChangeFeedContinuationTests.ResumeFrom304ReturnsExactlyNewWrites` | - |
+| inmemory | - | G-CF-011-1 | B-CHANGEFEED-011 | closed-on-branch | 9 | `ChangeFeedProcessorTests.ProcessorHandlesRealSplitWithChildLeases` | - |
 | inmemory | 1 | G-PART-007-1 | B-PART-007 | partially-covered | 6 | `PartitionTopologyTests.IncrementalRefresh_AfterMerge_ProducesMergedRange` | - |
 | inmemory | 2 | G-BATCH-012-1 | B-BATCH-012 | open | 5 | `ItemTests.PatchWithStaleIfMatchReturns412` | - |
 | inmemory | 3 | G-DIAG-002-1 | B-DIAG-002 | partially-covered | 4 | `ReplicationRoutingTests.SessionReadRetryRecordsBothContactedRegions` | - |
@@ -2098,7 +2099,6 @@ Gaps:
 | real-emulator-or-live | - | G-BATCH-019-1 | B-019 | partially-covered | 3 | `BatchTests.FailedBatchRollsBack` | - |
 | real-emulator-or-live | - | G-CF-002-2 | B-CHANGEFEED-002 | open | 7 | `ChangeFeedSplitTests.ManualSplitPhasesInterleavedWithPullDrain` | - |
 | real-emulator-or-live | - | G-CF-008L-1 | B-CHANGEFEED-008 | partially-covered | 7 | `ChangeFeedProcessorLeaseTests.ExpiredLeasesAreTakenOverBySecondInstance` | - |
-| real-emulator-or-live | - | G-CF-011-1 | B-CHANGEFEED-011 | partially-covered | 9 | `ChangeFeedProcessorSplitTests.ProcessorHandlesRealSplitWithChildLeases` | - |
 | real-emulator-or-live | - | G-DIAG-011-1 | B-DIAG-011 | partially-covered | 3 | `MetricsTests.MetricValuesMatchResponseHeaders` | - |
 | real-emulator-or-live | - | G-DIRECT-009-1 | B-DIRECT-009 | partially-covered | 3 | `BarrierRequestReplicaRetryTests.ReadBarrier_QuorumReplicaLeaseNotFound_RetriesOnPrimary` | - |
 | real-emulator-or-live | - | G-DIRECT-010-2 | B-DIRECT-010 | partially-covered | 3 | `BarrierRequestReplicaRetryTests.WriteBarrier_SecondaryReplicaLeaseNotFound_RetriesOnPrimary` | - |
@@ -2139,8 +2139,8 @@ Not coverage at the pin. Run evidence is as reported; re-read the assertions whe
 | G-CF-007-1 | closed-on-branch | full | `ChangeFeedContinuationTests.NotModifiedCarriesResumableContinuation` (V2) | - |
 | G-CF-007-2 | closed-on-branch | full | `ChangeFeedContinuationTests.BeginningDrainOverSplitContainerEndsInNotModifiedCoveringEveryRange` (V2) | - |
 | G-CF-008-1 | closed-on-branch | full | `ChangeFeedContinuationTests.ResumeFromNotModifiedOverSplitContainerReturnsExactlyNewIds` (V2) | - |
-| G-CF-008L-1 | partially-covered | partial | `ChangeFeedProcessorTests.ExpiredLeaseIsTakenOverBySecondInstance` (V2) | The original two-range/all-leases takeover and post-takeover no-loss scenario is not exercised by this single-lease test. Need revision-bound passing evidence for the reviewed source and the remaining multi-range scenario; do not infer balancing or concurrent-etag race coverage from this run. Mutation execution is report-only. |
-| G-CF-011-1 | partially-covered | partial | `ChangeFeedProcessorTests.ProcessorHandlesRealSplitWithChildLeases` (V2) | Bind a passing local receipt to b23e8944 or an attested identical test source before closed-on-branch. Static assertions cover the complete recorded split behavior. The no-split mutation has no retained receipt. |
+| G-CF-008L-1 | partially-covered | partial | `ChangeFeedProcessorTests.ExpiredLeaseIsTakenOverBySecondInstance` (V2) | The original two-range/all-leases takeover and post-takeover no-loss scenario is not exercised by this single-lease test. Need passing evidence for the remaining multi-range scenario; do not infer balancing or concurrent-etag race coverage from this run. There is no CI receipt. |
+| G-CF-011-1 | closed-on-branch | full | `ChangeFeedProcessorTests.ProcessorHandlesRealSplitWithChildLeases` (V2) | - |
 | G-DIAG-009-1 | closed-on-branch | full | `OpenTelemetryRecorderTests.QueryTextMode_ControlsDbQueryTextOnOperationActivity` (V2) | - |
 | G-DIRECT-001-1 | closed-on-branch | full | `TrasnportClientTests.SentWriteTimeout_MapsTo408_NotGone` (V2)<br>`TrasnportClientTests.UnsentWriteNonTimeoutFailure_MapsToGone_SentNonTimeoutMapsTo503` (V2) | - |
 | G-DIRECT-005-1 | closed-on-branch | full | `DirectStoreReaderTests.ReadMultipleReplica_QuorumShortfall_ForcesAddressRefreshSecondPass` (V2) | - |
@@ -2160,7 +2160,7 @@ Not coverage at the pin. Run evidence is as reported; re-read the assertions whe
 
 | Id | Host | Kind | Limitation | Fixed on branch | Gaps |
 |---|---|---|---|---|---|
-| EMU-RID-METADATA-404 | 13b9707 | missing-capability | The pinned host returns 404 for RID-addressed metadata reads, including /dbs/{rid}/colls/{rid}/pkranges and collection reads by RID. | 8be02171 (unmerged) | G-CF-008L-1, G-CF-011-1 |
+| EMU-RID-METADATA-404 | 13b9707 | missing-capability | The pinned host returns 404 for RID-addressed metadata reads, including /dbs/{rid}/colls/{rid}/pkranges and collection reads by RID. | 8be02171 (unmerged) | G-CF-008L-1 |
 | EMU-NO-FAILOVER | 13b9707 | missing-capability | The host has no control routes to take a region offline or fail over the write region. | - | GAP-REGION-002-a, GAP-RETRY-002-a, GAP-RETRY-004-a |
 | EMU-GATEWAY-ONLY | 13b9707 | missing-capability | The host serves Gateway (HTTP) mode only; there is no Direct (RNTBD/TCP) endpoint. | - | B-SESSION-003-G1, B-SESSION-004-G1, B-SESSION-007-G1, G-DIRECT-009-1, G-DIRECT-010-2, G-PART-012-1, GAP-016-a, GAP-RETRY-002-b, GAP-RETRY-005-a |
 | EMU-SM-SESSION-REGION-ID | 13b9707 | fidelity | On single-write accounts the host stamps the serving region's id into the session token, so a read-region token differs from the write-region token at the same version. | 8be02171 (unmerged) | - |
@@ -2173,6 +2173,6 @@ Not coverage at the pin. Run evidence is as reported; re-read the assertions whe
 | EMU-NO-BULK-NONATOMIC | 13b9707 | missing-capability | The host treats every batch as atomic; x-ms-cosmos-batch-atomic=false and x-ms-cosmos-batch-continue-on-error are not handled. | - | G-BATCH-006-2, G-BATCH-007-1, G-BATCH-008-3, G-BATCH-012-2 |
 | EMU-PATCH-FILTER-PREDICATE-IGNORED | 13b9707 | fidelity | PatchInstructions has no condition field, so a non-matching predicate still applies the patch (200 instead of 412). The DTX path does honor condition. | - | G-BATCH-011-1, G-BATCH-012-2 |
 | EMU-PK-MISMATCH-NO-SUBSTATUS | 13b9707 | fidelity | When the partition key extracted from the document body does not match the request x-ms-documentdb-partitionkey header, the in-memory host returns 400 BadRequest without x-ms-substatus 1001 (PartitionKeyMismatch); .NET PartitionKeyMismatchRetryPolicy triggers only on 400/1001, so its refresh-and-retry path cannot be driven on the host. | - | G-PART-014-1 |
-| EMU-CF-304-NO-ITEM-COUNT | 13b9707 | missing-capability | Change-feed (and pkranges) 304 Not Modified responses omit x-ms-item-count. | 74ce3c84 (unmerged) | G-CF-008L-1, G-CF-011-1 |
-| EMU-EMPTY-QUERY-ENGINE-CONFIG | 13b9707 | missing-capability | The account read returns queryEngineConfiguration: "{}", including at 8be02171 and 74ce3c84 (system_properties.rs); fixed on fork a7b9c266. | a7b9c266 (unmerged) | G-CF-008L-1, G-CF-011-1, G-DIAG-011-1, G-QUERY-011-1 |
+| EMU-CF-304-NO-ITEM-COUNT | 13b9707 | missing-capability | Change-feed (and pkranges) 304 Not Modified responses omit x-ms-item-count. | 74ce3c84 (unmerged) | G-CF-008L-1 |
+| EMU-EMPTY-QUERY-ENGINE-CONFIG | 13b9707 | missing-capability | The account read returns queryEngineConfiguration: "{}", including at 8be02171 and 74ce3c84 (system_properties.rs); fixed on fork a7b9c266. | a7b9c266 (unmerged) | G-CF-008L-1, G-DIAG-011-1, G-QUERY-011-1 |
 | EMU-SPLIT-1007-SURFACED | 74ce3c84 | fidelity | During a manual split the host returns 410/1007 (CompletingSplit) to Gateway-mode clients. | - | G-CF-002-2 |
