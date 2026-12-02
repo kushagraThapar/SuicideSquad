@@ -6,6 +6,8 @@ Recommendations are proposals; each needs the named owner's sign-off.
 ## Scope and provenance
 
 - **Gaps:** the 13 `closure_class: product-decision` gaps in the .NET behavior-to-test map,
+  plus G-OPTIONS-009-03 (a `unit` gap added at the coordinator's request after a targeted run
+  contradicted its acceptance criterion),
   `docs/dotnet/traceability/gaps/gap-classification.json` on branch
   [`kushagrathapar-dotnet-behavior-test-map`](https://github.com/kushagraThapar/SuicideSquad/tree/kushagrathapar-dotnet-behavior-test-map/docs/dotnet/traceability)
   at `bf871924`. That file is owned by another session and is **not** edited here;
@@ -39,6 +41,7 @@ Recommendations are proposals; each needs the named owner's sign-off.
 | 6 | [G-DIAG-006-2](#g-diag-006-2--after-sdk-retries-responserequestcharge-is-sometimes-cumulative-and-sometimes-only-the-final-attempt) | Diagnostics | 5 | false | **Partial bug** — RU after retries is cumulative for Direct reads, final-attempt for writes/Gateway | Document + pin now; design review for a total-RU diagnostics API | Diagnostics owner; Java team (doc mismatch) |
 | 7 | [G-QUERY-002-2](#g-query-002-2--ode-continuation-resumed-after-split-throws-invalidoperationexception) | Query | 3 | false | **Not a bug; contract inconsistency** — raw `InvalidOperationException` | Resume transparently via existing fallback; else `CosmosException` 400 | Query pipeline owner |
 | 8 | [G-OPTIONS-007-01](#g-options-007-01--shallow-cosmosclientoptionsclone-shares-applicationpreferredregions--customhandlers-with-the-caller) | Options | 4 | false | **Bug-adjacent (doc accuracy)** — routing is snapshotted; only the `ClientOptions` view aliases | Deep-copy the two collections in `Clone()` | .NET API owners |
+| 8a | [G-OPTIONS-009-03](#g-options-009-03--azure_cosmos_max_operations_in_batch_request-range-acceptance-criterion-says-150-sdk-enforces-1100) | Options | 2 | false | **Not a bug — stale criterion (high)**: SDK cap 100 matches the service limit; "50" came from a test sample value | Correct the criterion to 1..100; add the range test; document "lower only" | Map owner (record fix) |
 | 9 | [B-SESSION-004-G2](#b-session-004-g2--session-token-for-merge-target-ranges-all-max-merge-of-parent-tokens) | Session | 5 | false | **Not a bug vs peers** — .NET, Java, Python, Rust all send all-max merged token; only historical doc disagrees | Confirm with service, default to keeping behavior and fixing doc 16 | Backend/session team |
 | 10 | [G-CF-006-1](#g-cf-006-1--allversionsanddeletes-with-beginning-or-starttime-client-side-validation-vs-passthrough-of-the-service-400) | Change feed | 3 | false | **Not a bug** — peers split 2–2 | Keep pass-through; document the 400; add test | Change feed owner |
 | 11 | [G-BATCH-003-1](#g-batch-003-1--transactional-batch-100-op--2-mb-limits-are-enforced-only-by-the-service) | Batch | 2 | false | **Not a bug (high)** — all 5 SDKs defer to service | Keep; document; add sent-once test | — |
@@ -73,6 +76,7 @@ Behavior of the other SDKs on the same question. ✅ = same as .NET today,
 | G-CF-006-1 AVAD+Beginning pass-through | ❌ (client validates) | ❌ (client validates) | — | ✅ |
 | G-CF-002-3 1007 terminal in pull model | ❌ (split) | ❌ (split) | ❌ (split) | ❌ (split) |
 | G-OPTIONS-007-01 options aliasing | ❌ (aliases more; routing reads live list) | ❌ (routing reads live list) | ❌ (shared slice) | ❌ (owned by value) |
+| G-OPTIONS-009-03 bulk batch-size cap = 100 | ✅ (100; clamps silently instead of throwing) | — (no bulk) | — (no bulk) | — (no bulk; emulator models service 100) |
 | GAP-016-a hub-region caching | ≈ (header + PPAF override, no success cache) | — | — | ✅ (implemented) |
 | G-DIRECT-008-2 Gone included iff `!requiresValidLsn` | ✅ | — | — | — |
 | G-QUERY-001-3 native provider lifetime | — | — | — | ❌ (`Result`-returning ctor; safe) |
@@ -98,6 +102,9 @@ Corrections for the owner of `gap-classification.json` (not applied here):
   `OptimisticDirectExecutionQueryBaselineTests.cs:107-152` already pins the `InvalidOperationException`.
 - **G-DIRECT-008-2:** the test exercises `StoreReader.ReadMultipleReplicaAsync`, not
   `QuorumReader`, and its mock returns a 410 that the real transport would throw.
+- **G-OPTIONS-009-03 / B-OPTIONS-009:** the "1..50, unset → 50" statement is wrong at both
+  `417ca338` and `04e7bfae`. The constant is 100 (`Constants.cs:25`); "50" is the in-range sample in
+  `ConfigurationManagerBatchTests.cs:27`. It should read 1..100, unset → 100.
 - **GAP-016-a:** the concept ref (`09-global-distribution.mdx` § Evidence limits) is generic;
   the docs have no hub-region content. Intent is documented in Azure/azure-cosmos-dotnet-v3#5648.
 - **B-SESSION-004-G2:** the conflicting "Partition Merges" text (`16-session-tokens.mdx:514`)
@@ -461,6 +468,45 @@ cosmosdb-design-docs @ 22484103 is silent on option cloning/snapshot semantics. 
 
 ### Recommendation
 **(A)** — routing is already snapshotted, so deep-copying the two collections only aligns the introspection/diagnostics view with real behavior and with the documented contract; Rust's ownership model is the closest peer analogue. Then add the record's proposed `CosmosClientOptionsUnitTests.ReferenceMembersAfterConstructionFollowDocumentedSnapshotSemantics`: mutate the caller list (`Add`, `Clear`) and assert both `DocumentClient.ConnectionPolicy.PreferredLocations` and `client.ClientOptions.ApplicationPreferredRegions` remain `[West US, East US]`, plus a `CustomHandlers.Add` case. Owner sign-off from the .NET SDK API owners is needed since `ClientOptions` is public surface.
+
+## G-OPTIONS-009-03 — `AZURE_COSMOS_MAX_OPERATIONS_IN_BATCH_REQUEST` range: acceptance criterion says 1..50, SDK enforces 1..100
+
+**Classification record:** behavior B-OPTIONS-009, closure class `unit` (added at the coordinator's request after a targeted run), risk 2, suspected_product_bug false, status partially-covered. The record expects `'51'` to throw "between 1 and 50" and unset to return 50.
+
+**Question for the decision-maker:** Is the SDK wrong to default to and cap at 100, or is the "50" acceptance criterion stale?
+
+### Current .NET behavior
+- The env var applies only to the **bulk** executor (`AllowBulkExecution`). `BatchAsyncContainerExecutorCache.cs:39` passes `ConfigurationManager.GetMaxOperationsInDirectModeBatchRequest()` as `maxServerRequestOperationCount`. The `TransactionalBatch` path does not read it; it has no client-side limit (see [G-BATCH-003-1](#g-batch-003-1--transactional-batch-100-op--2-mb-limits-are-enforced-only-by-the-service)).
+- `ConfigurationManager.cs:249-271`: if unset, return `Documents.Constants.MaxOperationsInDirectModeBatchRequest`. Non-integers throw `ArgumentException`. `parsedValue <= 0 || parsedValue > Constants.MaxOperationsInDirectModeBatchRequest` throws "must be between 1 and {constant}". The value is cached in a `Lazy<int>` (`PublicationOnly`, `:242-247`), so a failed read is retried.
+- `Direct/src/ServiceModel/Constants/Constants.cs:24-25`: `// This should match maxBatchOperationsPerRequest from Server settings.xml` then `MaxOperationsInDirectModeBatchRequest = 100`. A `git log -S` over the constant shows only `f2a1be8f0` (PR #6070, which added the env var) and `cd545e681` (#6154, which moved Direct source into the repo with the value 100). The constant has never been 50 in this repo's history.
+- PR #6070's changelog (`changelog.md:179,185`, 3.62.1 and 3.63.0-preview.1) says the variable configures the count "up to the service limit". The env var can only **lower** the bulk batch size.
+- The only existing test, `ConfigurationManagerBatchTests.cs:14-34`, sets `"50"` and asserts it returns 50. That is an in-range sample, not the upper bound. It appears to be where the record's "50" came from. The behavior statement in `behaviors/options.json` (B-OPTIONS-009) claims "SDK source ConfigurationManager … at pin" as its authority, but the source at pin `417ca338` is identical and also says 100.
+- The coordinator's targeted run (.NET 6) observed a default and upper bound of 100, with 51 accepted. This matches the source.
+
+### Concept docs
+`cosmosdb-design-docs@22484103` has **no** transactional-batch or bulk operation-count limit. A search of all `NN-*.mdx` for batch/bulk limits found only `16-session-tokens.mdx:805` (bulk vs region-scoped tracking), which is unrelated. The authoritative public source is Microsoft Learn, [Service quotas and default limits](https://learn.microsoft.com/azure/cosmos-db/concepts-limits) § Per-request limits: "Maximum number of operations in a transactional batch: 100". The docs repo should gain this (see the recommendation).
+
+### Cross-SDK compatibility matrix
+| SDK | Behavior | Citation |
+|---|---|---|
+| .NET (04e7bfae) | Bulk batch size defaults to 100; the env var may only lower it (1..100); 101 is rejected. | `ConfigurationManager.cs:249-271`; `Direct/src/ServiceModel/Constants/Constants.cs:24-25` |
+| Java (ed606676) | Same ceiling. `MAX_OPERATIONS_IN_DIRECT_MODE_BATCH_REQUEST = 100`. The bulk default initial and max micro-batch sizes are 100. `CosmosBulkExecutionOptions.setMaxMicroBatchSize` does not throw; larger values are **silently clamped** to 100. | `implementation/batch/BatchRequestResponseConstants.java:14`; `implementation/CosmosBulkExecutionOptionsImpl.java:35,38,130-132`; `implementation/batch/PartitionScopeThresholds.java:81-83`; `implementation/batch/BulkExecutorUtil.java:52` |
+| Python (fc29913) | N/A — no bulk executor (search for `bulk` in `azure/cosmos/*.py` finds only a header-constant comment). `execute_item_batch` has no client-side count limit. | `container.py:1579`; `http_constants.py:89` |
+| Go (fe7b7eba) | N/A — no bulk executor (the only `bulk` hit is a doc comment). Transactional batch checks only for an empty batch. | `cosmos_container.go:795` |
+| Rust (ae748ad6) | N/A — no bulk executor in the SDK. The in-memory emulator models the **service** limit as 100 operations / 2 MB and returns 400 for 101. | `azure_data_cosmos_driver/src/in_memory_emulator/operations.rs:4437-4461` |
+
+Every source that encodes the limit uses 100: .NET, Java, the Rust emulator model, and the public service quota. None uses 50.
+
+### Bug assessment
+**Not an SDK bug; the acceptance criterion is stale or mis-derived (high confidence).** The SDK value matches the documented service limit and the inline server-settings note. Lowering the cap to 50 would halve bulk batch size for every customer without any service-side reason. The record should be corrected. The test gap itself (range checks are untested) is still real.
+
+### Options
+1. **(A) Correct the criterion to 1..100.** `'0'`, `'-1'` and `'101'` throw "between 1 and 100"; `'51'` and `'100'` are accepted; unset returns 100. Better still, assert against `Documents.Constants.MaxOperationsInDirectModeBatchRequest` so the test follows the constant.
+2. **(B) Change the SDK cap to 50.** Not supported by any evidence. It would be a throughput regression and a behavior change for anyone who set 51-100.
+3. **(C) Add an explicit "lower only" contract.** Document in the `ConfigurationManager` XML doc and the changelog that the variable can reduce, not raise, the bulk batch size, and that the ceiling is the service limit. Pair this with A.
+
+### Recommendation
+**A + C.** Fix the B-OPTIONS-009 statement and the G-OPTIONS-009-03 `behavior_to_assert` in `gap-classification.json` (owner session) to use 100. Then implement the proposed `GetMaxOperationsInDirectModeBatchRequest_RangeValidated` test with rows `0`, `-1`, `101` (throw) and `1`, `51`, `100`, unset (accept), using the constant rather than a literal. Separately, consider adding the 100-operation / 2 MB batch limit to `cosmosdb-design-docs` (`11-request-units-throttling.mdx` or `17-status-codes-and-sdk-retries.mdx`) with a Learn citation, so later criteria have a canonical source.
 
 ## B-SESSION-004-G2 — Session token for merge-target ranges: all-max merge of parent tokens
 
