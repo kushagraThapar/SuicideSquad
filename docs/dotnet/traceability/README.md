@@ -213,7 +213,7 @@ assert. Each open gap gets the cheapest closure class that can fully close it:
 
 | Class | Meaning | Open gaps |
 |---|---|---|
-| (a) `inmemory` | Test in `Microsoft.Azure.Cosmos.InMemoryEmulatorTests` using only host capabilities at the pin (Gateway mode, split/merge, multi-region, replication pause/resume, throttling, consistency) | 5 (4 partially covered) |
+| (a) `inmemory` | Test in `Microsoft.Azure.Cosmos.InMemoryEmulatorTests` using only host capabilities at the pin (Gateway mode, split/merge, multi-region, replication pause/resume, throttling, consistency) | 4 (3 partially covered) |
 | (b) `unit` | Unit test with mocks or fakes in `Microsoft.Azure.Cosmos.Tests` | 86 (58 partially covered) |
 | (c) `real-emulator-or-live` | Windows emulator, Direct mode, live or multi-region account; also gaps the in-memory host cannot reach yet | 13 (9 partially covered) |
 | (d) `product-decision` | Expected behavior undecided, or a suspected product bug | 13 (3 suspected bugs) |
@@ -223,8 +223,8 @@ GAP-REGION-001-a (`LocationCacheTests.VerifyRegionExcludedTest`, single-master
 write rows) and G-CF-007E-1
 (`ChangeFeedIteratorCore_OnRetriableCosmosException_HasMoreResults`).
 
-26 more gaps are `closed-on-branch` (see below), so
-2 + 26 + 5 + 86 + 13 + 13 = 145.
+27 more gaps are `closed-on-branch` (see below), so
+2 + 27 + 4 + 86 + 13 + 13 = 145.
 
 `inmemory` and `unit` gaps that still need work carry `rank_in_class` (risk
 score, then severity, then id) across all lanes. The extension re-ranked the
@@ -298,7 +298,7 @@ closure claim never overrides that re-read):
 - Emulator-test branch `035f61b103fb0008bad7e4467f4cefe68d7c43ea`,
   [Azure/azure-cosmos-dotnet-v3#6241](https://github.com/Azure/azure-cosmos-dotnet-v3/pull/6241)
   (unmerged, fork host `a7b9c26637e06b41fd16c22aead7ce646e8c489a`):
-  G-PART-007-1 remains **partially covered**, in-memory rank 1/risk 6.
+  G-PART-007-1 was **partially covered at this revision**, in-memory rank 1/risk 6.
   `PartitionTopologyTests.IncrementalRefresh_AfterMerge_ProducesMergedRange`
   asserts one warm range, two split ranges, then one full-keyspace EPK span;
   the refresh reuses the split ETag in `If-None-Match` and drains 200 to 304.
@@ -307,7 +307,7 @@ closure claim never overrides that re-read):
   requires. `ContainerCore.GetFeedRangesAsync` at this revision projects cached
   ranges to EPK spans only (lines 263-320); `CollectionRoutingMap.TryCombine`
   retains incoming range objects (lines 221-251), but source reasoning does not
-  replace that missing assertion. The gap stays open without relaxing criteria.
+  replace that missing assertion. The gap stayed open without relaxing criteria.
   The host returns the full current range set, not a delta; this does not verify
   service-style delta-only paging. The canonical
   [partitioning reference](https://github.com/tvaron3/cosmosdb-design-docs/blob/224841039b00500f72c19f1339fcd5f78b3fec0e/src/content/docs/04-partitioning.mdx#topology-changes-the-serving-entries)
@@ -323,6 +323,34 @@ closure claim never overrides that re-read):
   Local evidence is E1: at `2026-12-02T23:33:12Z`, GitHub in-memory
   [Items](https://github.com/Azure/azure-cosmos-dotnet-v3/runs/143872916152)
   and [Reads](https://github.com/Azure/azure-cosmos-dotnet-v3/runs/143872922434)
+  checks were in progress; no completed passing CI receipt is recorded.
+- Emulator-test branch `6dd8ba65ec2f1824fd67f6dd40ec936d51720110`
+  (same unmerged SDK PR and fork host) closes G-PART-007-1 **on branch only**,
+  with the original criterion unchanged. The new
+  `IncrementalRefresh_AfterMerge_CachedRangeKeepsBothChildParents` makes cached
+  membership observable: two isolated clients each hold only one split-child
+  token; after refresh, each first merged-range read sends its own token under
+  the merged ID. A client holding only the unrelated pre-split range-0 token
+  sends none. At this revision, `GatewayStoreModel` resolves the stored range
+  with `refreshCache:false` (lines 448-465, 499-521); `AddressResolver` returns
+  the cached range (lines 722-762), and `SessionContainer` consults that range's
+  `Parents` for the fallback (lines 147-179). Missing either child in the cache
+  would fail its client's header assertion. This tests cached membership through
+  production behavior, not just wire JSON; no two-token merge in one client
+  is claimed. The original method still verifies full bounds and the old ETag.
+  The full-set-versus-delta limitation remains; no service delta-only paging
+  coverage or coverage at the map's SDK pin is inferred.
+  Inspected head-bound local receipts passed Items host 29/29/shared 52/52,
+  Reads host 15/15/shared 7/7, runner self-check 7/7 and ten focused loops
+  (five Debug, five preview Release), each 2/2. The rebuild control failed
+  the old-ETag assertion. The nonparent-token expectation control failed
+  because the unrelated root token was correctly omitted; this is not a
+  product-code Parents-removal mutation. Source hashes, clean-head metadata,
+  manifests, diffs and failure TRXs were inspected and preserved unchanged.
+  Binary build provenance remains environment-reported, not independently
+  attested. Evidence is E1: at `2026-12-02T23:45:18Z`, GitHub in-memory
+  [Items](https://github.com/Azure/azure-cosmos-dotnet-v3/runs/143875970974)
+  and [Reads](https://github.com/Azure/azure-cosmos-dotnet-v3/runs/143875977825)
   checks were in progress; no completed passing CI receipt is recorded.
 - Unit branch `kushagrathapar-dotnet-unit-gap-tests` at
   `4540869a9a1b2c4806ab8064ab0baf79a3bc6e2a`: full coverage for 16 gaps

@@ -279,7 +279,7 @@ Components: `core.patch`, `core.batch-bulk`. Best evidence: **V2**. Concepts: no
 | `Microsoft.Azure.Cosmos.SDK.EmulatorTests.CosmosItemBulkTests.PatchItem_WithBulk` (CosmosItemBulkTests.cs:572) | V2 | Emulator bulk patch returns 200 with the patched value and per-item metadata. | EmulatorTests Release - Client Telemetry, Query, ChangeFeed, ReadFeed, Batch |
 
 Gaps:
-- **G-BATCH-012-1** (medium; inmemory #2; risk 5): If-Match 412 on patch is not exercised in the in-memory suite (pr.inmemory.items runs only success/stream/serializer patch tests) although the emulator supports If-Match.
+- **G-BATCH-012-1** (medium; inmemory #1; risk 5): If-Match 412 on patch is not exercised in the in-memory suite (pr.inmemory.items runs only success/stream/serializer patch tests) although the emulator supports If-Match.
 - **G-BATCH-012-2** (low; real-emulator-or-live; risk 3; in-memory blocked by EMU-BATCH-NO-PATCH-OP, EMU-NO-BULK-NONATOMIC, EMU-PATCH-FILTER-PREDICATE-IGNORED): Filter predicate on a bulk patch item is untested (bulk does not reject PatchItemRequestOptions.FilterPredicate).
 
 
@@ -521,7 +521,7 @@ Components: `core.diagnostics-telemetry`. Best evidence: **V1**. Concepts: none
 
 Gaps:
 - **G-DIAG-001-1** (medium; unit #54; risk 3): EndToEndTraceWriterBaselineTests.QueryAsync and TypedPointOperationsAsync are [Flaky] and only selected by pr.emulator.flaky, so query/typed-point trace and OTel baselines (including QueryTextMode cells) are not enforced by the main emulator jobs.
-- **G-DIAG-001-2** (low; inmemory #5; risk 2): No gateway-mode E2E trace baseline: the E2E baseline class pins Direct mode, so gateway trace shape (GatewayStoreModel datums) is pinned only via unit synthetic traces.
+- **G-DIAG-001-2** (low; inmemory #4; risk 2): No gateway-mode E2E trace baseline: the E2E baseline class pins Direct mode, so gateway trace shape (GatewayStoreModel datums) is pinned only via unit synthetic traces.
 
 ### B-DIAG-002: GetContactedRegions returns the de-duplicated union of (region, endpoint) pairs from every request in the operation, including retries
 
@@ -537,7 +537,7 @@ Components: `core.diagnostics-telemetry`. Best evidence: **V2**. Concepts: none
 | `Microsoft.Azure.Cosmos.SDK.EmulatorTests.SummaryDiagnosticsTest.PointOperationSummaryTest` (SummaryDiagnosticsTests.cs:38) | V1 | Asserts trace.Summary.RegionsContacted.Count == 1 on Direct emulator point ops (plus status summary). Count only. | EmulatorTests Release - Others |
 
 Gaps:
-- **G-DIAG-002-1** (medium; inmemory #3; risk 4): No PR-selected test asserts contacted regions grow to two entries after a real cross-region retry (e.g. session 404/1002 retry to the write region) and that gateway-mode requests populate contacted regions.
+- **G-DIAG-002-1** (medium; inmemory #2; risk 4): No PR-selected test asserts contacted regions grow to two entries after a real cross-region retry (e.g. session 404/1002 retry to the write region) and that gateway-mode requests populate contacted regions.
 
 ### B-DIAG-003: GetClientElapsedTime is the root trace duration and GetStartTimeUtc is the root start time
 
@@ -581,7 +581,7 @@ Components: `core.diagnostics-telemetry`. Best evidence: **V2**. Concepts: cosmo
 | `Microsoft.Azure.Cosmos.EmulatorTests.Tracing.EndToEndTraceWriterBaselineTests.ValidateInvalidCredentialsTraceAsync` (EndToEndTraceWriterBaselineTests.cs:771) | V1 | 401 with bad key: asserts status and that diagnostics contain 'AuthProvider LifeSpan InSec'. pr.emulator.2. | EmulatorTests Release - Others |
 
 Gaps:
-- **G-DIAG-005-1** (low; inmemory #4; risk 3): RetryAfter mapping from x-ms-retry-after-ms on a real 429 exception is asserted only inside a helper (validator-capped), not on an exception produced by the pipeline.
+- **G-DIAG-005-1** (low; inmemory #3; risk 3): RetryAfter mapping from x-ms-retry-after-ms on a real 429 exception is asserted only inside a helper (validator-capped), not on an exception produced by the pipeline.
 
 ### B-DIAG-006: Response RequestCharge aggregates all backend charges of the operation (store quorum/replica calls, multi-request operations, NotModified change-feed pages, cross-partition query pages)
 
@@ -1234,7 +1234,7 @@ Components: `core.metadata-caches`. Best evidence: **V2**. Concepts: cosmosdb-de
 | `Microsoft.Azure.Cosmos.Tests.PartitionKeyRangeCacheTest.TryGetOverlappingRangesAsync_WithFreshContainer_ShouldNotAddSameTraceKey` (PartitionKeyRangeCacheTest.cs:66) | V1 | Second lookup sends the cached ETag as If-None-Match; the test focus is trace keys, so the incremental property is a side assertion. | Microsoft.Azure.Cosmos.Tests, Microsoft.Azure.Cosmos.Tests Coverage, Preview Tests Release (PREVIEW Microsoft.Azure.Cosmos.Tests) |
 
 Gaps:
-- **G-PART-007-1** (medium; inmemory #1; risk 6; partial on unmerged SDK branch `kushagrathapar-in-memory-emulator-gap-tests` @035f61b1): Incremental refresh is service-witnessed only for split on the Windows emulator; no test drives a merge (child with two parents) through the pkranges change feed and checks the refreshed map routes to the merged range.
+- **G-PART-007-1** (medium; inmemory; risk 6; full on unmerged SDK branch `kushagrathapar-in-memory-emulator-gap-tests` @6dd8ba65): Incremental refresh is service-witnessed only for split on the Windows emulator; no test drives a merge (child with two parents) through the pkranges change feed and checks the refreshed map routes to the merged range.
 
 ### B-PART-008: Concurrent force-refreshes of the routing map coalesce: refresh only if the cached map is still the one the caller saw
 
@@ -1983,11 +1983,11 @@ Gaps:
 | inmemory | - | G-CF-007-2 | B-007 | closed-on-branch | 4 | `ChangeFeedContinuationTests.WholeContainerNotModifiedTokenCoversAllRanges` | - |
 | inmemory | - | G-CF-008-1 | B-008 | closed-on-branch | 7 | `ChangeFeedContinuationTests.ResumeFrom304ReturnsExactlyNewWrites` | - |
 | inmemory | - | G-CF-011-1 | B-CHANGEFEED-011 | closed-on-branch | 9 | `ChangeFeedProcessorTests.ProcessorHandlesRealSplitWithChildLeases` | - |
-| inmemory | 1 | G-PART-007-1 | B-PART-007 | partially-covered | 6 | `PartitionTopologyTests.IncrementalRefresh_AfterMerge_ProducesMergedRange` | - |
-| inmemory | 2 | G-BATCH-012-1 | B-BATCH-012 | open | 5 | `ItemTests.PatchWithStaleIfMatchReturns412` | - |
-| inmemory | 3 | G-DIAG-002-1 | B-DIAG-002 | partially-covered | 4 | `ReplicationRoutingTests.SessionReadRetryRecordsBothContactedRegions` | - |
-| inmemory | 4 | G-DIAG-005-1 | B-DIAG-005 | partially-covered | 3 | `ItemTests.ThrottledCreateExceptionCarriesRetryAfterAndDiagnostics` | - |
-| inmemory | 5 | G-DIAG-001-2 | B-DIAG-001 | partially-covered | 2 | `DiagnosticsTests.GatewayCreateDiagnosticsJsonContainsGatewayStatistics` | - |
+| inmemory | - | G-PART-007-1 | B-PART-007 | closed-on-branch | 6 | `PartitionTopologyTests.IncrementalRefresh_AfterMerge_ProducesMergedRange` | - |
+| inmemory | 1 | G-BATCH-012-1 | B-BATCH-012 | open | 5 | `ItemTests.PatchWithStaleIfMatchReturns412` | - |
+| inmemory | 2 | G-DIAG-002-1 | B-DIAG-002 | partially-covered | 4 | `ReplicationRoutingTests.SessionReadRetryRecordsBothContactedRegions` | - |
+| inmemory | 3 | G-DIAG-005-1 | B-DIAG-005 | partially-covered | 3 | `ItemTests.ThrottledCreateExceptionCarriesRetryAfterAndDiagnostics` | - |
+| inmemory | 4 | G-DIAG-001-2 | B-DIAG-001 | partially-covered | 2 | `DiagnosticsTests.GatewayCreateDiagnosticsJsonContainsGatewayStatistics` | - |
 | unit | - | B-SESSION-004-G1 | B-SESSION-004 | closed-on-branch | 8 | `ConsistencyReaderSessionTokenTests.DirectRead_ChildRangeAfterSplit_SendsParentDerivedToken` | - |
 | unit | - | B-SESSION-006-G1 | B-SESSION-006 | closed-on-branch | 8 | `ConsistencyWriterTests.DirectWrite_SessionTokenHeaderMatrix` | - |
 | unit | - | B-SESSION-008-G2 | B-SESSION-008 | closed-on-branch | 3 | `ValidationHelpersTest.TestIsValidConsistencyLevelOverwrite_FullMatrix` | - |
@@ -2147,7 +2147,7 @@ Not coverage at the pin. Run evidence is as reported; re-read the assertions whe
 | G-DIRECT-011-1 | closed-on-branch | full | `GoneAndRetryWithRequestRetryPolicyTests.RetryWith449_BackoffDoublesFrom10msAndCapsAt1s` (V2)<br>`GoneAndRetryWithRequestRetryPolicyTests.RetryWith449_BudgetExhausted_SurfacesRetryWithException` (V2)<br>`GoneAndRetryWithRequestRetryPolicyTests.RetryWith449_DisabledPolicy_DoesNotRetry` (V2) | - |
 | G-OPTIONS-006-01 | closed-on-branch | full | `HandlerTests.RequestConsistencyLevelOverridesNonNullClientConsistencyLevel` (V2) | - |
 | G-OPTIONS-006-02 | closed-on-branch | full | `ConsistencyOverrideTests.ConsistencyOverrideIsValidatedAgainstAccount` (V2) | - |
-| G-PART-007-1 | partially-covered | partial | `PartitionTopologyTests.IncrementalRefresh_AfterMerge_ProducesMergedRange` (V2) | The recorded acceptance requires the refreshed map's merged PartitionKeyRange.Parents to contain both split children. The test only checks parents in the buffered consumed HTTP response; GetFeedRangesAsync exposes EPK spans, not cached parent metadata. Directly assert both prior IDs on the cached merged range before closure. Count/full bounds and the previous If-None-Match are now asserted through the public projection and observed requests. Separately retain the host fidelity boundary: full-set responses do not prove service-style delta-only paging. |
+| G-PART-007-1 | closed-on-branch | full | `PartitionTopologyTests.IncrementalRefresh_AfterMerge_ProducesMergedRange` (V2)<br>`PartitionTopologyTests.IncrementalRefresh_AfterMerge_CachedRangeKeepsBothChildParents` (V2) | - |
 | G-PART-013-1 | closed-on-branch | full | `InvalidPartitionExceptionRetryPolicyTests.TwoConsecutive410_1000_RetryOnceThenStop` (V2)<br>`InvalidPartitionExceptionRetryPolicyTests.GoneWithOtherSubStatus_IsNotHandledAndLeavesRoutingHints` (V2) | - |
 | G-PART-013-2 | closed-on-branch | full | `PartitionKeyRangeHandlerTests.InvalidPartitionRetryPolicyWithNextRetryPolicy` (V2)<br>`PartitionKeyRangeHandlerTests.InvalidPartitionRetryPolicyWithoutNextRetryPolicy` (V2)<br>`PartitionKeyRangeHandlerTests.PartitionKeyRangeGoneRetryPolicyWithNextRetryPolicy` (V2)<br>`PartitionKeyRangeHandlerTests.PartitionKeyRangeGoneRetryPolicyWithoutNextRetryPolicy` (V2)<br>`RetryHandlerTests.InvalidPartitionExceptionRetryHandlerRetriesOnceOn410NameCacheStaleThenSucceeds` (V2)<br>`RetryHandlerTests.InvalidPartitionExceptionRetryHandlerDoesNotRetrySecond410NameCacheStale` (V2)<br>`InvalidPartitionExceptionRetryPolicyTests.TwoConsecutive410_1000_RetryOnceThenStop` (V2) | - |
 | G-QUERY-003-1 | closed-on-branch | full | `ParallelCrossPartitionQueryPipelineStageTests.TestDrainWithStateSplitsAndMergeAsync` (V2) | - |
