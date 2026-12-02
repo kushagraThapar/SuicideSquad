@@ -1,0 +1,2992 @@
+{
+  "schema_version": "0.1.0",
+  "kind": "dotnet-traceability-behaviors",
+  "sdk_commit": "5e78c41197e04597945276e40c49db7559146068",
+  "lane": "session",
+  "title": "Consistency and session state (F-09)",
+  "scope": "Account/client/request consistency selection and validation, ReadConsistencyStrategy precedence and Direct parsing, automatic session-token capture/merge/apply per collection RID and partition-key range across gateway, thin-client and Direct, explicit session tokens, split/merge parent fallback, container-recreate invalidation and 404/1002 session handling (with F-08 identity and F-02 options neighbors).",
+  "not_covered": [
+    "Bounded-staleness staleness window and quorum/barrier internals (QuorumReader/ConsistencyWriter barriers)",
+    "Region-scoped session capturing (not present in .NET at pin)",
+    "DocumentClient legacy (v2) APIs and session handling outside the v3 pipeline",
+    "Change feed session semantics",
+    "Distributed transaction (DTX) session stripping",
+    "Hedging/PPAF interaction with session tokens beyond the 404/1002 hub flag",
+    "Session token diagnostics/telemetry"
+  ],
+  "behaviors": [
+    {
+      "behavior_id": "B-SESSION-001",
+      "title": "Response session tokens are captured per collection RID and partition-key-range id; owner headers decide the collection; master reads and empty headers are not captured",
+      "lane_ids": [
+        "F-09",
+        "F-08"
+      ],
+      "component_ids": [
+        "core.session"
+      ],
+      "source_refs": [
+        "Microsoft.Azure.Cosmos/src/SessionContainer.cs:67-80",
+        "Microsoft.Azure.Cosmos/src/SessionContainer.cs:240-300",
+        "Microsoft.Azure.Cosmos/src/SessionContainer.cs:430-475",
+        "Microsoft.Azure.Cosmos/src/GatewayStoreModel.cs:298-347"
+      ],
+      "statement": "SetSessionToken parses the 'pkRangeId:token' response header and stores it under (collection RID, pkRangeId). The collection is taken from OwnerFullName (else ResourceAddress) and OwnerId (only for name-based requests, else ResourceId); requests reading from master or non-collection-scoped ones and empty session headers do not change the cache. Gateway 2xx responses feed this capture.",
+      "cells": {
+        "transport": "gateway(unit)+in-memory container; direct capture path not witnessed here",
+        "operation": "any data-plane response",
+        "consistency": "any (capture is independent of consistency)"
+      },
+      "authority": "SDK source at pin 5e78c41 = current behavior, not a contract; concept doc describes RID+range keying.",
+      "cosmos_concept_refs": [
+        "cosmosdb-design-docs:src/content/docs/16-session-tokens.mdx#capture-is-conditional",
+        "cosmosdb-design-docs:src/content/docs/16-session-tokens.mdx#cache-keying-container-rid-not-name",
+        "cosmosdb-design-docs:src/content/docs/05-replication-consistency.mdx#session-scope-is-not-a-cache-key"
+      ],
+      "interacts_with": [
+        "B-014",
+        "B-SESSION-002",
+        "B-SESSION-011"
+      ],
+      "tests": [
+        {
+          "test_id": "Microsoft.Azure.Cosmos.Tests::Microsoft.Azure.Cosmos.SessionContainerTest.TestSetSessionTokenSetsTokenWhenRequestIsntNameBased",
+          "file": "Microsoft.Azure.Cosmos/tests/Microsoft.Azure.Cosmos.Tests/SessionContainerTest.cs",
+          "line": 474,
+          "end_line": 504,
+          "kind": "unit",
+          "categories": [],
+          "evidence_level": "E1",
+          "assertion_lines": [
+            495,
+            502
+          ],
+          "assertion_summary": "Asserts LSN 100 is retrievable by collection RID and by name after capture from a RID-based request. In-memory; no transport.",
+          "ci_jobs": [
+            {
+              "job_id": "pr.unit",
+              "selection": "declared-filter-match",
+              "compiled": "yes",
+              "advisory": false,
+              "execution": "unknown",
+              "required": "unknown"
+            },
+            {
+              "job_id": "pr.unit.coverage",
+              "selection": "declared-filter-match",
+              "compiled": "yes",
+              "advisory": false,
+              "execution": "unknown",
+              "required": "unknown"
+            },
+            {
+              "job_id": "pr.preview.unit",
+              "selection": "declared-filter-match",
+              "compiled": "yes",
+              "advisory": false,
+              "execution": "unknown",
+              "required": "unknown"
+            }
+          ],
+          "transport": "none",
+          "covers_cells": [
+            "rid-based request"
+          ],
+          "run_receipt": {
+            "command": "dotnet test Microsoft.Azure.Cosmos/tests/Microsoft.Azure.Cosmos.Tests/Microsoft.Azure.Cosmos.Tests.csproj -c Release -f net6.0 --filter FullyQualifiedName=Microsoft.Azure.Cosmos.SessionContainerTest.TestSetSessionTokenSetsTokenWhenRequestIsntNameBased",
+            "result": "passed (1 row)",
+            "sdk_commit": "5e78c41197e04597945276e40c49db7559146068",
+            "dotnet_sdk": "dotnet SDK 9.0.304; net6.0 test assembly run with DOTNET_ROLL_FORWARD=Major on Microsoft.NETCore.App 9.0.8 (darwin); CI runs net6.0 on hosted Windows",
+            "date": "2026-12-02"
+          }
+        },
+        {
+          "test_id": "Microsoft.Azure.Cosmos.Tests::Microsoft.Azure.Cosmos.SessionContainerTest.TestSetSessionTokenGivesPriorityToOwnerFullNameOverResourceAddress",
+          "file": "Microsoft.Azure.Cosmos/tests/Microsoft.Azure.Cosmos.Tests/SessionContainerTest.cs",
+          "line": 506,
+          "end_line": 541,
+          "kind": "unit",
+          "categories": [],
+          "evidence_level": "E1",
+          "assertion_lines": [
+            532,
+            539
+          ],
+          "assertion_summary": "Asserts token is absent under the ResourceAddress collection and present under the OwnerFullName collection.",
+          "ci_jobs": [
+            {
+              "job_id": "pr.unit",
+              "selection": "declared-filter-match",
+              "compiled": "yes",
+              "advisory": false,
+              "execution": "unknown",
+              "required": "unknown"
+            },
+            {
+              "job_id": "pr.unit.coverage",
+              "selection": "declared-filter-match",
+              "compiled": "yes",
+              "advisory": false,
+              "execution": "unknown",
+              "required": "unknown"
+            },
+            {
+              "job_id": "pr.preview.unit",
+              "selection": "declared-filter-match",
+              "compiled": "yes",
+              "advisory": false,
+              "execution": "unknown",
+              "required": "unknown"
+            }
+          ],
+          "transport": "none",
+          "covers_cells": [
+            "owner-full-name header"
+          ],
+          "run_receipt": {
+            "command": "dotnet test Microsoft.Azure.Cosmos/tests/Microsoft.Azure.Cosmos.Tests/Microsoft.Azure.Cosmos.Tests.csproj -c Release -f net6.0 --filter FullyQualifiedName=Microsoft.Azure.Cosmos.SessionContainerTest.TestSetSessionTokenGivesPriorityToOwnerFullNameOverResourceAddress",
+            "result": "passed (1 row)",
+            "sdk_commit": "5e78c41197e04597945276e40c49db7559146068",
+            "dotnet_sdk": "dotnet SDK 9.0.304; net6.0 test assembly run with DOTNET_ROLL_FORWARD=Major on Microsoft.NETCore.App 9.0.8 (darwin); CI runs net6.0 on hosted Windows",
+            "date": "2026-12-02"
+          }
+        },
+        {
+          "test_id": "Microsoft.Azure.Cosmos.Tests::Microsoft.Azure.Cosmos.SessionContainerTest.TestSetSessionTokenGivesPriorityToOwnerIdOverResourceIdWhenRequestIsNameBased",
+          "file": "Microsoft.Azure.Cosmos/tests/Microsoft.Azure.Cosmos.Tests/SessionContainerTest.cs",
+          "line": 614,
+          "end_line": 651,
+          "kind": "unit",
+          "categories": [],
+          "evidence_level": "E1",
+          "assertion_lines": [
+            642,
+            649
+          ],
+          "assertion_summary": "Asserts token stored under OwnerId RID, not the request ResourceId, for a name-based request.",
+          "ci_jobs": [
+            {
+              "job_id": "pr.unit",
+              "selection": "declared-filter-match",
+              "compiled": "yes",
+              "advisory": false,
+              "execution": "unknown",
+              "required": "unknown"
+            },
+            {
+              "job_id": "pr.unit.coverage",
+              "selection": "declared-filter-match",
+              "compiled": "yes",
+              "advisory": false,
+              "execution": "unknown",
+              "required": "unknown"
+            },
+            {
+              "job_id": "pr.preview.unit",
+              "selection": "declared-filter-match",
+              "compiled": "yes",
+              "advisory": false,
+              "execution": "unknown",
+              "required": "unknown"
+            }
+          ],
+          "transport": "none",
+          "covers_cells": [
+            "owner-id header",
+            "name-based request"
+          ],
+          "run_receipt": {
+            "command": "dotnet test Microsoft.Azure.Cosmos/tests/Microsoft.Azure.Cosmos.Tests/Microsoft.Azure.Cosmos.Tests.csproj -c Release -f net6.0 --filter FullyQualifiedName=Microsoft.Azure.Cosmos.SessionContainerTest.TestSetSessionTokenGivesPriorityToOwnerIdOverResourceIdWhenRequestIsNameBased",
+            "result": "passed (1 row)",
+            "sdk_commit": "5e78c41197e04597945276e40c49db7559146068",
+            "dotnet_sdk": "dotnet SDK 9.0.304; net6.0 test assembly run with DOTNET_ROLL_FORWARD=Major on Microsoft.NETCore.App 9.0.8 (darwin); CI runs net6.0 on hosted Windows",
+            "date": "2026-12-02"
+          }
+        },
+        {
+          "test_id": "Microsoft.Azure.Cosmos.Tests::Microsoft.Azure.Cosmos.SessionContainerTest.TestSetSessionTokenDoesntWorkForMasterQueries",
+          "file": "Microsoft.Azure.Cosmos/tests/Microsoft.Azure.Cosmos.Tests/SessionContainerTest.cs",
+          "line": 653,
+          "end_line": 681,
+          "kind": "unit",
+          "categories": [],
+          "evidence_level": "E1",
+          "assertion_lines": [
+            672,
+            679
+          ],
+          "assertion_summary": "Asserts no token is stored (by RID and by name) for a master ReadFeed on collections.",
+          "ci_jobs": [
+            {
+              "job_id": "pr.unit",
+              "selection": "declared-filter-match",
+              "compiled": "yes",
+              "advisory": false,
+              "execution": "unknown",
+              "required": "unknown"
+            },
+            {
+              "job_id": "pr.unit.coverage",
+              "selection": "declared-filter-match",
+              "compiled": "yes",
+              "advisory": false,
+              "execution": "unknown",
+              "required": "unknown"
+            },
+            {
+              "job_id": "pr.preview.unit",
+              "selection": "declared-filter-match",
+              "compiled": "yes",
+              "advisory": false,
+              "execution": "unknown",
+              "required": "unknown"
+            }
+          ],
+          "transport": "none",
+          "covers_cells": [
+            "master read"
+          ],
+          "run_receipt": {
+            "command": "dotnet test Microsoft.Azure.Cosmos/tests/Microsoft.Azure.Cosmos.Tests/Microsoft.Azure.Cosmos.Tests.csproj -c Release -f net6.0 --filter FullyQualifiedName=Microsoft.Azure.Cosmos.SessionContainerTest.TestSetSessionTokenDoesntWorkForMasterQueries",
+            "result": "passed (1 row)",
+            "sdk_commit": "5e78c41197e04597945276e40c49db7559146068",
+            "dotnet_sdk": "dotnet SDK 9.0.304; net6.0 test assembly run with DOTNET_ROLL_FORWARD=Major on Microsoft.NETCore.App 9.0.8 (darwin); CI runs net6.0 on hosted Windows",
+            "date": "2026-12-02"
+          }
+        },
+        {
+          "test_id": "Microsoft.Azure.Cosmos.Tests::Microsoft.Azure.Cosmos.SessionContainerTest.TestSetSessionTokenDoesNothingOnEmptySessionTokenHeader",
+          "file": "Microsoft.Azure.Cosmos/tests/Microsoft.Azure.Cosmos.Tests/SessionContainerTest.cs",
+          "line": 743,
+          "end_line": 785,
+          "kind": "unit",
+          "categories": [],
+          "evidence_level": "E1",
+          "assertion_lines": [
+            766,
+            767,
+            782,
+            783
+          ],
+          "assertion_summary": "Asserts existing single token remains unchanged after responses with empty / missing session header.",
+          "ci_jobs": [
+            {
+              "job_id": "pr.unit",
+              "selection": "declared-filter-match",
+              "compiled": "yes",
+              "advisory": false,
+              "execution": "unknown",
+              "required": "unknown"
+            },
+            {
+              "job_id": "pr.unit.coverage",
+              "selection": "declared-filter-match",
+              "compiled": "yes",
+              "advisory": false,
+              "execution": "unknown",
+              "required": "unknown"
+            },
+            {
+              "job_id": "pr.preview.unit",
+              "selection": "declared-filter-match",
+              "compiled": "yes",
+              "advisory": false,
+              "execution": "unknown",
+              "required": "unknown"
+            }
+          ],
+          "transport": "none",
+          "covers_cells": [
+            "empty header"
+          ],
+          "run_receipt": {
+            "command": "dotnet test Microsoft.Azure.Cosmos/tests/Microsoft.Azure.Cosmos.Tests/Microsoft.Azure.Cosmos.Tests.csproj -c Release -f net6.0 --filter FullyQualifiedName=Microsoft.Azure.Cosmos.SessionContainerTest.TestSetSessionTokenDoesNothingOnEmptySessionTokenHeader",
+            "result": "passed (1 row)",
+            "sdk_commit": "5e78c41197e04597945276e40c49db7559146068",
+            "dotnet_sdk": "dotnet SDK 9.0.304; net6.0 test assembly run with DOTNET_ROLL_FORWARD=Major on Microsoft.NETCore.App 9.0.8 (darwin); CI runs net6.0 on hosted Windows",
+            "date": "2026-12-02"
+          },
+          "cross_check": {
+            "reviewer": "independent-crosscheck-agent",
+            "result": "agree",
+            "note": "766-767 and 782-783 assert the single stored token is unchanged after SetSessionToken with no session header (770-774). Only a missing header is passed, but the code branch is string.IsNullOrEmpty so empty and missing are equivalent."
+          }
+        },
+        {
+          "test_id": "Microsoft.Azure.Cosmos.Tests::Microsoft.Azure.Cosmos.GatewayStoreModelTest.GatewayStoreModel_OnSplitRefreshesPKRanges",
+          "file": "Microsoft.Azure.Cosmos/tests/Microsoft.Azure.Cosmos.Tests/GatewayStoreModelTest.cs",
+          "line": 1293,
+          "end_line": 1354,
+          "kind": "unit",
+          "categories": [],
+          "evidence_level": "E1",
+          "assertion_lines": [
+            1345
+          ],
+          "assertion_summary": "Mock HTTP handler returns 200 with a session token; asserts the SessionContainer now holds the response token for the collection (also verifies PK-range refresh when range id differs). Gateway path only.",
+          "ci_jobs": [
+            {
+              "job_id": "pr.unit",
+              "selection": "declared-filter-match",
+              "compiled": "yes",
+              "advisory": false,
+              "execution": "unknown",
+              "required": "unknown"
+            },
+            {
+              "job_id": "pr.unit.coverage",
+              "selection": "declared-filter-match",
+              "compiled": "yes",
+              "advisory": false,
+              "execution": "unknown",
+              "required": "unknown"
+            },
+            {
+              "job_id": "pr.preview.unit",
+              "selection": "declared-filter-match",
+              "compiled": "yes",
+              "advisory": false,
+              "execution": "unknown",
+              "required": "unknown"
+            }
+          ],
+          "data_driven": true,
+          "transport": "gateway",
+          "covers_cells": [
+            "gateway 2xx capture"
+          ],
+          "run_receipt": {
+            "command": "dotnet test Microsoft.Azure.Cosmos/tests/Microsoft.Azure.Cosmos.Tests/Microsoft.Azure.Cosmos.Tests.csproj -c Release -f net6.0 --filter FullyQualifiedName=Microsoft.Azure.Cosmos.GatewayStoreModelTest.GatewayStoreModel_OnSplitRefreshesPKRanges",
+            "result": "passed (2 rows)",
+            "sdk_commit": "5e78c41197e04597945276e40c49db7559146068",
+            "dotnet_sdk": "dotnet SDK 9.0.304; net6.0 test assembly run with DOTNET_ROLL_FORWARD=Major on Microsoft.NETCore.App 9.0.8 (darwin); CI runs net6.0 on hosted Windows",
+            "date": "2026-12-02"
+          }
+        }
+      ],
+      "gaps": [
+        {
+          "gap_id": "B-SESSION-001-G1",
+          "severity": "medium",
+          "summary": "No unit test identified in this pass that the Direct StoreClient path captures a response token into SessionContainer end to end (capture tests call SetSessionToken directly).",
+          "suggested_test": "Direct mock-transport read returns x-ms-session-token '0:1#105#...'; assert sessionContainer.GetSessionToken(collection) reflects LSN 105."
+        }
+      ],
+      "peer_sdk_refs": []
+    },
+    {
+      "behavior_id": "B-014",
+      "pr11_row": "B-014 (TestSetSessionTokenDoesntOverwriteHigherLSN / OverwritesLowerLSN) re-verified at pin 5e78c41",
+      "title": "A captured session token never moves backwards: a lower LSN does not overwrite a higher one",
+      "lane_ids": [
+        "F-09"
+      ],
+      "component_ids": [
+        "core.session"
+      ],
+      "source_refs": [
+        "Microsoft.Azure.Cosmos/src/SessionContainer.cs:362-383",
+        "Microsoft.Azure.Cosmos/Direct/src/Session/VectorSessionToken.cs:185-251"
+      ],
+      "statement": "When a token is captured for a (RID, range) that already has one, the stored token is existing.Merge(new); for same-version tokens the resulting LSN is the maximum, so a later response with lower LSN does not regress the cache.",
+      "cells": {
+        "transport": "in-memory",
+        "token": "vector, same version, same regions"
+      },
+      "authority": "SDK source at pin 5e78c41 = current behavior, not a contract; concept doc states component-wise max merge.",
+      "cosmos_concept_refs": [
+        "cosmosdb-design-docs:src/content/docs/16-session-tokens.mdx#token-merge-logic",
+        "cosmosdb-design-docs:src/content/docs/16-session-tokens.mdx#merge-depends-on-version-and-configuration"
+      ],
+      "interacts_with": [
+        "B-SESSION-003",
+        "B-SESSION-001"
+      ],
+      "tests": [
+        {
+          "test_id": "Microsoft.Azure.Cosmos.Tests::Microsoft.Azure.Cosmos.SessionContainerTest.TestSetSessionTokenDoesntOverwriteHigherLSN",
+          "file": "Microsoft.Azure.Cosmos/tests/Microsoft.Azure.Cosmos.Tests/SessionContainerTest.cs",
+          "line": 683,
+          "end_line": 711,
+          "kind": "unit",
+          "categories": [],
+          "evidence_level": "E1",
+          "assertion_lines": [
+            709
+          ],
+          "assertion_summary": "Captures LSN 105 then 100 for the same range; asserts LSN 105 retained. Same version/regions only.",
+          "ci_jobs": [
+            {
+              "job_id": "pr.unit",
+              "selection": "declared-filter-match",
+              "compiled": "yes",
+              "advisory": false,
+              "execution": "unknown",
+              "required": "unknown"
+            },
+            {
+              "job_id": "pr.unit.coverage",
+              "selection": "declared-filter-match",
+              "compiled": "yes",
+              "advisory": false,
+              "execution": "unknown",
+              "required": "unknown"
+            },
+            {
+              "job_id": "pr.preview.unit",
+              "selection": "declared-filter-match",
+              "compiled": "yes",
+              "advisory": false,
+              "execution": "unknown",
+              "required": "unknown"
+            }
+          ],
+          "transport": "none",
+          "covers_cells": [
+            "higher then lower"
+          ],
+          "run_receipt": {
+            "command": "dotnet test Microsoft.Azure.Cosmos/tests/Microsoft.Azure.Cosmos.Tests/Microsoft.Azure.Cosmos.Tests.csproj -c Release -f net6.0 --filter FullyQualifiedName=Microsoft.Azure.Cosmos.SessionContainerTest.TestSetSessionTokenDoesntOverwriteHigherLSN",
+            "result": "passed (1 row)",
+            "sdk_commit": "5e78c41197e04597945276e40c49db7559146068",
+            "dotnet_sdk": "dotnet SDK 9.0.304; net6.0 test assembly run with DOTNET_ROLL_FORWARD=Major on Microsoft.NETCore.App 9.0.8 (darwin); CI runs net6.0 on hosted Windows",
+            "date": "2026-12-02"
+          }
+        },
+        {
+          "test_id": "Microsoft.Azure.Cosmos.Tests::Microsoft.Azure.Cosmos.SessionContainerTest.TestSetSessionTokenOverwritesLowerLSN",
+          "file": "Microsoft.Azure.Cosmos/tests/Microsoft.Azure.Cosmos.Tests/SessionContainerTest.cs",
+          "line": 713,
+          "end_line": 741,
+          "kind": "unit",
+          "categories": [],
+          "evidence_level": "E1",
+          "assertion_lines": [
+            739
+          ],
+          "assertion_summary": "Captures LSN 100 then 105; asserts LSN 105 stored. Same version/regions only.",
+          "ci_jobs": [
+            {
+              "job_id": "pr.unit",
+              "selection": "declared-filter-match",
+              "compiled": "yes",
+              "advisory": false,
+              "execution": "unknown",
+              "required": "unknown"
+            },
+            {
+              "job_id": "pr.unit.coverage",
+              "selection": "declared-filter-match",
+              "compiled": "yes",
+              "advisory": false,
+              "execution": "unknown",
+              "required": "unknown"
+            },
+            {
+              "job_id": "pr.preview.unit",
+              "selection": "declared-filter-match",
+              "compiled": "yes",
+              "advisory": false,
+              "execution": "unknown",
+              "required": "unknown"
+            }
+          ],
+          "transport": "none",
+          "covers_cells": [
+            "lower then higher"
+          ],
+          "run_receipt": {
+            "command": "dotnet test Microsoft.Azure.Cosmos/tests/Microsoft.Azure.Cosmos.Tests/Microsoft.Azure.Cosmos.Tests.csproj -c Release -f net6.0 --filter FullyQualifiedName=Microsoft.Azure.Cosmos.SessionContainerTest.TestSetSessionTokenOverwritesLowerLSN",
+            "result": "passed (1 row)",
+            "sdk_commit": "5e78c41197e04597945276e40c49db7559146068",
+            "dotnet_sdk": "dotnet SDK 9.0.304; net6.0 test assembly run with DOTNET_ROLL_FORWARD=Major on Microsoft.NETCore.App 9.0.8 (darwin); CI runs net6.0 on hosted Windows",
+            "date": "2026-12-02"
+          }
+        }
+      ],
+      "gaps": [
+        {
+          "gap_id": "B-014-G1",
+          "severity": "medium",
+          "summary": "Container-level capture is only tested with same-version, same-region tokens; version change (failover) and the InternalServerError on same-version region mismatch are only tested on VectorSessionToken directly, not through SessionContainer.SetSessionToken (where an exception would surface on a response path).",
+          "suggested_test": "SetSessionToken '0:1#100#1=20' then '0:1#90#1=20#2=5' and assert the outcome/exception propagation at the container level."
+        }
+      ],
+      "peer_sdk_refs": []
+    },
+    {
+      "behavior_id": "B-SESSION-003",
+      "title": "Vector session token parsing, Merge and IsValid follow version/global-LSN/region rules, including false-progress handling and same-version region mismatch rejection",
+      "lane_ids": [
+        "F-09"
+      ],
+      "component_ids": [
+        "core.session"
+      ],
+      "source_refs": [
+        "Microsoft.Azure.Cosmos/Direct/src/Session/VectorSessionToken.cs:30-60",
+        "Microsoft.Azure.Cosmos/Direct/src/Session/VectorSessionToken.cs:120-251"
+      ],
+      "statement": "Merge takes the higher version's region set, max shared regional LSN, and global LSN = max when versions are equal or false-progress merge is disabled, else the higher-version token's global LSN. IsValid rejects lower version, lower global LSN (when versions equal or merge disabled) and lower shared-region progress; equal-version region-set mismatch throws InternalServerErrorException. Simple tokens compare by LSN.",
+      "cells": {
+        "transport": "none",
+        "token": "vector + simple",
+        "config": "AZURE_COSMOS_SESSION_TOKEN_FALSE_PROGRESS_MERGE_DISABLED on/off (via reflection)"
+      },
+      "authority": "SDK source at pin 5e78c41 = current behavior, not a contract; concept doc (internal C# snapshot) describes the same branches.",
+      "cosmos_concept_refs": [
+        "cosmosdb-design-docs:src/content/docs/16-session-tokens.mdx#merge-depends-on-version-and-configuration",
+        "cosmosdb-design-docs:src/content/docs/16-session-tokens.mdx#validation-and-handling-boundaries"
+      ],
+      "interacts_with": [
+        "B-014"
+      ],
+      "tests": [
+        {
+          "test_id": "Microsoft.Azure.Cosmos.Tests::Microsoft.Azure.Cosmos.Client.Test.SessionTokenTests.ValidateSessionTokenComparison",
+          "file": "Microsoft.Azure.Cosmos/tests/Microsoft.Azure.Cosmos.Tests/SessionTokenTests.cs",
+          "line": 62,
+          "end_line": 131,
+          "kind": "unit",
+          "categories": [],
+          "evidence_level": "E1",
+          "assertion_lines": [
+            69,
+            70,
+            71,
+            72,
+            75,
+            81,
+            82,
+            85,
+            91,
+            92,
+            95,
+            103,
+            112,
+            120,
+            122,
+            123,
+            127,
+            129,
+            130
+          ],
+          "assertion_summary": "Asserts Equals/IsValid/Merge for version bump, regional max, global-LSN max, and that same-version region-count mismatch throws InternalServerErrorException for Merge and IsValid; simple-token max/compare.",
+          "ci_jobs": [
+            {
+              "job_id": "pr.unit",
+              "selection": "declared-filter-match",
+              "compiled": "yes",
+              "advisory": false,
+              "execution": "unknown",
+              "required": "unknown"
+            },
+            {
+              "job_id": "pr.unit.coverage",
+              "selection": "declared-filter-match",
+              "compiled": "yes",
+              "advisory": false,
+              "execution": "unknown",
+              "required": "unknown"
+            },
+            {
+              "job_id": "pr.preview.unit",
+              "selection": "declared-filter-match",
+              "compiled": "yes",
+              "advisory": false,
+              "execution": "unknown",
+              "required": "unknown"
+            }
+          ],
+          "transport": "none",
+          "covers_cells": [
+            "version change",
+            "same version",
+            "region mismatch",
+            "simple token"
+          ],
+          "run_receipt": {
+            "command": "dotnet test Microsoft.Azure.Cosmos/tests/Microsoft.Azure.Cosmos.Tests/Microsoft.Azure.Cosmos.Tests.csproj -c Release -f net6.0 --filter FullyQualifiedName=Microsoft.Azure.Cosmos.Client.Test.SessionTokenTests.ValidateSessionTokenComparison",
+            "result": "passed (1 row)",
+            "sdk_commit": "5e78c41197e04597945276e40c49db7559146068",
+            "dotnet_sdk": "dotnet SDK 9.0.304; net6.0 test assembly run with DOTNET_ROLL_FORWARD=Major on Microsoft.NETCore.App 9.0.8 (darwin); CI runs net6.0 on hosted Windows",
+            "date": "2026-12-02"
+          }
+        },
+        {
+          "test_id": "Microsoft.Azure.Cosmos.Tests::Microsoft.Azure.Documents.Client.Test.DirectSessionTokenTests.ValidateSessionTokenMergeDuringFalseProgress",
+          "file": "Microsoft.Azure.Cosmos/tests/Microsoft.Azure.Cosmos.Tests/Direct/Session/DirectSessionTokenTests.cs",
+          "line": 60,
+          "end_line": 80,
+          "kind": "unit",
+          "categories": [],
+          "evidence_level": "E1",
+          "assertion_lines": [
+            73,
+            74,
+            79
+          ],
+          "assertion_summary": "Asserts with false-progress merge enabled the merged token takes the higher-version global LSN (100 not 105) and IsValid accepts the higher version.",
+          "ci_jobs": [
+            {
+              "job_id": "pr.unit",
+              "selection": "declared-filter-match",
+              "compiled": "yes",
+              "advisory": false,
+              "execution": "unknown",
+              "required": "unknown"
+            },
+            {
+              "job_id": "pr.unit.coverage",
+              "selection": "declared-filter-match",
+              "compiled": "yes",
+              "advisory": false,
+              "execution": "unknown",
+              "required": "unknown"
+            },
+            {
+              "job_id": "pr.preview.unit",
+              "selection": "declared-filter-match",
+              "compiled": "yes",
+              "advisory": false,
+              "execution": "unknown",
+              "required": "unknown"
+            }
+          ],
+          "transport": "none",
+          "covers_cells": [
+            "false-progress merge enabled"
+          ],
+          "run_receipt": {
+            "command": "dotnet test Microsoft.Azure.Cosmos/tests/Microsoft.Azure.Cosmos.Tests/Microsoft.Azure.Cosmos.Tests.csproj -c Release -f net6.0 --filter FullyQualifiedName=Microsoft.Azure.Documents.Client.Test.DirectSessionTokenTests.ValidateSessionTokenMergeDuringFalseProgress",
+            "result": "passed (1 row)",
+            "sdk_commit": "5e78c41197e04597945276e40c49db7559146068",
+            "dotnet_sdk": "dotnet SDK 9.0.304; net6.0 test assembly run with DOTNET_ROLL_FORWARD=Major on Microsoft.NETCore.App 9.0.8 (darwin); CI runs net6.0 on hosted Windows",
+            "date": "2026-12-02"
+          },
+          "cross_check": {
+            "reviewer": "independent-crosscheck-agent",
+            "result": "agree",
+            "note": "Pure token logic: 79 asserts Merge yields '2#100#...' (higher-version GLSN 100 and region set, not 105); 73-74 assert IsValid direction across versions. Relies on the false-progress-merge env var being unset (default enabled)."
+          }
+        },
+        {
+          "test_id": "Microsoft.Azure.Cosmos.Tests::Microsoft.Azure.Documents.Client.Test.DirectSessionTokenTests.ValidateSessionTokenMergeDuringFalseProgressButFeatureDisabled",
+          "file": "Microsoft.Azure.Cosmos/tests/Microsoft.Azure.Cosmos.Tests/Direct/Session/DirectSessionTokenTests.cs",
+          "line": 82,
+          "end_line": 105,
+          "kind": "unit",
+          "categories": [],
+          "evidence_level": "E1",
+          "assertion_lines": [
+            98,
+            99,
+            104
+          ],
+          "assertion_summary": "Flips the private static flag via reflection; asserts merged global LSN is max (105) and IsValid rejects both directions.",
+          "ci_jobs": [
+            {
+              "job_id": "pr.unit",
+              "selection": "declared-filter-match",
+              "compiled": "yes",
+              "advisory": false,
+              "execution": "unknown",
+              "required": "unknown"
+            },
+            {
+              "job_id": "pr.unit.coverage",
+              "selection": "declared-filter-match",
+              "compiled": "yes",
+              "advisory": false,
+              "execution": "unknown",
+              "required": "unknown"
+            },
+            {
+              "job_id": "pr.preview.unit",
+              "selection": "declared-filter-match",
+              "compiled": "yes",
+              "advisory": false,
+              "execution": "unknown",
+              "required": "unknown"
+            }
+          ],
+          "transport": "none",
+          "covers_cells": [
+            "false-progress merge disabled"
+          ],
+          "run_receipt": {
+            "command": "dotnet test Microsoft.Azure.Cosmos/tests/Microsoft.Azure.Cosmos.Tests/Microsoft.Azure.Cosmos.Tests.csproj -c Release -f net6.0 --filter FullyQualifiedName=Microsoft.Azure.Documents.Client.Test.DirectSessionTokenTests.ValidateSessionTokenMergeDuringFalseProgressButFeatureDisabled",
+            "result": "passed (1 row)",
+            "sdk_commit": "5e78c41197e04597945276e40c49db7559146068",
+            "dotnet_sdk": "dotnet SDK 9.0.304; net6.0 test assembly run with DOTNET_ROLL_FORWARD=Major on Microsoft.NETCore.App 9.0.8 (darwin); CI runs net6.0 on hosted Windows",
+            "date": "2026-12-02"
+          }
+        },
+        {
+          "test_id": "Microsoft.Azure.Cosmos.Tests::Microsoft.Azure.Cosmos.Client.Test.SessionTokenTests.ValidateSessionTokenParsingWithInvalidRegionProgress",
+          "file": "Microsoft.Azure.Cosmos/tests/Microsoft.Azure.Cosmos.Tests/SessionTokenTests.cs",
+          "line": 38,
+          "end_line": 43,
+          "kind": "unit",
+          "categories": [],
+          "evidence_level": "E1",
+          "assertion_lines": [
+            42
+          ],
+          "assertion_summary": "Asserts malformed region progress fails TryCreate.",
+          "ci_jobs": [
+            {
+              "job_id": "pr.unit",
+              "selection": "declared-filter-match",
+              "compiled": "yes",
+              "advisory": false,
+              "execution": "unknown",
+              "required": "unknown"
+            },
+            {
+              "job_id": "pr.unit.coverage",
+              "selection": "declared-filter-match",
+              "compiled": "yes",
+              "advisory": false,
+              "execution": "unknown",
+              "required": "unknown"
+            },
+            {
+              "job_id": "pr.preview.unit",
+              "selection": "declared-filter-match",
+              "compiled": "yes",
+              "advisory": false,
+              "execution": "unknown",
+              "required": "unknown"
+            }
+          ],
+          "transport": "none",
+          "covers_cells": [
+            "parse invalid"
+          ],
+          "run_receipt": {
+            "command": "dotnet test Microsoft.Azure.Cosmos/tests/Microsoft.Azure.Cosmos.Tests/Microsoft.Azure.Cosmos.Tests.csproj -c Release -f net6.0 --filter FullyQualifiedName=Microsoft.Azure.Cosmos.Client.Test.SessionTokenTests.ValidateSessionTokenParsingWithInvalidRegionProgress",
+            "result": "passed (1 row)",
+            "sdk_commit": "5e78c41197e04597945276e40c49db7559146068",
+            "dotnet_sdk": "dotnet SDK 9.0.304; net6.0 test assembly run with DOTNET_ROLL_FORWARD=Major on Microsoft.NETCore.App 9.0.8 (darwin); CI runs net6.0 on hosted Windows",
+            "date": "2026-12-02"
+          }
+        }
+      ],
+      "gaps": [
+        {
+          "gap_id": "B-SESSION-003-G1",
+          "severity": "low",
+          "summary": "The env-var read that initialises isFalseProgressMergeDisabled (static field) is not tested; tests set the field by reflection.",
+          "suggested_test": "Process-isolated test setting AZURE_COSMOS_SESSION_TOKEN_FALSE_PROGRESS_MERGE_DISABLED=true before type init and asserting merge uses max global LSN."
+        }
+      ],
+      "peer_sdk_refs": []
+    },
+    {
+      "behavior_id": "B-013",
+      "pr11_row": "B-013 (TestClearTokenKeepsUnmatchedCollection) re-verified at pin 5e78c41",
+      "title": "Clearing session state for one collection (by RID or by name) removes only that collection's tokens",
+      "lane_ids": [
+        "F-09",
+        "F-08",
+        "F-04"
+      ],
+      "component_ids": [
+        "core.session"
+      ],
+      "source_refs": [
+        "Microsoft.Azure.Cosmos/src/SessionContainer.cs:57-66",
+        "Microsoft.Azure.Cosmos/src/SessionContainer.cs:186-235"
+      ],
+      "statement": "ClearTokenByResourceId / ClearTokenByCollectionFullname remove the RID->tokens map and both name<->RID mappings for the target collection; tokens for other collections remain retrievable.",
+      "cells": {
+        "transport": "in-memory"
+      },
+      "authority": "SDK source at pin 5e78c41 = current behavior, not a contract.",
+      "cosmos_concept_refs": [
+        "cosmosdb-design-docs:src/content/docs/16-session-tokens.mdx#cache-keying-container-rid-not-name"
+      ],
+      "interacts_with": [
+        "B-SESSION-002",
+        "B-SESSION-010"
+      ],
+      "tests": [
+        {
+          "test_id": "Microsoft.Azure.Cosmos.Tests::Microsoft.Azure.Cosmos.SessionContainerTest.TestClearTokenKeepsUnmatchedCollection",
+          "file": "Microsoft.Azure.Cosmos/tests/Microsoft.Azure.Cosmos.Tests/SessionContainerTest.cs",
+          "line": 416,
+          "end_line": 464,
+          "kind": "unit",
+          "categories": [],
+          "evidence_level": "E1",
+          "assertion_lines": [
+            442,
+            448,
+            456,
+            462
+          ],
+          "assertion_summary": "Two collections populated; clears one; asserts cleared one returns null and other still has LSN 100.",
+          "ci_jobs": [
+            {
+              "job_id": "pr.unit",
+              "selection": "declared-filter-match",
+              "compiled": "yes",
+              "advisory": false,
+              "execution": "unknown",
+              "required": "unknown"
+            },
+            {
+              "job_id": "pr.unit.coverage",
+              "selection": "declared-filter-match",
+              "compiled": "yes",
+              "advisory": false,
+              "execution": "unknown",
+              "required": "unknown"
+            },
+            {
+              "job_id": "pr.preview.unit",
+              "selection": "declared-filter-match",
+              "compiled": "yes",
+              "advisory": false,
+              "execution": "unknown",
+              "required": "unknown"
+            }
+          ],
+          "transport": "none",
+          "covers_cells": [
+            "two collections"
+          ],
+          "run_receipt": {
+            "command": "dotnet test Microsoft.Azure.Cosmos/tests/Microsoft.Azure.Cosmos.Tests/Microsoft.Azure.Cosmos.Tests.csproj -c Release -f net6.0 --filter FullyQualifiedName=Microsoft.Azure.Cosmos.SessionContainerTest.TestClearTokenKeepsUnmatchedCollection",
+            "result": "passed (1 row)",
+            "sdk_commit": "5e78c41197e04597945276e40c49db7559146068",
+            "dotnet_sdk": "dotnet SDK 9.0.304; net6.0 test assembly run with DOTNET_ROLL_FORWARD=Major on Microsoft.NETCore.App 9.0.8 (darwin); CI runs net6.0 on hosted Windows",
+            "date": "2026-12-02"
+          }
+        },
+        {
+          "test_id": "Microsoft.Azure.Cosmos.Tests::Microsoft.Azure.Cosmos.SessionContainerTest.TestClearTokenByResourceIdRemovesToken",
+          "file": "Microsoft.Azure.Cosmos/tests/Microsoft.Azure.Cosmos.Tests/SessionContainerTest.cs",
+          "line": 371,
+          "end_line": 414,
+          "kind": "unit",
+          "categories": [],
+          "evidence_level": "E1",
+          "assertion_lines": [
+            389,
+            396,
+            405,
+            412
+          ],
+          "assertion_summary": "Asserts token present then null by RID and name after ClearTokenByResourceId.",
+          "ci_jobs": [
+            {
+              "job_id": "pr.unit",
+              "selection": "declared-filter-match",
+              "compiled": "yes",
+              "advisory": false,
+              "execution": "unknown",
+              "required": "unknown"
+            },
+            {
+              "job_id": "pr.unit.coverage",
+              "selection": "declared-filter-match",
+              "compiled": "yes",
+              "advisory": false,
+              "execution": "unknown",
+              "required": "unknown"
+            },
+            {
+              "job_id": "pr.preview.unit",
+              "selection": "declared-filter-match",
+              "compiled": "yes",
+              "advisory": false,
+              "execution": "unknown",
+              "required": "unknown"
+            }
+          ],
+          "transport": "none",
+          "covers_cells": [
+            "clear by RID"
+          ],
+          "run_receipt": {
+            "command": "dotnet test Microsoft.Azure.Cosmos/tests/Microsoft.Azure.Cosmos.Tests/Microsoft.Azure.Cosmos.Tests.csproj -c Release -f net6.0 --filter FullyQualifiedName=Microsoft.Azure.Cosmos.SessionContainerTest.TestClearTokenByResourceIdRemovesToken",
+            "result": "passed (1 row)",
+            "sdk_commit": "5e78c41197e04597945276e40c49db7559146068",
+            "dotnet_sdk": "dotnet SDK 9.0.304; net6.0 test assembly run with DOTNET_ROLL_FORWARD=Major on Microsoft.NETCore.App 9.0.8 (darwin); CI runs net6.0 on hosted Windows",
+            "date": "2026-12-02"
+          }
+        },
+        {
+          "test_id": "Microsoft.Azure.Cosmos.Tests::Microsoft.Azure.Cosmos.SessionContainerTest.TestClearTokenByCollectionFullnameRemovesToken",
+          "file": "Microsoft.Azure.Cosmos/tests/Microsoft.Azure.Cosmos.Tests/SessionContainerTest.cs",
+          "line": 326,
+          "end_line": 369,
+          "kind": "unit",
+          "categories": [],
+          "evidence_level": "E1",
+          "assertion_lines": [
+            344,
+            351,
+            360,
+            367
+          ],
+          "assertion_summary": "Asserts token present then null by RID and name after ClearTokenByCollectionFullname.",
+          "ci_jobs": [
+            {
+              "job_id": "pr.unit",
+              "selection": "declared-filter-match",
+              "compiled": "yes",
+              "advisory": false,
+              "execution": "unknown",
+              "required": "unknown"
+            },
+            {
+              "job_id": "pr.unit.coverage",
+              "selection": "declared-filter-match",
+              "compiled": "yes",
+              "advisory": false,
+              "execution": "unknown",
+              "required": "unknown"
+            },
+            {
+              "job_id": "pr.preview.unit",
+              "selection": "declared-filter-match",
+              "compiled": "yes",
+              "advisory": false,
+              "execution": "unknown",
+              "required": "unknown"
+            }
+          ],
+          "transport": "none",
+          "covers_cells": [
+            "clear by name"
+          ],
+          "run_receipt": {
+            "command": "dotnet test Microsoft.Azure.Cosmos/tests/Microsoft.Azure.Cosmos.Tests/Microsoft.Azure.Cosmos.Tests.csproj -c Release -f net6.0 --filter FullyQualifiedName=Microsoft.Azure.Cosmos.SessionContainerTest.TestClearTokenByCollectionFullnameRemovesToken",
+            "result": "passed (1 row)",
+            "sdk_commit": "5e78c41197e04597945276e40c49db7559146068",
+            "dotnet_sdk": "dotnet SDK 9.0.304; net6.0 test assembly run with DOTNET_ROLL_FORWARD=Major on Microsoft.NETCore.App 9.0.8 (darwin); CI runs net6.0 on hosted Windows",
+            "date": "2026-12-02"
+          }
+        }
+      ],
+      "gaps": [
+        {
+          "gap_id": "B-013-G1",
+          "severity": "medium",
+          "summary": "No test identified that a Gateway Collection Delete response triggers ClearTokenByResourceId (GatewayStoreModel.CaptureSessionTokenAndHandleSplitAsync delete branch).",
+          "suggested_test": "GatewayStoreModel mock handler returns 204 for DELETE colls; assert session tokens for that RID are cleared and another collection's remain."
+        }
+      ],
+      "peer_sdk_refs": []
+    },
+    {
+      "behavior_id": "B-SESSION-002",
+      "title": "When a collection name maps to a new RID (container recreated), tokens for the old RID are dropped",
+      "lane_ids": [
+        "F-09",
+        "F-08"
+      ],
+      "component_ids": [
+        "core.session",
+        "core.metadata-caches"
+      ],
+      "source_refs": [
+        "Microsoft.Azure.Cosmos/src/SessionContainer.cs:300-360"
+      ],
+      "statement": "Capturing a token for an existing collection name with a different collection RID removes the old RID's session tokens and remaps the name, so stale tokens of a deleted container are not sent to its replacement.",
+      "cells": {
+        "transport": "in-memory (unit); direct emulator (repro)",
+        "scenario": "delete + recreate same name"
+      },
+      "authority": "SDK source at pin 5e78c41 = current behavior, not a contract; concept doc 'Container Recreation Gotcha' documents RID keying and .NET name-based auto-recovery.",
+      "cosmos_concept_refs": [
+        "cosmosdb-design-docs:src/content/docs/16-session-tokens.mdx#container-recreation-gotcha",
+        "cosmosdb-design-docs:src/content/docs/16-session-tokens.mdx#cache-keying-container-rid-not-name"
+      ],
+      "interacts_with": [
+        "B-013",
+        "B-SESSION-010"
+      ],
+      "tests": [
+        {
+          "test_id": "Microsoft.Azure.Cosmos.Tests::Microsoft.Azure.Cosmos.SessionContainerTest.TestNewCollectionResourceIdInvalidatesOldCollectionResourceId",
+          "file": "Microsoft.Azure.Cosmos/tests/Microsoft.Azure.Cosmos.Tests/SessionContainerTest.cs",
+          "line": 787,
+          "end_line": 813,
+          "kind": "unit",
+          "categories": [],
+          "evidence_level": "E1",
+          "assertion_lines": [
+            811,
+            812
+          ],
+          "assertion_summary": "Asserts old RID path has no token and new RID path has a token after capturing for the same name with new RID.",
+          "ci_jobs": [
+            {
+              "job_id": "pr.unit",
+              "selection": "declared-filter-match",
+              "compiled": "yes",
+              "advisory": false,
+              "execution": "unknown",
+              "required": "unknown"
+            },
+            {
+              "job_id": "pr.unit.coverage",
+              "selection": "declared-filter-match",
+              "compiled": "yes",
+              "advisory": false,
+              "execution": "unknown",
+              "required": "unknown"
+            },
+            {
+              "job_id": "pr.preview.unit",
+              "selection": "declared-filter-match",
+              "compiled": "yes",
+              "advisory": false,
+              "execution": "unknown",
+              "required": "unknown"
+            }
+          ],
+          "transport": "none",
+          "covers_cells": [
+            "recreate"
+          ],
+          "run_receipt": {
+            "command": "dotnet test Microsoft.Azure.Cosmos/tests/Microsoft.Azure.Cosmos.Tests/Microsoft.Azure.Cosmos.Tests.csproj -c Release -f net6.0 --filter FullyQualifiedName=Microsoft.Azure.Cosmos.SessionContainerTest.TestNewCollectionResourceIdInvalidatesOldCollectionResourceId",
+            "result": "passed (1 row)",
+            "sdk_commit": "5e78c41197e04597945276e40c49db7559146068",
+            "dotnet_sdk": "dotnet SDK 9.0.304; net6.0 test assembly run with DOTNET_ROLL_FORWARD=Major on Microsoft.NETCore.App 9.0.8 (darwin); CI runs net6.0 on hosted Windows",
+            "date": "2026-12-02"
+          },
+          "cross_check": {
+            "reviewer": "independent-crosscheck-agent",
+            "result": "agree",
+            "note": "811-812 assert the old RID path has no token and the new RID path has one after capturing the same collection name with a new RID. Direct unit check; emulator delete/recreate not exercised here."
+          }
+        },
+        {
+          "test_id": "Microsoft.Azure.Cosmos.EmulatorTests::Microsoft.Azure.Cosmos.SDK.EmulatorTests.CosmosItemSessionTokenTests.InvalidSessionTokenAfterContainerRecreationAndCollectionCacheRefreshReproTest",
+          "file": "Microsoft.Azure.Cosmos/tests/Microsoft.Azure.Cosmos.EmulatorTests/CosmosItemSessionTokenTests.cs",
+          "line": 302,
+          "end_line": 484,
+          "kind": "emulator",
+          "categories": [],
+          "evidence_level": "V1",
+          "assertion_lines": [
+            434,
+            435,
+            471,
+            474,
+            475
+          ],
+          "assertion_summary": "Emulator repro: asserts old LSN kept until cache refresh, then the last query request's token is null or matches the new container's LSN. The final assert accepts null, so it does not prove the remap; single region.",
+          "ci_jobs": [
+            {
+              "job_id": "pr.emulator.2",
+              "selection": "declared-filter-match",
+              "compiled": "yes",
+              "advisory": false,
+              "execution": "unknown",
+              "required": "unknown"
+            }
+          ],
+          "transport": "direct",
+          "covers_cells": [
+            "recreate",
+            "query"
+          ]
+        }
+      ],
+      "gaps": [],
+      "peer_sdk_refs": []
+    },
+    {
+      "behavior_id": "B-SESSION-004",
+      "title": "After a split the child range uses its parent's token; after a merge the target range uses the merged parent tokens",
+      "lane_ids": [
+        "F-09",
+        "F-04"
+      ],
+      "component_ids": [
+        "core.session",
+        "core.partitioning"
+      ],
+      "source_refs": [
+        "Microsoft.Azure.Cosmos/src/SessionContainer.cs:147-185",
+        "Microsoft.Azure.Cosmos/Direct/src/Session/SessionTokenHelper.cs:157-189"
+      ],
+      "statement": "If no token exists for the resolved range id, the token is resolved from the range's Parents (merged with max semantics) and rewritten with the child range id ('child:token').",
+      "cells": {
+        "transport": "gateway (unit) and in-memory; Direct request-level path not witnessed",
+        "topology": "split, merge"
+      },
+      "authority": "SDK source at pin 5e78c41 = current behavior, not a contract; concept doc says gateway may reuse parent tokens for children after split.",
+      "cosmos_concept_refs": [
+        "cosmosdb-design-docs:src/content/docs/16-session-tokens.mdx#partition-splits",
+        "cosmosdb-design-docs:src/content/docs/16-session-tokens.mdx#partition-merges"
+      ],
+      "interacts_with": [
+        "B-SESSION-005"
+      ],
+      "tests": [
+        {
+          "test_id": "Microsoft.Azure.Cosmos.Tests::Microsoft.Azure.Cosmos.SessionContainerTest.TestResolveSessionTokenFromParent_Gateway_AfterSplit",
+          "file": "Microsoft.Azure.Cosmos/tests/Microsoft.Azure.Cosmos.Tests/SessionContainerTest.cs",
+          "line": 818,
+          "end_line": 871,
+          "kind": "unit",
+          "categories": [],
+          "evidence_level": "E1",
+          "assertion_lines": [
+            854,
+            870
+          ],
+          "assertion_summary": "Asserts both children resolve 'child:parentToken'.",
+          "ci_jobs": [
+            {
+              "job_id": "pr.unit",
+              "selection": "declared-filter-match",
+              "compiled": "yes",
+              "advisory": false,
+              "execution": "unknown",
+              "required": "unknown"
+            },
+            {
+              "job_id": "pr.unit.coverage",
+              "selection": "declared-filter-match",
+              "compiled": "yes",
+              "advisory": false,
+              "execution": "unknown",
+              "required": "unknown"
+            },
+            {
+              "job_id": "pr.preview.unit",
+              "selection": "declared-filter-match",
+              "compiled": "yes",
+              "advisory": false,
+              "execution": "unknown",
+              "required": "unknown"
+            }
+          ],
+          "transport": "none",
+          "covers_cells": [
+            "split"
+          ],
+          "run_receipt": {
+            "command": "dotnet test Microsoft.Azure.Cosmos/tests/Microsoft.Azure.Cosmos.Tests/Microsoft.Azure.Cosmos.Tests.csproj -c Release -f net6.0 --filter FullyQualifiedName=Microsoft.Azure.Cosmos.SessionContainerTest.TestResolveSessionTokenFromParent_Gateway_AfterSplit",
+            "result": "passed (1 row)",
+            "sdk_commit": "5e78c41197e04597945276e40c49db7559146068",
+            "dotnet_sdk": "dotnet SDK 9.0.304; net6.0 test assembly run with DOTNET_ROLL_FORWARD=Major on Microsoft.NETCore.App 9.0.8 (darwin); CI runs net6.0 on hosted Windows",
+            "date": "2026-12-02"
+          }
+        },
+        {
+          "test_id": "Microsoft.Azure.Cosmos.Tests::Microsoft.Azure.Cosmos.SessionContainerTest.TestResolveSessionTokenFromParent_Gateway_AfterMerge",
+          "file": "Microsoft.Azure.Cosmos/tests/Microsoft.Azure.Cosmos.Tests/SessionContainerTest.cs",
+          "line": 876,
+          "end_line": 929,
+          "kind": "unit",
+          "categories": [],
+          "evidence_level": "E1",
+          "assertion_lines": [
+            928
+          ],
+          "assertion_summary": "Asserts merged target resolves to component-wise max of both parents.",
+          "ci_jobs": [
+            {
+              "job_id": "pr.unit",
+              "selection": "declared-filter-match",
+              "compiled": "yes",
+              "advisory": false,
+              "execution": "unknown",
+              "required": "unknown"
+            },
+            {
+              "job_id": "pr.unit.coverage",
+              "selection": "declared-filter-match",
+              "compiled": "yes",
+              "advisory": false,
+              "execution": "unknown",
+              "required": "unknown"
+            },
+            {
+              "job_id": "pr.preview.unit",
+              "selection": "declared-filter-match",
+              "compiled": "yes",
+              "advisory": false,
+              "execution": "unknown",
+              "required": "unknown"
+            }
+          ],
+          "transport": "none",
+          "covers_cells": [
+            "merge"
+          ],
+          "run_receipt": {
+            "command": "dotnet test Microsoft.Azure.Cosmos/tests/Microsoft.Azure.Cosmos.Tests/Microsoft.Azure.Cosmos.Tests.csproj -c Release -f net6.0 --filter FullyQualifiedName=Microsoft.Azure.Cosmos.SessionContainerTest.TestResolveSessionTokenFromParent_Gateway_AfterMerge",
+            "result": "passed (1 row)",
+            "sdk_commit": "5e78c41197e04597945276e40c49db7559146068",
+            "dotnet_sdk": "dotnet SDK 9.0.304; net6.0 test assembly run with DOTNET_ROLL_FORWARD=Major on Microsoft.NETCore.App 9.0.8 (darwin); CI runs net6.0 on hosted Windows",
+            "date": "2026-12-02"
+          }
+        },
+        {
+          "test_id": "Microsoft.Azure.Cosmos.Tests::Microsoft.Azure.Cosmos.SessionContainerTest.TestResolvePartitionLocalSessionTokenReturnsTokenOnParentMatch",
+          "file": "Microsoft.Azure.Cosmos/tests/Microsoft.Azure.Cosmos.Tests/SessionContainerTest.cs",
+          "line": 293,
+          "end_line": 324,
+          "kind": "unit",
+          "categories": [],
+          "evidence_level": "E1",
+          "assertion_lines": [
+            322
+          ],
+          "assertion_summary": "Asserts ResolvePartitionLocalSessionToken for range_2 with parent range_1 returns parent LSN 101 (Direct-side resolver).",
+          "ci_jobs": [
+            {
+              "job_id": "pr.unit",
+              "selection": "declared-filter-match",
+              "compiled": "yes",
+              "advisory": false,
+              "execution": "unknown",
+              "required": "unknown"
+            },
+            {
+              "job_id": "pr.unit.coverage",
+              "selection": "declared-filter-match",
+              "compiled": "yes",
+              "advisory": false,
+              "execution": "unknown",
+              "required": "unknown"
+            },
+            {
+              "job_id": "pr.preview.unit",
+              "selection": "declared-filter-match",
+              "compiled": "yes",
+              "advisory": false,
+              "execution": "unknown",
+              "required": "unknown"
+            }
+          ],
+          "transport": "none",
+          "covers_cells": [
+            "split",
+            "direct resolver"
+          ],
+          "run_receipt": {
+            "command": "dotnet test Microsoft.Azure.Cosmos/tests/Microsoft.Azure.Cosmos.Tests/Microsoft.Azure.Cosmos.Tests.csproj -c Release -f net6.0 --filter FullyQualifiedName=Microsoft.Azure.Cosmos.SessionContainerTest.TestResolvePartitionLocalSessionTokenReturnsTokenOnParentMatch",
+            "result": "passed (1 row)",
+            "sdk_commit": "5e78c41197e04597945276e40c49db7559146068",
+            "dotnet_sdk": "dotnet SDK 9.0.304; net6.0 test assembly run with DOTNET_ROLL_FORWARD=Major on Microsoft.NETCore.App 9.0.8 (darwin); CI runs net6.0 on hosted Windows",
+            "date": "2026-12-02"
+          }
+        },
+        {
+          "test_id": "Microsoft.Azure.Cosmos.Tests::Microsoft.Azure.Cosmos.GatewayStoreModelTest.GatewayStoreModel_ObtainsSessionFromParent_AfterSplit",
+          "file": "Microsoft.Azure.Cosmos/tests/Microsoft.Azure.Cosmos.Tests/GatewayStoreModelTest.cs",
+          "line": 1359,
+          "end_line": 1401,
+          "kind": "unit",
+          "categories": [],
+          "evidence_level": "E1",
+          "assertion_lines": [
+            1399
+          ],
+          "assertion_summary": "Asserts the request header for the child is 'child:parentSession' after ApplySessionTokenAsync.",
+          "ci_jobs": [
+            {
+              "job_id": "pr.unit",
+              "selection": "declared-filter-match",
+              "compiled": "yes",
+              "advisory": false,
+              "execution": "unknown",
+              "required": "unknown"
+            },
+            {
+              "job_id": "pr.unit.coverage",
+              "selection": "declared-filter-match",
+              "compiled": "yes",
+              "advisory": false,
+              "execution": "unknown",
+              "required": "unknown"
+            },
+            {
+              "job_id": "pr.preview.unit",
+              "selection": "declared-filter-match",
+              "compiled": "yes",
+              "advisory": false,
+              "execution": "unknown",
+              "required": "unknown"
+            }
+          ],
+          "transport": "gateway",
+          "covers_cells": [
+            "split"
+          ],
+          "run_receipt": {
+            "command": "dotnet test Microsoft.Azure.Cosmos/tests/Microsoft.Azure.Cosmos.Tests/Microsoft.Azure.Cosmos.Tests.csproj -c Release -f net6.0 --filter FullyQualifiedName=Microsoft.Azure.Cosmos.GatewayStoreModelTest.GatewayStoreModel_ObtainsSessionFromParent_AfterSplit",
+            "result": "passed (1 row)",
+            "sdk_commit": "5e78c41197e04597945276e40c49db7559146068",
+            "dotnet_sdk": "dotnet SDK 9.0.304; net6.0 test assembly run with DOTNET_ROLL_FORWARD=Major on Microsoft.NETCore.App 9.0.8 (darwin); CI runs net6.0 on hosted Windows",
+            "date": "2026-12-02"
+          },
+          "cross_check": {
+            "reviewer": "independent-crosscheck-agent",
+            "result": "agree",
+            "note": "Parent '0' token only; child range '1' with Parents=[0]; 1399 asserts header 'child:parentSession'. Single-parent split only; multi-parent max merge not covered."
+          }
+        },
+        {
+          "test_id": "Microsoft.Azure.Cosmos.Tests::Microsoft.Azure.Cosmos.GatewayStoreModelTest.GatewayStoreModel_ObtainsSessionFromParents_AfterMerge",
+          "file": "Microsoft.Azure.Cosmos/tests/Microsoft.Azure.Cosmos.Tests/GatewayStoreModelTest.cs",
+          "line": 1406,
+          "end_line": 1467,
+          "kind": "unit",
+          "categories": [],
+          "evidence_level": "E1",
+          "assertion_lines": [
+            1465
+          ],
+          "assertion_summary": "Asserts the request header for the merge target is the all-max merge of parent tokens.",
+          "ci_jobs": [
+            {
+              "job_id": "pr.unit",
+              "selection": "declared-filter-match",
+              "compiled": "yes",
+              "advisory": false,
+              "execution": "unknown",
+              "required": "unknown"
+            },
+            {
+              "job_id": "pr.unit.coverage",
+              "selection": "declared-filter-match",
+              "compiled": "yes",
+              "advisory": false,
+              "execution": "unknown",
+              "required": "unknown"
+            },
+            {
+              "job_id": "pr.preview.unit",
+              "selection": "declared-filter-match",
+              "compiled": "yes",
+              "advisory": false,
+              "execution": "unknown",
+              "required": "unknown"
+            }
+          ],
+          "transport": "gateway",
+          "covers_cells": [
+            "merge"
+          ],
+          "run_receipt": {
+            "command": "dotnet test Microsoft.Azure.Cosmos/tests/Microsoft.Azure.Cosmos.Tests/Microsoft.Azure.Cosmos.Tests.csproj -c Release -f net6.0 --filter FullyQualifiedName=Microsoft.Azure.Cosmos.GatewayStoreModelTest.GatewayStoreModel_ObtainsSessionFromParents_AfterMerge",
+            "result": "passed (1 row)",
+            "sdk_commit": "5e78c41197e04597945276e40c49db7559146068",
+            "dotnet_sdk": "dotnet SDK 9.0.304; net6.0 test assembly run with DOTNET_ROLL_FORWARD=Major on Microsoft.NETCore.App 9.0.8 (darwin); CI runs net6.0 on hosted Windows",
+            "date": "2026-12-02"
+          }
+        }
+      ],
+      "gaps": [
+        {
+          "gap_id": "B-SESSION-004-G1",
+          "severity": "high",
+          "summary": "No test identified that a Direct-mode request (ConsistencyReader/SetPartitionLocalSessionToken) to a post-split child range sends the parent-derived token on the wire; only the resolver is unit-tested.",
+          "suggested_test": "Direct mock transport: cache token for range 0, route read to child range 1 (Parents=[0]); assert captured request x-ms-session-token equals parent token."
+        },
+        {
+          "gap_id": "B-SESSION-004-G2",
+          "severity": "medium",
+          "summary": "Concept doc 16 (historical chapter, 'Partition Merges') says source tokens must NOT be merged before sending to the merge target, while the .NET gateway resolver merges parents to an all-max token and tests assert that. Divergence needs adjudication; tests lock in current behavior only.",
+          "suggested_test": "Design review: confirm merge-target token contract with service team, then add a test for the agreed shape."
+        }
+      ],
+      "peer_sdk_refs": []
+    },
+    {
+      "behavior_id": "B-SESSION-005",
+      "title": "Gateway mode sends only the partition-local token for the resolved range and strips session tokens from master / query-plan operations",
+      "lane_ids": [
+        "F-09"
+      ],
+      "component_ids": [
+        "core.session",
+        "core.gateway-transport"
+      ],
+      "source_refs": [
+        "Microsoft.Azure.Cosmos/src/GatewayStoreModel.cs:349-397",
+        "Microsoft.Azure.Cosmos/src/GatewayStoreModel.cs:422-462"
+      ],
+      "statement": "For data operations without a caller token, ApplySessionTokenAsync resolves the partition-local token for the resolved range (never the global compound token); when no token exists for that range nor its parents the header is left empty. Master operations and QueryPlan have any session header removed.",
+      "cells": {
+        "transport": "gateway",
+        "operation": "data ops vs master/QueryPlan",
+        "consistency": "Session"
+      },
+      "authority": "SDK source at pin 5e78c41 = current behavior, not a contract.",
+      "cosmos_concept_refs": [
+        "cosmosdb-design-docs:src/content/docs/16-session-tokens.mdx#gateway-mode-vs-direct-mode"
+      ],
+      "interacts_with": [
+        "B-SESSION-004",
+        "B-SESSION-006",
+        "B-SESSION-007"
+      ],
+      "tests": [
+        {
+          "test_id": "Microsoft.Azure.Cosmos.Tests::Microsoft.Azure.Cosmos.GatewayStoreModelTest.GatewayStoreModel_AvoidGlobalSessionToken",
+          "file": "Microsoft.Azure.Cosmos/tests/Microsoft.Azure.Cosmos.Tests/GatewayStoreModelTest.cs",
+          "line": 1211,
+          "end_line": 1288,
+          "kind": "unit",
+          "categories": [],
+          "evidence_level": "E1",
+          "assertion_lines": [
+            1250,
+            1266,
+            1269,
+            1286
+          ],
+          "assertion_summary": "Asserts header = range_1 token for range_1, null for range_2 even though a global token exists, and parent-derived token for split child.",
+          "ci_jobs": [
+            {
+              "job_id": "pr.unit",
+              "selection": "declared-filter-match",
+              "compiled": "yes",
+              "advisory": false,
+              "execution": "unknown",
+              "required": "unknown"
+            },
+            {
+              "job_id": "pr.unit.coverage",
+              "selection": "declared-filter-match",
+              "compiled": "yes",
+              "advisory": false,
+              "execution": "unknown",
+              "required": "unknown"
+            },
+            {
+              "job_id": "pr.preview.unit",
+              "selection": "declared-filter-match",
+              "compiled": "yes",
+              "advisory": false,
+              "execution": "unknown",
+              "required": "unknown"
+            }
+          ],
+          "transport": "gateway",
+          "covers_cells": [
+            "range with token",
+            "range without token",
+            "split child"
+          ],
+          "run_receipt": {
+            "command": "dotnet test Microsoft.Azure.Cosmos/tests/Microsoft.Azure.Cosmos.Tests/Microsoft.Azure.Cosmos.Tests.csproj -c Release -f net6.0 --filter FullyQualifiedName=Microsoft.Azure.Cosmos.GatewayStoreModelTest.GatewayStoreModel_AvoidGlobalSessionToken",
+            "result": "passed (1 row)",
+            "sdk_commit": "5e78c41197e04597945276e40c49db7559146068",
+            "dotnet_sdk": "dotnet SDK 9.0.304; net6.0 test assembly run with DOTNET_ROLL_FORWARD=Major on Microsoft.NETCore.App 9.0.8 (darwin); CI runs net6.0 on hosted Windows",
+            "date": "2026-12-02"
+          },
+          "cross_check": {
+            "reviewer": "independent-crosscheck-agent",
+            "result": "agree",
+            "note": "Real SessionContainer with only range_1 token; 1250 asserts range_1 gets its token, 1266 asserts range_2 gets null while 1269 confirms a global token exists, 1286 asserts parent-derived token for split child. Directly discriminates local vs global."
+          }
+        },
+        {
+          "test_id": "Microsoft.Azure.Cosmos.Tests::Microsoft.Azure.Cosmos.GatewayStoreModelTest.TestApplySessionForMasterOperation",
+          "file": "Microsoft.Azure.Cosmos/tests/Microsoft.Azure.Cosmos.Tests/GatewayStoreModelTest.cs",
+          "line": 267,
+          "end_line": 350,
+          "kind": "unit",
+          "categories": [],
+          "evidence_level": "E1",
+          "assertion_lines": [
+            321,
+            348
+          ],
+          "assertion_summary": "For 11 master resource types x 5 ops and QueryPlan, asserts a pre-set session header is removed.",
+          "ci_jobs": [
+            {
+              "job_id": "pr.unit",
+              "selection": "declared-filter-match",
+              "compiled": "yes",
+              "advisory": false,
+              "execution": "unknown",
+              "required": "unknown"
+            },
+            {
+              "job_id": "pr.unit.coverage",
+              "selection": "declared-filter-match",
+              "compiled": "yes",
+              "advisory": false,
+              "execution": "unknown",
+              "required": "unknown"
+            },
+            {
+              "job_id": "pr.preview.unit",
+              "selection": "declared-filter-match",
+              "compiled": "yes",
+              "advisory": false,
+              "execution": "unknown",
+              "required": "unknown"
+            }
+          ],
+          "transport": "gateway",
+          "covers_cells": [
+            "master ops",
+            "query plan"
+          ],
+          "run_receipt": {
+            "command": "dotnet test Microsoft.Azure.Cosmos/tests/Microsoft.Azure.Cosmos.Tests/Microsoft.Azure.Cosmos.Tests.csproj -c Release -f net6.0 --filter FullyQualifiedName=Microsoft.Azure.Cosmos.GatewayStoreModelTest.TestApplySessionForMasterOperation",
+            "result": "passed (1 row)",
+            "sdk_commit": "5e78c41197e04597945276e40c49db7559146068",
+            "dotnet_sdk": "dotnet SDK 9.0.304; net6.0 test assembly run with DOTNET_ROLL_FORWARD=Major on Microsoft.NETCore.App 9.0.8 (darwin); CI runs net6.0 on hosted Windows",
+            "date": "2026-12-02"
+          }
+        },
+        {
+          "test_id": "Microsoft.Azure.Cosmos.Tests::Microsoft.Azure.Cosmos.GatewayStoreModelTest.TestApplySessionForDataOperation",
+          "file": "Microsoft.Azure.Cosmos/tests/Microsoft.Azure.Cosmos.Tests/GatewayStoreModelTest.cs",
+          "line": 352,
+          "end_line": 522,
+          "kind": "unit",
+          "categories": [],
+          "evidence_level": "V1",
+          "assertion_lines": [
+            434,
+            438,
+            486,
+            490
+          ],
+          "assertion_summary": "Single-range SessionContainer (only range_1 token): asserts the range_1 token is applied for reads/batch (and multi-master writes) via ResolvedPartitionKeyRange (434) and the PartitionKeyRangeId header (486), and null for single-master writes (438, 490). Does not distinguish the partition-local token from the global compound token, since both are identical here; master/QueryPlan removal not covered.",
+          "ci_jobs": [
+            {
+              "job_id": "pr.unit",
+              "selection": "declared-filter-match",
+              "compiled": "yes",
+              "advisory": false,
+              "execution": "unknown",
+              "required": "unknown"
+            },
+            {
+              "job_id": "pr.unit.coverage",
+              "selection": "declared-filter-match",
+              "compiled": "yes",
+              "advisory": false,
+              "execution": "unknown",
+              "required": "unknown"
+            },
+            {
+              "job_id": "pr.preview.unit",
+              "selection": "declared-filter-match",
+              "compiled": "yes",
+              "advisory": false,
+              "execution": "unknown",
+              "required": "unknown"
+            }
+          ],
+          "data_driven": true,
+          "transport": "gateway",
+          "covers_cells": [
+            "document",
+            "conflict",
+            "pkrange header"
+          ],
+          "cross_check": {
+            "reviewer": "independent-crosscheck-agent",
+            "result": "downgraded",
+            "note": "The SessionContainer holds only a range_1 token (414-417, 454-457), so the partition-local and global tokens are identical and 434/486 would pass even if the global compound token were sent; 438/490 check SM writes get no token, which is outside the statement."
+          }
+        }
+      ],
+      "gaps": [
+        {
+          "gap_id": "B-SESSION-005-G1",
+          "severity": "medium",
+          "summary": "No end-to-end test observes the wire header to show a token captured for container A is never sent to container B (cross-container isolation is only implied by RID keying unit tests).",
+          "suggested_test": "Two containers via mock HTTP handler: capture token on A, read on B; assert B request has no x-ms-session-token."
+        }
+      ],
+      "peer_sdk_refs": []
+    },
+    {
+      "behavior_id": "B-SESSION-006",
+      "title": "Session tokens are sent only where session consistency applies: reads/batch under effective Session, or any op on multi-write; otherwise removed",
+      "lane_ids": [
+        "F-09",
+        "F-02"
+      ],
+      "component_ids": [
+        "core.session",
+        "core.direct-consistency",
+        "core.gateway-transport",
+        "core.thin-client"
+      ],
+      "source_refs": [
+        "Microsoft.Azure.Cosmos/src/GatewayStoreModel.cs:398-420",
+        "Microsoft.Azure.Cosmos/src/ThinClientStoreModel.cs:123-166",
+        "Microsoft.Azure.Cosmos/Direct/src/Store/ConsistencyWriter.cs:220-233",
+        "Microsoft.Azure.Cosmos/Direct/src/Store/ConsistencyReader.cs:356-392"
+      ],
+      "statement": "Gateway/thin-client IsSessionTokenApplicable: effective (request or account) consistency is Session AND (read-only or Batch) OR multi-write account. Direct ConsistencyWriter sets the partition-local token only for (multi-write or Batch) under Session, otherwise ValidateAndRemoveSessionToken; Direct reads use the token only for Session read mode.",
+      "cells": {
+        "transport": "gateway, thin-client, direct",
+        "operation": "read, write, batch",
+        "consistency": "Session vs Eventual/Strong/Bounded",
+        "topology": "single- vs multi-write"
+      },
+      "authority": "SDK source at pin 5e78c41 = current behavior, not a contract; concept doc explains single-master write stripping and multi-master write tokens.",
+      "cosmos_concept_refs": [
+        "cosmosdb-design-docs:src/content/docs/05-replication-consistency.mdx#why-session-tokens-are-sent-for-writes-in-multi-master",
+        "cosmosdb-design-docs:src/content/docs/05-replication-consistency.mdx#read-path--consistencyreader-internals"
+      ],
+      "interacts_with": [
+        "B-SESSION-005",
+        "B-SESSION-008"
+      ],
+      "tests": [
+        {
+          "test_id": "Microsoft.Azure.Cosmos.Tests::Microsoft.Azure.Cosmos.GatewayStoreModelTest.TestRequestOverloadRemovesSessionToken",
+          "file": "Microsoft.Azure.Cosmos/tests/Microsoft.Azure.Cosmos.Tests/GatewayStoreModelTest.cs",
+          "line": 524,
+          "end_line": 569,
+          "kind": "unit",
+          "categories": [],
+          "evidence_level": "E1",
+          "assertion_lines": [
+            562,
+            566
+          ],
+          "assertion_summary": "Request header Eventual on Session account: asserts token removed for reads and single-master writes, kept for multi-master writes.",
+          "ci_jobs": [
+            {
+              "job_id": "pr.unit",
+              "selection": "declared-filter-match",
+              "compiled": "yes",
+              "advisory": false,
+              "execution": "unknown",
+              "required": "unknown"
+            },
+            {
+              "job_id": "pr.unit.coverage",
+              "selection": "declared-filter-match",
+              "compiled": "yes",
+              "advisory": false,
+              "execution": "unknown",
+              "required": "unknown"
+            },
+            {
+              "job_id": "pr.preview.unit",
+              "selection": "declared-filter-match",
+              "compiled": "yes",
+              "advisory": false,
+              "execution": "unknown",
+              "required": "unknown"
+            }
+          ],
+          "data_driven": true,
+          "transport": "gateway",
+          "covers_cells": [
+            "request Eventual",
+            "single/multi-write",
+            "read/write"
+          ],
+          "run_receipt": {
+            "command": "dotnet test Microsoft.Azure.Cosmos/tests/Microsoft.Azure.Cosmos.Tests/Microsoft.Azure.Cosmos.Tests.csproj -c Release -f net6.0 --filter FullyQualifiedName=Microsoft.Azure.Cosmos.GatewayStoreModelTest.TestRequestOverloadRemovesSessionToken",
+            "result": "passed (4 rows)",
+            "sdk_commit": "5e78c41197e04597945276e40c49db7559146068",
+            "dotnet_sdk": "dotnet SDK 9.0.304; net6.0 test assembly run with DOTNET_ROLL_FORWARD=Major on Microsoft.NETCore.App 9.0.8 (darwin); CI runs net6.0 on hosted Windows",
+            "date": "2026-12-02"
+          }
+        },
+        {
+          "test_id": "Microsoft.Azure.Cosmos.Tests::Microsoft.Azure.Cosmos.ThinClientStoreModelTests.ProcessMessageAsync_CompoundSessionTokenWhereSessionDoesNotApply_SendsNoToken",
+          "file": "Microsoft.Azure.Cosmos/tests/Microsoft.Azure.Cosmos.Tests/ThinClientStoreModelTests.cs",
+          "line": 647,
+          "end_line": 685,
+          "kind": "unit",
+          "categories": [],
+          "evidence_level": "E1",
+          "assertion_lines": [
+            682,
+            683
+          ],
+          "assertion_summary": "Asserts no token reaches the thin-client proxy for single-write Create, request-Eventual read, and Eventual account read.",
+          "ci_jobs": [
+            {
+              "job_id": "pr.unit",
+              "selection": "declared-filter-match",
+              "compiled": "yes",
+              "advisory": false,
+              "execution": "unknown",
+              "required": "unknown"
+            },
+            {
+              "job_id": "pr.unit.coverage",
+              "selection": "declared-filter-match",
+              "compiled": "yes",
+              "advisory": false,
+              "execution": "unknown",
+              "required": "unknown"
+            },
+            {
+              "job_id": "pr.preview.unit",
+              "selection": "declared-filter-match",
+              "compiled": "yes",
+              "advisory": false,
+              "execution": "unknown",
+              "required": "unknown"
+            }
+          ],
+          "data_driven": true,
+          "transport": "thin-client",
+          "covers_cells": [
+            "write single-write",
+            "request Eventual",
+            "account Eventual"
+          ],
+          "run_receipt": {
+            "command": "dotnet test Microsoft.Azure.Cosmos/tests/Microsoft.Azure.Cosmos.Tests/Microsoft.Azure.Cosmos.Tests.csproj -c Release -f net6.0 --filter FullyQualifiedName=Microsoft.Azure.Cosmos.ThinClientStoreModelTests.ProcessMessageAsync_CompoundSessionTokenWhereSessionDoesNotApply_SendsNoToken",
+            "result": "passed (3 rows)",
+            "sdk_commit": "5e78c41197e04597945276e40c49db7559146068",
+            "dotnet_sdk": "dotnet SDK 9.0.304; net6.0 test assembly run with DOTNET_ROLL_FORWARD=Major on Microsoft.NETCore.App 9.0.8 (darwin); CI runs net6.0 on hosted Windows",
+            "date": "2026-12-02"
+          }
+        },
+        {
+          "test_id": "Microsoft.Azure.Cosmos.Tests::Microsoft.Azure.Cosmos.Test.ConsistencyWriterTests.WriteWithReadConsistencyStrategy_SessionStrategyRequiresSessionToken",
+          "file": "Microsoft.Azure.Cosmos/tests/Microsoft.Azure.Cosmos.Tests/Direct/Store/ConsistencyWriterTests.cs",
+          "line": 1926,
+          "end_line": 2011,
+          "kind": "unit",
+          "categories": [],
+          "evidence_level": "I1",
+          "assertion_lines": [],
+          "assertion_summary": "Name claims session-token use but the flag asserted at 2010 is set when RequestContext.ReadConsistencyStrategy==Session (1975), not from the request header; does not check the token is sent or stripped.",
+          "ci_jobs": [
+            {
+              "job_id": "pr.unit",
+              "selection": "declared-filter-match",
+              "compiled": "yes",
+              "advisory": false,
+              "execution": "unknown",
+              "required": "unknown"
+            },
+            {
+              "job_id": "pr.unit.coverage",
+              "selection": "declared-filter-match",
+              "compiled": "yes",
+              "advisory": false,
+              "execution": "unknown",
+              "required": "unknown"
+            },
+            {
+              "job_id": "pr.preview.unit",
+              "selection": "declared-filter-match",
+              "compiled": "yes",
+              "advisory": false,
+              "execution": "unknown",
+              "required": "unknown"
+            }
+          ],
+          "transport": "mock",
+          "covers_cells": []
+        }
+      ],
+      "gaps": [
+        {
+          "gap_id": "B-SESSION-006-G1",
+          "severity": "high",
+          "summary": "No Direct-mode test identified asserting the wire request: (a) single-master non-batch writes carry no session token, (b) Strong/Bounded reads carry none, (c) multi-write writes carry the partition-local token. A regression here changes server-side session gating silently.",
+          "suggested_test": "ConsistencyWriter/ConsistencyReader with mock TransportClient capturing DocumentServiceRequest headers for each (account, op, consistency) cell."
+        }
+      ],
+      "peer_sdk_refs": []
+    },
+    {
+      "behavior_id": "B-SESSION-007",
+      "title": "An explicit SessionToken request option is passed through instead of the SDK-managed token (scoped to the target range on thin-client)",
+      "lane_ids": [
+        "F-09",
+        "F-02"
+      ],
+      "component_ids": [
+        "core.request-options",
+        "core.session",
+        "core.gateway-transport",
+        "core.thin-client"
+      ],
+      "source_refs": [
+        "Microsoft.Azure.Cosmos/src/GatewayStoreModel.cs:349-379",
+        "Microsoft.Azure.Cosmos/Direct/src/Session/SessionTokenHelper.cs:45-157",
+        "Microsoft.Azure.Cosmos/src/ThinClientStoreModel.cs:90-166"
+      ],
+      "statement": "If the request already carries x-ms-session-token (e.g. ItemRequestOptions.SessionToken), the gateway leaves it unchanged; Direct and thin-client convert a compound caller token to the target range's token (merged with parents) and restore the caller's token afterwards.",
+      "cells": {
+        "transport": "gateway, thin-client, handler; direct conversion not witnessed",
+        "operation": "point read/query"
+      },
+      "authority": "SDK source at pin 5e78c41 = current behavior, not a contract; concept doc 'user-managed session tokens'.",
+      "cosmos_concept_refs": [
+        "cosmosdb-design-docs:src/content/docs/16-session-tokens.mdx#two-approaches-to-session-token-management"
+      ],
+      "interacts_with": [
+        "B-SESSION-005"
+      ],
+      "tests": [
+        {
+          "test_id": "Microsoft.Azure.Cosmos.Tests::Microsoft.Azure.Cosmos.GatewayStoreModelTest.TestApplySessionForDataOperation",
+          "file": "Microsoft.Azure.Cosmos/tests/Microsoft.Azure.Cosmos.Tests/GatewayStoreModelTest.cs",
+          "line": 352,
+          "end_line": 522,
+          "kind": "unit",
+          "categories": [],
+          "evidence_level": "E1",
+          "assertion_lines": [
+            402
+          ],
+          "assertion_summary": "Caller-set header remains exactly the caller's value after ApplySessionTokenAsync for Document/Conflict ops.",
+          "ci_jobs": [
+            {
+              "job_id": "pr.unit",
+              "selection": "declared-filter-match",
+              "compiled": "yes",
+              "advisory": false,
+              "execution": "unknown",
+              "required": "unknown"
+            },
+            {
+              "job_id": "pr.unit.coverage",
+              "selection": "declared-filter-match",
+              "compiled": "yes",
+              "advisory": false,
+              "execution": "unknown",
+              "required": "unknown"
+            },
+            {
+              "job_id": "pr.preview.unit",
+              "selection": "declared-filter-match",
+              "compiled": "yes",
+              "advisory": false,
+              "execution": "unknown",
+              "required": "unknown"
+            }
+          ],
+          "data_driven": true,
+          "transport": "gateway",
+          "covers_cells": [
+            "caller token"
+          ],
+          "run_receipt": {
+            "command": "dotnet test Microsoft.Azure.Cosmos/tests/Microsoft.Azure.Cosmos.Tests/Microsoft.Azure.Cosmos.Tests.csproj -c Release -f net6.0 --filter FullyQualifiedName=Microsoft.Azure.Cosmos.GatewayStoreModelTest.TestApplySessionForDataOperation",
+            "result": "passed (2 rows)",
+            "sdk_commit": "5e78c41197e04597945276e40c49db7559146068",
+            "dotnet_sdk": "dotnet SDK 9.0.304; net6.0 test assembly run with DOTNET_ROLL_FORWARD=Major on Microsoft.NETCore.App 9.0.8 (darwin); CI runs net6.0 on hosted Windows",
+            "date": "2026-12-02"
+          }
+        },
+        {
+          "test_id": "Microsoft.Azure.Cosmos.Tests::Microsoft.Azure.Cosmos.ThinClientStoreModelTests.ProcessMessageAsync_SessionToken_SendsTargetRangeTokenAndRestoresCallerToken",
+          "file": "Microsoft.Azure.Cosmos/tests/Microsoft.Azure.Cosmos.Tests/ThinClientStoreModelTests.cs",
+          "line": 505,
+          "end_line": 546,
+          "kind": "unit",
+          "categories": [],
+          "evidence_level": "E1",
+          "assertion_lines": [
+            541,
+            542
+          ],
+          "assertion_summary": "Asserts the proxy receives the target-range token (merged with parent) and the request header is restored to the caller's token, incl. failed attempt.",
+          "ci_jobs": [
+            {
+              "job_id": "pr.unit",
+              "selection": "declared-filter-match",
+              "compiled": "yes",
+              "advisory": false,
+              "execution": "unknown",
+              "required": "unknown"
+            },
+            {
+              "job_id": "pr.unit.coverage",
+              "selection": "declared-filter-match",
+              "compiled": "yes",
+              "advisory": false,
+              "execution": "unknown",
+              "required": "unknown"
+            },
+            {
+              "job_id": "pr.preview.unit",
+              "selection": "declared-filter-match",
+              "compiled": "yes",
+              "advisory": false,
+              "execution": "unknown",
+              "required": "unknown"
+            }
+          ],
+          "data_driven": true,
+          "transport": "thin-client",
+          "covers_cells": [
+            "compound token",
+            "single-segment token"
+          ],
+          "run_receipt": {
+            "command": "dotnet test Microsoft.Azure.Cosmos/tests/Microsoft.Azure.Cosmos.Tests/Microsoft.Azure.Cosmos.Tests.csproj -c Release -f net6.0 --filter FullyQualifiedName=Microsoft.Azure.Cosmos.ThinClientStoreModelTests.ProcessMessageAsync_SessionToken_SendsTargetRangeTokenAndRestoresCallerToken",
+            "result": "passed (3 rows)",
+            "sdk_commit": "5e78c41197e04597945276e40c49db7559146068",
+            "dotnet_sdk": "dotnet SDK 9.0.304; net6.0 test assembly run with DOTNET_ROLL_FORWARD=Major on Microsoft.NETCore.App 9.0.8 (darwin); CI runs net6.0 on hosted Windows",
+            "date": "2026-12-02"
+          }
+        },
+        {
+          "test_id": "Microsoft.Azure.Cosmos.Tests::Microsoft.Azure.Cosmos.Tests.HandlerTests.QueryRequestOptionsSessionToken",
+          "file": "Microsoft.Azure.Cosmos/tests/Microsoft.Azure.Cosmos.Tests/HandlerTests.cs",
+          "line": 378,
+          "end_line": 410,
+          "kind": "unit",
+          "categories": [],
+          "evidence_level": "V1",
+          "assertion_lines": [
+            389
+          ],
+          "assertion_summary": "Asserts RequestInvokerHandler copies ItemRequestOptions.SessionToken to the header; does not reach a store model.",
+          "ci_jobs": [
+            {
+              "job_id": "pr.unit",
+              "selection": "declared-filter-match",
+              "compiled": "yes",
+              "advisory": false,
+              "execution": "unknown",
+              "required": "unknown"
+            },
+            {
+              "job_id": "pr.unit.coverage",
+              "selection": "declared-filter-match",
+              "compiled": "yes",
+              "advisory": false,
+              "execution": "unknown",
+              "required": "unknown"
+            },
+            {
+              "job_id": "pr.preview.unit",
+              "selection": "declared-filter-match",
+              "compiled": "yes",
+              "advisory": false,
+              "execution": "unknown",
+              "required": "unknown"
+            }
+          ],
+          "transport": "mock",
+          "covers_cells": [
+            "handler"
+          ]
+        },
+        {
+          "test_id": "Microsoft.Azure.Cosmos.EmulatorTests::Microsoft.Azure.Cosmos.SDK.EmulatorTests.CosmosItemTests.VerifySessionTokenPassThrough",
+          "file": "Microsoft.Azure.Cosmos/tests/Microsoft.Azure.Cosmos.EmulatorTests/CosmosItemTests.cs",
+          "line": 3368,
+          "end_line": 3383,
+          "kind": "emulator",
+          "categories": [],
+          "evidence_level": "V1",
+          "assertion_lines": [
+            3380,
+            3381,
+            3382
+          ],
+          "assertion_summary": "Emulator: read with explicit token succeeds and response token equals it; does not observe the request header.",
+          "ci_jobs": [
+            {
+              "job_id": "pr.emulator.2",
+              "selection": "declared-filter-match",
+              "compiled": "yes",
+              "advisory": false,
+              "execution": "unknown",
+              "required": "unknown"
+            }
+          ],
+          "transport": "unknown",
+          "covers_cells": [
+            "point read"
+          ]
+        }
+      ],
+      "gaps": [
+        {
+          "gap_id": "B-SESSION-007-G1",
+          "severity": "medium",
+          "summary": "Direct-mode conversion of an explicit compound token via SessionTokenHelper.GetLocalSessionToken (range + parents) has no test identified in this pass.",
+          "suggested_test": "SetPartitionLocalSessionToken with header '0:1#10,1:1#20' and range 2 (Parents [0,1]); assert header '1#20' merged result."
+        }
+      ],
+      "peer_sdk_refs": []
+    },
+    {
+      "behavior_id": "B-SESSION-008",
+      "title": "Request/client ConsistencyLevel may only relax the account level (request > client); stronger values are rejected except the local-quorum upgrade",
+      "lane_ids": [
+        "F-09",
+        "F-02"
+      ],
+      "component_ids": [
+        "core.request-options",
+        "core.client-options",
+        "core.handler-pipeline"
+      ],
+      "source_refs": [
+        "Microsoft.Azure.Cosmos/src/Handler/RequestInvokerHandler.cs:488-533",
+        "Microsoft.Azure.Cosmos/src/ValidationHelpers.cs:23-130"
+      ],
+      "statement": "RequestInvokerHandler uses request ConsistencyLevel over client ConsistencyLevel, validates it against the account level (Strong allows all; Bounded allows all but Strong; Session/Eventual/ConsistentPrefix allow only those three) and throws ArgumentException otherwise; Strong on Eventual/ConsistentPrefix accounts is allowed for Document reads/queries when EnableUpgradeConsistencyToLocalQuorum is set.",
+      "cells": {
+        "transport": "handler (mock)",
+        "consistency": "account x request matrix"
+      },
+      "authority": "SDK source at pin 5e78c41 = current behavior, not a contract.",
+      "cosmos_concept_refs": [
+        "cosmosdb-design-docs:src/content/docs/05-replication-consistency.mdx#guarantees-before-implementation"
+      ],
+      "interacts_with": [
+        "B-003",
+        "B-SESSION-006"
+      ],
+      "tests": [
+        {
+          "test_id": "Microsoft.Azure.Cosmos.Tests::Microsoft.Azure.Cosmos.Tests.HandlerTests.RequestOptionsConsistencyLevel",
+          "file": "Microsoft.Azure.Cosmos/tests/Microsoft.Azure.Cosmos.Tests/HandlerTests.cs",
+          "line": 267,
+          "end_line": 325,
+          "kind": "unit",
+          "categories": [],
+          "evidence_level": "E1",
+          "assertion_lines": [
+            300
+          ],
+          "assertion_summary": "Strong account: asserts each level from Item/Query/Sproc options is written to the header.",
+          "ci_jobs": [
+            {
+              "job_id": "pr.unit",
+              "selection": "declared-filter-match",
+              "compiled": "yes",
+              "advisory": false,
+              "execution": "unknown",
+              "required": "unknown"
+            },
+            {
+              "job_id": "pr.unit.coverage",
+              "selection": "declared-filter-match",
+              "compiled": "yes",
+              "advisory": false,
+              "execution": "unknown",
+              "required": "unknown"
+            },
+            {
+              "job_id": "pr.preview.unit",
+              "selection": "declared-filter-match",
+              "compiled": "yes",
+              "advisory": false,
+              "execution": "unknown",
+              "required": "unknown"
+            }
+          ],
+          "transport": "mock",
+          "covers_cells": [
+            "account Strong",
+            "all request levels"
+          ],
+          "run_receipt": {
+            "command": "dotnet test Microsoft.Azure.Cosmos/tests/Microsoft.Azure.Cosmos.Tests/Microsoft.Azure.Cosmos.Tests.csproj -c Release -f net6.0 --filter FullyQualifiedName=Microsoft.Azure.Cosmos.Tests.HandlerTests.RequestOptionsConsistencyLevel",
+            "result": "passed (1 row)",
+            "sdk_commit": "5e78c41197e04597945276e40c49db7559146068",
+            "dotnet_sdk": "dotnet SDK 9.0.304; net6.0 test assembly run with DOTNET_ROLL_FORWARD=Major on Microsoft.NETCore.App 9.0.8 (darwin); CI runs net6.0 on hosted Windows",
+            "date": "2026-12-02"
+          }
+        },
+        {
+          "test_id": "Microsoft.Azure.Cosmos.Tests::Microsoft.Azure.Cosmos.Tests.HandlerTests.ConsistencyLevelClientAndRequestOption",
+          "file": "Microsoft.Azure.Cosmos/tests/Microsoft.Azure.Cosmos.Tests/HandlerTests.cs",
+          "line": 656,
+          "end_line": 689,
+          "kind": "unit",
+          "categories": [],
+          "evidence_level": "E1",
+          "assertion_lines": [
+            666
+          ],
+          "assertion_summary": "Client Eventual + request Bounded on Strong account: asserts request level wins.",
+          "ci_jobs": [
+            {
+              "job_id": "pr.unit",
+              "selection": "declared-filter-match",
+              "compiled": "yes",
+              "advisory": false,
+              "execution": "unknown",
+              "required": "unknown"
+            },
+            {
+              "job_id": "pr.unit.coverage",
+              "selection": "declared-filter-match",
+              "compiled": "yes",
+              "advisory": false,
+              "execution": "unknown",
+              "required": "unknown"
+            },
+            {
+              "job_id": "pr.preview.unit",
+              "selection": "declared-filter-match",
+              "compiled": "yes",
+              "advisory": false,
+              "execution": "unknown",
+              "required": "unknown"
+            }
+          ],
+          "transport": "mock",
+          "covers_cells": [
+            "request>client"
+          ],
+          "run_receipt": {
+            "command": "dotnet test Microsoft.Azure.Cosmos/tests/Microsoft.Azure.Cosmos.Tests/Microsoft.Azure.Cosmos.Tests.csproj -c Release -f net6.0 --filter FullyQualifiedName=Microsoft.Azure.Cosmos.Tests.HandlerTests.ConsistencyLevelClientAndRequestOption",
+            "result": "passed (1 row)",
+            "sdk_commit": "5e78c41197e04597945276e40c49db7559146068",
+            "dotnet_sdk": "dotnet SDK 9.0.304; net6.0 test assembly run with DOTNET_ROLL_FORWARD=Major on Microsoft.NETCore.App 9.0.8 (darwin); CI runs net6.0 on hosted Windows",
+            "date": "2026-12-02"
+          }
+        },
+        {
+          "test_id": "Microsoft.Azure.Cosmos.Tests::Microsoft.Azure.Cosmos.Tests.HandlerTests.ConsistencyLevelClient",
+          "file": "Microsoft.Azure.Cosmos/tests/Microsoft.Azure.Cosmos.Tests/HandlerTests.cs",
+          "line": 412,
+          "end_line": 447,
+          "kind": "unit",
+          "categories": [],
+          "evidence_level": "E1",
+          "assertion_lines": [
+            424
+          ],
+          "assertion_summary": "Strong account: asserts client-level consistency is sent.",
+          "ci_jobs": [
+            {
+              "job_id": "pr.unit",
+              "selection": "declared-filter-match",
+              "compiled": "yes",
+              "advisory": false,
+              "execution": "unknown",
+              "required": "unknown"
+            },
+            {
+              "job_id": "pr.unit.coverage",
+              "selection": "declared-filter-match",
+              "compiled": "yes",
+              "advisory": false,
+              "execution": "unknown",
+              "required": "unknown"
+            },
+            {
+              "job_id": "pr.preview.unit",
+              "selection": "declared-filter-match",
+              "compiled": "yes",
+              "advisory": false,
+              "execution": "unknown",
+              "required": "unknown"
+            }
+          ],
+          "transport": "mock",
+          "covers_cells": [
+            "client level"
+          ],
+          "run_receipt": {
+            "command": "dotnet test Microsoft.Azure.Cosmos/tests/Microsoft.Azure.Cosmos.Tests/Microsoft.Azure.Cosmos.Tests.csproj -c Release -f net6.0 --filter FullyQualifiedName=Microsoft.Azure.Cosmos.Tests.HandlerTests.ConsistencyLevelClient",
+            "result": "passed (1 row)",
+            "sdk_commit": "5e78c41197e04597945276e40c49db7559146068",
+            "dotnet_sdk": "dotnet SDK 9.0.304; net6.0 test assembly run with DOTNET_ROLL_FORWARD=Major on Microsoft.NETCore.App 9.0.8 (darwin); CI runs net6.0 on hosted Windows",
+            "date": "2026-12-02"
+          }
+        },
+        {
+          "test_id": "Microsoft.Azure.Cosmos.Tests::Microsoft.Azure.Cosmos.Tests.ValidationHelpersTest.TestIsValidConsistencyLevelOverwrite_BoundedPromotionsRejected",
+          "file": "Microsoft.Azure.Cosmos/tests/Microsoft.Azure.Cosmos.Tests/ValidationHelpersTests.cs",
+          "line": 46,
+          "end_line": 65,
+          "kind": "unit",
+          "categories": [],
+          "evidence_level": "E1",
+          "assertion_lines": [
+            62
+          ],
+          "assertion_summary": "Asserts Eventual/ConsistentPrefix/Session accounts reject Bounded even with local-quorum enabled.",
+          "ci_jobs": [
+            {
+              "job_id": "pr.unit",
+              "selection": "declared-filter-match",
+              "compiled": "yes",
+              "advisory": false,
+              "execution": "unknown",
+              "required": "unknown"
+            },
+            {
+              "job_id": "pr.unit.coverage",
+              "selection": "declared-filter-match",
+              "compiled": "yes",
+              "advisory": false,
+              "execution": "unknown",
+              "required": "unknown"
+            },
+            {
+              "job_id": "pr.preview.unit",
+              "selection": "declared-filter-match",
+              "compiled": "yes",
+              "advisory": false,
+              "execution": "unknown",
+              "required": "unknown"
+            }
+          ],
+          "data_driven": true,
+          "transport": "none",
+          "covers_cells": [
+            "promotion rejected"
+          ],
+          "run_receipt": {
+            "command": "dotnet test Microsoft.Azure.Cosmos/tests/Microsoft.Azure.Cosmos.Tests/Microsoft.Azure.Cosmos.Tests.csproj -c Release -f net6.0 --filter FullyQualifiedName=Microsoft.Azure.Cosmos.Tests.ValidationHelpersTest.TestIsValidConsistencyLevelOverwrite_BoundedPromotionsRejected",
+            "result": "passed (3 rows)",
+            "sdk_commit": "5e78c41197e04597945276e40c49db7559146068",
+            "dotnet_sdk": "dotnet SDK 9.0.304; net6.0 test assembly run with DOTNET_ROLL_FORWARD=Major on Microsoft.NETCore.App 9.0.8 (darwin); CI runs net6.0 on hosted Windows",
+            "date": "2026-12-02"
+          }
+        },
+        {
+          "test_id": "Microsoft.Azure.Cosmos.Tests::Microsoft.Azure.Cosmos.Tests.ValidationHelpersTest.TestIsValidConsistencyLevelOverwrite_AllCombinations",
+          "file": "Microsoft.Azure.Cosmos/tests/Microsoft.Azure.Cosmos.Tests/ValidationHelpersTests.cs",
+          "line": 15,
+          "end_line": 44,
+          "kind": "unit",
+          "categories": [],
+          "evidence_level": "V1",
+          "assertion_lines": [
+            40
+          ],
+          "assertion_summary": "Despite the name, only exercises desired=Strong across backends; asserts the local-quorum exception per operation.",
+          "ci_jobs": [
+            {
+              "job_id": "pr.unit",
+              "selection": "declared-filter-match",
+              "compiled": "yes",
+              "advisory": false,
+              "execution": "unknown",
+              "required": "unknown"
+            },
+            {
+              "job_id": "pr.unit.coverage",
+              "selection": "declared-filter-match",
+              "compiled": "yes",
+              "advisory": false,
+              "execution": "unknown",
+              "required": "unknown"
+            },
+            {
+              "job_id": "pr.preview.unit",
+              "selection": "declared-filter-match",
+              "compiled": "yes",
+              "advisory": false,
+              "execution": "unknown",
+              "required": "unknown"
+            }
+          ],
+          "data_driven": true,
+          "transport": "none",
+          "covers_cells": [
+            "desired Strong"
+          ]
+        }
+      ],
+      "gaps": [
+        {
+          "gap_id": "B-SESSION-008-G1",
+          "severity": "high",
+          "summary": "No test identified that RequestInvokerHandler throws ArgumentException when the request/client level is stronger than the account (e.g. Strong on a Session account); handler tests all use a Strong account. A regression that silently forwards an invalid level would ship.",
+          "suggested_test": "HandlerTests: Session account + ItemRequestOptions.ConsistencyLevel=Strong -> Assert.ThrowsExceptionAsync<ArgumentException>."
+        },
+        {
+          "gap_id": "B-SESSION-008-G2",
+          "severity": "medium",
+          "summary": "Weaker-than-account allowed matrix for Session/Bounded accounts (e.g. Bounded->Session, Session->Eventual) is not tested through ValidationHelpers or the handler.",
+          "suggested_test": "Data-driven ValidationHelpers test over all (account, desired) pairs with expected table."
+        }
+      ],
+      "peer_sdk_refs": []
+    },
+    {
+      "behavior_id": "B-SESSION-009",
+      "title": "Direct store model parses ReadConsistencyStrategy / ConsistencyLevel headers into the request context and maps the strategy to a read mode",
+      "lane_ids": [
+        "F-09"
+      ],
+      "component_ids": [
+        "core.direct-consistency"
+      ],
+      "source_refs": [
+        "Microsoft.Azure.Cosmos/Direct/src/ServiceModel/RequestHelper.cs:70-142",
+        "Microsoft.Azure.Cosmos/Direct/src/Store/ConsistencyReader.cs:356-392"
+      ],
+      "statement": "ServerStoreModel parses the strategy header case-insensitively ('Default' = unset, invalid -> BadRequest) and the ConsistencyLevel header (invalid -> BadRequest). RequestHelper maps Eventual/Session -> ReadMode.Any, LatestCommitted/LastCommittedSingleWriteRegion -> BoundedStaleness (quorum), GlobalStrong -> Strong; GlobalStrong on a non-Strong account -> BadRequest; no strategy -> ConsistencyLevel header then account default.",
+      "cells": {
+        "transport": "direct",
+        "operation": "read"
+      },
+      "authority": "SDK source at pin 5e78c41 = current behavior, not a contract; concept doc read-path diagram.",
+      "cosmos_concept_refs": [
+        "cosmosdb-design-docs:src/content/docs/05-replication-consistency.mdx#read-path--consistencyreader-internals"
+      ],
+      "interacts_with": [
+        "B-003",
+        "B-SESSION-006"
+      ],
+      "tests": [
+        {
+          "test_id": "Microsoft.Azure.Cosmos.Tests::Microsoft.Azure.Documents.QuorumReaderTests.ProcessMessage_ValidStrategyHeader_SetsStrategy",
+          "file": "Microsoft.Azure.Cosmos/tests/Microsoft.Azure.Cosmos.Tests/Direct/Store/QuorumReaderTests.cs",
+          "line": 1688,
+          "end_line": 1715,
+          "kind": "unit",
+          "categories": [],
+          "evidence_level": "E1",
+          "assertion_lines": [
+            1713,
+            1714
+          ],
+          "assertion_summary": "Asserts parsed strategy in RequestContext for valid / case-insensitive header values.",
+          "ci_jobs": [
+            {
+              "job_id": "pr.unit",
+              "selection": "declared-filter-match",
+              "compiled": "yes",
+              "advisory": false,
+              "execution": "unknown",
+              "required": "unknown"
+            },
+            {
+              "job_id": "pr.unit.coverage",
+              "selection": "declared-filter-match",
+              "compiled": "yes",
+              "advisory": false,
+              "execution": "unknown",
+              "required": "unknown"
+            },
+            {
+              "job_id": "pr.preview.unit",
+              "selection": "declared-filter-match",
+              "compiled": "yes",
+              "advisory": false,
+              "execution": "unknown",
+              "required": "unknown"
+            }
+          ],
+          "data_driven": true,
+          "transport": "mock",
+          "covers_cells": [
+            "header parse"
+          ],
+          "run_receipt": {
+            "command": "dotnet test Microsoft.Azure.Cosmos/tests/Microsoft.Azure.Cosmos.Tests/Microsoft.Azure.Cosmos.Tests.csproj -c Release -f net6.0 --filter FullyQualifiedName=Microsoft.Azure.Documents.QuorumReaderTests.ProcessMessage_ValidStrategyHeader_SetsStrategy",
+            "result": "passed (7 rows)",
+            "sdk_commit": "5e78c41197e04597945276e40c49db7559146068",
+            "dotnet_sdk": "dotnet SDK 9.0.304; net6.0 test assembly run with DOTNET_ROLL_FORWARD=Major on Microsoft.NETCore.App 9.0.8 (darwin); CI runs net6.0 on hosted Windows",
+            "date": "2026-12-02"
+          }
+        },
+        {
+          "test_id": "Microsoft.Azure.Cosmos.Tests::Microsoft.Azure.Documents.QuorumReaderTests.ProcessMessage_InvalidStrategyValue_ThrowsBadRequestException",
+          "file": "Microsoft.Azure.Cosmos/tests/Microsoft.Azure.Cosmos.Tests/Direct/Store/QuorumReaderTests.cs",
+          "line": 1735,
+          "end_line": 1751,
+          "kind": "unit",
+          "categories": [],
+          "evidence_level": "E1",
+          "assertion_lines": [
+            1749
+          ],
+          "assertion_summary": "Asserts BadRequestException for invalid strategy values.",
+          "ci_jobs": [
+            {
+              "job_id": "pr.unit",
+              "selection": "declared-filter-match",
+              "compiled": "yes",
+              "advisory": false,
+              "execution": "unknown",
+              "required": "unknown"
+            },
+            {
+              "job_id": "pr.unit.coverage",
+              "selection": "declared-filter-match",
+              "compiled": "yes",
+              "advisory": false,
+              "execution": "unknown",
+              "required": "unknown"
+            },
+            {
+              "job_id": "pr.preview.unit",
+              "selection": "declared-filter-match",
+              "compiled": "yes",
+              "advisory": false,
+              "execution": "unknown",
+              "required": "unknown"
+            }
+          ],
+          "data_driven": true,
+          "transport": "mock",
+          "covers_cells": [
+            "invalid strategy"
+          ],
+          "run_receipt": {
+            "command": "dotnet test Microsoft.Azure.Cosmos/tests/Microsoft.Azure.Cosmos.Tests/Microsoft.Azure.Cosmos.Tests.csproj -c Release -f net6.0 --filter FullyQualifiedName=Microsoft.Azure.Documents.QuorumReaderTests.ProcessMessage_InvalidStrategyValue_ThrowsBadRequestException",
+            "result": "passed (3 rows)",
+            "sdk_commit": "5e78c41197e04597945276e40c49db7559146068",
+            "dotnet_sdk": "dotnet SDK 9.0.304; net6.0 test assembly run with DOTNET_ROLL_FORWARD=Major on Microsoft.NETCore.App 9.0.8 (darwin); CI runs net6.0 on hosted Windows",
+            "date": "2026-12-02"
+          }
+        },
+        {
+          "test_id": "Microsoft.Azure.Cosmos.Tests::Microsoft.Azure.Documents.QuorumReaderTests.ProcessMessage_BothHeadersWithDefaultStrategy_FallsBackToConsistencyLevel",
+          "file": "Microsoft.Azure.Cosmos/tests/Microsoft.Azure.Cosmos.Tests/Direct/Store/QuorumReaderTests.cs",
+          "line": 1753,
+          "end_line": 1773,
+          "kind": "unit",
+          "categories": [],
+          "evidence_level": "E1",
+          "assertion_lines": [
+            1769,
+            1771
+          ],
+          "assertion_summary": "Asserts 'Default' strategy ignored and ConsistencyLevel Strong used.",
+          "ci_jobs": [
+            {
+              "job_id": "pr.unit",
+              "selection": "declared-filter-match",
+              "compiled": "yes",
+              "advisory": false,
+              "execution": "unknown",
+              "required": "unknown"
+            },
+            {
+              "job_id": "pr.unit.coverage",
+              "selection": "declared-filter-match",
+              "compiled": "yes",
+              "advisory": false,
+              "execution": "unknown",
+              "required": "unknown"
+            },
+            {
+              "job_id": "pr.preview.unit",
+              "selection": "declared-filter-match",
+              "compiled": "yes",
+              "advisory": false,
+              "execution": "unknown",
+              "required": "unknown"
+            }
+          ],
+          "transport": "mock",
+          "covers_cells": [
+            "fallback"
+          ],
+          "run_receipt": {
+            "command": "dotnet test Microsoft.Azure.Cosmos/tests/Microsoft.Azure.Cosmos.Tests/Microsoft.Azure.Cosmos.Tests.csproj -c Release -f net6.0 --filter FullyQualifiedName=Microsoft.Azure.Documents.QuorumReaderTests.ProcessMessage_BothHeadersWithDefaultStrategy_FallsBackToConsistencyLevel",
+            "result": "passed (1 row)",
+            "sdk_commit": "5e78c41197e04597945276e40c49db7559146068",
+            "dotnet_sdk": "dotnet SDK 9.0.304; net6.0 test assembly run with DOTNET_ROLL_FORWARD=Major on Microsoft.NETCore.App 9.0.8 (darwin); CI runs net6.0 on hosted Windows",
+            "date": "2026-12-02"
+          }
+        },
+        {
+          "test_id": "Microsoft.Azure.Cosmos.Tests::Microsoft.Azure.Documents.QuorumReaderTests.ProcessMessage_InvalidConsistencyLevelValue_ThrowsBadRequestException",
+          "file": "Microsoft.Azure.Cosmos/tests/Microsoft.Azure.Cosmos.Tests/Direct/Store/QuorumReaderTests.cs",
+          "line": 1793,
+          "end_line": 1805,
+          "kind": "unit",
+          "categories": [],
+          "evidence_level": "E1",
+          "assertion_lines": [
+            1803
+          ],
+          "assertion_summary": "Asserts BadRequestException for invalid ConsistencyLevel header.",
+          "ci_jobs": [
+            {
+              "job_id": "pr.unit",
+              "selection": "declared-filter-match",
+              "compiled": "yes",
+              "advisory": false,
+              "execution": "unknown",
+              "required": "unknown"
+            },
+            {
+              "job_id": "pr.unit.coverage",
+              "selection": "declared-filter-match",
+              "compiled": "yes",
+              "advisory": false,
+              "execution": "unknown",
+              "required": "unknown"
+            },
+            {
+              "job_id": "pr.preview.unit",
+              "selection": "declared-filter-match",
+              "compiled": "yes",
+              "advisory": false,
+              "execution": "unknown",
+              "required": "unknown"
+            }
+          ],
+          "transport": "mock",
+          "covers_cells": [
+            "invalid level"
+          ],
+          "run_receipt": {
+            "command": "dotnet test Microsoft.Azure.Cosmos/tests/Microsoft.Azure.Cosmos.Tests/Microsoft.Azure.Cosmos.Tests.csproj -c Release -f net6.0 --filter FullyQualifiedName=Microsoft.Azure.Documents.QuorumReaderTests.ProcessMessage_InvalidConsistencyLevelValue_ThrowsBadRequestException",
+            "result": "passed (1 row)",
+            "sdk_commit": "5e78c41197e04597945276e40c49db7559146068",
+            "dotnet_sdk": "dotnet SDK 9.0.304; net6.0 test assembly run with DOTNET_ROLL_FORWARD=Major on Microsoft.NETCore.App 9.0.8 (darwin); CI runs net6.0 on hosted Windows",
+            "date": "2026-12-02"
+          },
+          "cross_check": {
+            "reviewer": "independent-crosscheck-agent",
+            "result": "agree",
+            "note": "Mock TransportClient returns 200 (1892-1911), so the BadRequest comes from ServerStoreModel header parsing; 1803 asserts BadRequestException for ConsistencyLevel 'InvalidLevel'. Other mapping clauses not covered."
+          }
+        },
+        {
+          "test_id": "Microsoft.Azure.Cosmos.Tests::Microsoft.Azure.Documents.QuorumReaderTests.ReadQuorum_WithReadConsistencyStrategy_SelectsCorrectReadModeAsync",
+          "file": "Microsoft.Azure.Cosmos/tests/Microsoft.Azure.Cosmos.Tests/Direct/Store/QuorumReaderTests.cs",
+          "line": 1351,
+          "end_line": 1421,
+          "kind": "unit",
+          "categories": [],
+          "evidence_level": "I1",
+          "assertion_lines": [],
+          "assertion_summary": "Name claims read-mode selection, but the test passes the expected ReadMode into ReadStrongAsync itself and only asserts status 200; the strategy->ReadMode mapping is not exercised.",
+          "ci_jobs": [
+            {
+              "job_id": "pr.unit",
+              "selection": "declared-filter-match",
+              "compiled": "yes",
+              "advisory": false,
+              "execution": "unknown",
+              "required": "unknown"
+            },
+            {
+              "job_id": "pr.unit.coverage",
+              "selection": "declared-filter-match",
+              "compiled": "yes",
+              "advisory": false,
+              "execution": "unknown",
+              "required": "unknown"
+            },
+            {
+              "job_id": "pr.preview.unit",
+              "selection": "declared-filter-match",
+              "compiled": "yes",
+              "advisory": false,
+              "execution": "unknown",
+              "required": "unknown"
+            }
+          ],
+          "data_driven": true,
+          "transport": "mock",
+          "covers_cells": []
+        }
+      ],
+      "gaps": [
+        {
+          "gap_id": "B-SESSION-009-G1",
+          "severity": "high",
+          "summary": "No test identified that asserts the strategy->ReadMode mapping in RequestHelper/ConsistencyReader.DeduceReadMode (incl. GlobalStrong on non-Strong account -> BadRequest, Session strategy -> session token used). A wrong mapping would change read guarantees silently.",
+          "suggested_test": "ConsistencyReader with mock StoreReader/QuorumReader: for each strategy assert the reader invoked and ReadMode; GlobalStrong on Session account asserts BadRequestException."
+        }
+      ],
+      "peer_sdk_refs": []
+    },
+    {
+      "behavior_id": "B-SESSION-010",
+      "title": "404/1002 ReadSessionNotAvailable is retried (local first, bounded by SessionRetryOptions) and name-based requests clear the container's session state once retries are exhausted",
+      "lane_ids": [
+        "F-09",
+        "F-04"
+      ],
+      "component_ids": [
+        "core.retry-policies",
+        "core.session",
+        "core.direct-consistency"
+      ],
+      "source_refs": [
+        "Microsoft.Azure.Cosmos/Direct/src/Session/SessionTokenMismatchRetryPolicy.cs:84-236",
+        "Microsoft.Azure.Cosmos/src/ClearingSessionContainerClientRetryPolicy.cs:40-89",
+        "Microsoft.Azure.Cosmos/Direct/src/Store/ConsistencyReader.cs:235-258"
+      ],
+      "statement": "SessionTokenMismatchRetryPolicy retries 404/1002 in-region with backoff within a time budget (with RemoteRegionPreferred bounded by MaxInRegionRetryCount/MinInRegionRetryTime); ClientRetryPolicy then retries cross-region; ClearingSessionContainerClientRetryPolicy clears the name-based collection's session tokens once when the inner policy gives up on 404/1002 and retries.",
+      "cells": {
+        "transport": "direct (unit mock, multi-region emulator)",
+        "consistency": "Session"
+      },
+      "authority": "SDK source at pin 5e78c41 = current behavior, not a contract; concept doc 404/1002 troubleshooting.",
+      "cosmos_concept_refs": [
+        "cosmosdb-design-docs:src/content/docs/16-session-tokens.mdx#4041002--readsessionnotavailable",
+        "cosmosdb-design-docs:src/content/docs/16-session-tokens.mdx#container-recreation-gotcha"
+      ],
+      "interacts_with": [
+        "B-SESSION-002",
+        "B-013"
+      ],
+      "tests": [
+        {
+          "test_id": "Microsoft.Azure.Cosmos.Tests::Microsoft.Azure.Cosmos.Test.ConsistencyWriterTests.SessionNotFoundExceptionLessRetryConsistencyTestAsync",
+          "file": "Microsoft.Azure.Cosmos/tests/Microsoft.Azure.Cosmos.Tests/Direct/Store/ConsistencyWriterTests.cs",
+          "line": 24,
+          "end_line": 33,
+          "kind": "unit",
+          "categories": [],
+          "evidence_level": "V1",
+          "assertion_lines": [
+            31,
+            32
+          ],
+          "assertion_summary": "Asserts 2 attempts and equal retry counts for exception vs exceptionless 404/1002; the retry harness is the helper SessionNotFoundExceptionLessRetryInternalTestAsync (outside span, same file).",
+          "ci_jobs": [
+            {
+              "job_id": "pr.unit",
+              "selection": "declared-filter-match",
+              "compiled": "yes",
+              "advisory": false,
+              "execution": "unknown",
+              "required": "unknown"
+            },
+            {
+              "job_id": "pr.unit.coverage",
+              "selection": "declared-filter-match",
+              "compiled": "yes",
+              "advisory": false,
+              "execution": "unknown",
+              "required": "unknown"
+            },
+            {
+              "job_id": "pr.preview.unit",
+              "selection": "declared-filter-match",
+              "compiled": "yes",
+              "advisory": false,
+              "execution": "unknown",
+              "required": "unknown"
+            }
+          ],
+          "transport": "mock",
+          "covers_cells": [
+            "404/1002 write"
+          ]
+        },
+        {
+          "test_id": "Microsoft.Azure.Cosmos.Tests::Microsoft.Azure.Cosmos.Client.Tests.ClientRetryPolicyTests.ClientRetryPolicy_SharedContext_FlagSetAfterTwoSessionNotAvailable",
+          "file": "Microsoft.Azure.Cosmos/tests/Microsoft.Azure.Cosmos.Tests/ClientRetryPolicyTests.cs",
+          "line": 1569,
+          "end_line": 1633,
+          "kind": "unit",
+          "categories": [],
+          "evidence_level": "E1",
+          "assertion_lines": [
+            1612,
+            1613,
+            1628,
+            1631
+          ],
+          "assertion_summary": "Single-master: asserts retry after each 404/1002 and hub-region header flag set after the second.",
+          "ci_jobs": [
+            {
+              "job_id": "pr.unit",
+              "selection": "declared-filter-match",
+              "compiled": "yes",
+              "advisory": false,
+              "execution": "unknown",
+              "required": "unknown"
+            },
+            {
+              "job_id": "pr.unit.coverage",
+              "selection": "declared-filter-match",
+              "compiled": "yes",
+              "advisory": false,
+              "execution": "unknown",
+              "required": "unknown"
+            },
+            {
+              "job_id": "pr.preview.unit",
+              "selection": "declared-filter-match",
+              "compiled": "yes",
+              "advisory": false,
+              "execution": "unknown",
+              "required": "unknown"
+            }
+          ],
+          "transport": "mock",
+          "covers_cells": [
+            "single-write",
+            "hub retry"
+          ],
+          "run_receipt": {
+            "command": "dotnet test Microsoft.Azure.Cosmos/tests/Microsoft.Azure.Cosmos.Tests/Microsoft.Azure.Cosmos.Tests.csproj -c Release -f net6.0 --filter FullyQualifiedName=Microsoft.Azure.Cosmos.Client.Tests.ClientRetryPolicyTests.ClientRetryPolicy_SharedContext_FlagSetAfterTwoSessionNotAvailable",
+            "result": "passed (1 row)",
+            "sdk_commit": "5e78c41197e04597945276e40c49db7559146068",
+            "dotnet_sdk": "dotnet SDK 9.0.304; net6.0 test assembly run with DOTNET_ROLL_FORWARD=Major on Microsoft.NETCore.App 9.0.8 (darwin); CI runs net6.0 on hosted Windows",
+            "date": "2026-12-02"
+          }
+        },
+        {
+          "test_id": "Microsoft.Azure.Cosmos.EmulatorTests::Microsoft.Azure.Cosmos.SDK.EmulatorTests.SessionRetryOptionsTest.ReadOperationWithReadSessionUnavailableTest",
+          "file": "Microsoft.Azure.Cosmos/tests/Microsoft.Azure.Cosmos.EmulatorTests/SessionRetryOptionsTest.cs",
+          "line": 105,
+          "end_line": 186,
+          "kind": "emulator",
+          "categories": [
+            "MultiMaster"
+          ],
+          "evidence_level": "V1",
+          "assertion_lines": [
+            177
+          ],
+          "assertion_summary": "Fault-injected 404/1002 in first region; only the remote-preferred branch asserts a hit-count range; result checks in helper ValidateOperationExecutionResult (outside span). Requires COSMOSDB_MULTI_REGION.",
+          "ci_jobs": [
+            {
+              "job_id": "pr.emulator.multimaster",
+              "selection": "declared-filter-match",
+              "compiled": "yes",
+              "advisory": false,
+              "execution": "unknown",
+              "required": "unknown"
+            }
+          ],
+          "data_driven": true,
+          "transport": "direct",
+          "covers_cells": [
+            "remote-region preferred"
+          ]
+        }
+      ],
+      "gaps": [
+        {
+          "gap_id": "B-SESSION-010-G1",
+          "severity": "high",
+          "summary": "ClearingSessionContainerClientRetryPolicy has no test referencing it in Microsoft.Azure.Cosmos.Tests; the name-based clear-and-retry on 404/1002 (container-recreate recovery) could regress undetected.",
+          "suggested_test": "Inner policy returns NoRetry for 404/1002 on a name-based request; assert ClearTokenByCollectionFullname called once and ShouldRetry true, second time false."
+        },
+        {
+          "gap_id": "B-SESSION-010-G2",
+          "severity": "medium",
+          "summary": "SessionRetryOptions behavior is only witnessed by multi-region emulator tests (MultiMaster category) and not by unit tests of SessionTokenMismatchRetryPolicy budget/backoff.",
+          "suggested_test": "Unit test SessionTokenMismatchRetryPolicy with RemoteRegionPreferred and MaxInRegionRetryCount=2 asserting exactly 2 in-region retries."
+        }
+      ],
+      "peer_sdk_refs": []
+    },
+    {
+      "behavior_id": "B-SESSION-011",
+      "title": "Gateway captures session tokens from failed responses only for 409/412/404 (not 404/1002), never for master resources or throttled responses",
+      "lane_ids": [
+        "F-09"
+      ],
+      "component_ids": [
+        "core.session",
+        "core.gateway-transport"
+      ],
+      "source_refs": [
+        "Microsoft.Azure.Cosmos/src/GatewayStoreModel.cs:130-150",
+        "Microsoft.Azure.Cosmos/src/GatewayStoreModel.cs:298-347"
+      ],
+      "statement": "On exceptions or exceptionless failures, the gateway store model updates the SessionContainer from response headers only for Conflict, PreconditionFailed and NotFound without substatus 1002; 429 and master-resource responses leave it unchanged.",
+      "cells": {
+        "transport": "gateway (unit), direct (emulator throttle)",
+        "status": "409/412/404 vs 429"
+      },
+      "authority": "SDK source at pin 5e78c41 = current behavior, not a contract.",
+      "cosmos_concept_refs": [
+        "cosmosdb-design-docs:src/content/docs/16-session-tokens.mdx#capture-is-conditional"
+      ],
+      "interacts_with": [
+        "B-SESSION-001"
+      ],
+      "tests": [
+        {
+          "test_id": "Microsoft.Azure.Cosmos.Tests::Microsoft.Azure.Cosmos.GatewayStoreModelTest.GatewayStoreModel_Exception_UpdateSessionTokenOnKnownException",
+          "file": "Microsoft.Azure.Cosmos/tests/Microsoft.Azure.Cosmos.Tests/GatewayStoreModelTest.cs",
+          "line": 824,
+          "end_line": 834,
+          "kind": "unit",
+          "categories": [],
+          "evidence_level": "V1",
+          "assertion_lines": [
+            831,
+            832,
+            833
+          ],
+          "assertion_summary": "Calls private helper per exception type; the assert (updated token stored) is in the helper at GatewayStoreModelTest.cs:884, outside the span.",
+          "ci_jobs": [
+            {
+              "job_id": "pr.unit",
+              "selection": "declared-filter-match",
+              "compiled": "yes",
+              "advisory": false,
+              "execution": "unknown",
+              "required": "unknown"
+            },
+            {
+              "job_id": "pr.unit.coverage",
+              "selection": "declared-filter-match",
+              "compiled": "yes",
+              "advisory": false,
+              "execution": "unknown",
+              "required": "unknown"
+            },
+            {
+              "job_id": "pr.preview.unit",
+              "selection": "declared-filter-match",
+              "compiled": "yes",
+              "advisory": false,
+              "execution": "unknown",
+              "required": "unknown"
+            }
+          ],
+          "transport": "gateway",
+          "covers_cells": [
+            "409",
+            "404",
+            "412"
+          ]
+        },
+        {
+          "test_id": "Microsoft.Azure.Cosmos.Tests::Microsoft.Azure.Cosmos.GatewayStoreModelTest.GatewayStoreModel_Exceptionless_UpdateSessionTokenOnKnownFailedStoreResponses",
+          "file": "Microsoft.Azure.Cosmos/tests/Microsoft.Azure.Cosmos.Tests/GatewayStoreModelTest.cs",
+          "line": 1034,
+          "end_line": 1041,
+          "kind": "unit",
+          "categories": [],
+          "evidence_level": "V1",
+          "assertion_lines": [
+            1038,
+            1039,
+            1040
+          ],
+          "assertion_summary": "Helper asserts updated token at GatewayStoreModelTest.cs:1089 (outside span) for 409, 404/1003, 412 exceptionless responses.",
+          "ci_jobs": [
+            {
+              "job_id": "pr.unit",
+              "selection": "declared-filter-match",
+              "compiled": "yes",
+              "advisory": false,
+              "execution": "unknown",
+              "required": "unknown"
+            },
+            {
+              "job_id": "pr.unit.coverage",
+              "selection": "declared-filter-match",
+              "compiled": "yes",
+              "advisory": false,
+              "execution": "unknown",
+              "required": "unknown"
+            },
+            {
+              "job_id": "pr.preview.unit",
+              "selection": "declared-filter-match",
+              "compiled": "yes",
+              "advisory": false,
+              "execution": "unknown",
+              "required": "unknown"
+            }
+          ],
+          "transport": "gateway",
+          "covers_cells": [
+            "exceptionless"
+          ]
+        },
+        {
+          "test_id": "Microsoft.Azure.Cosmos.Tests::Microsoft.Azure.Cosmos.GatewayStoreModelTest.GatewayStoreModel_Exceptionless_NotUpdateSessionTokenOnKnownFailedMasterResource",
+          "file": "Microsoft.Azure.Cosmos/tests/Microsoft.Azure.Cosmos.Tests/GatewayStoreModelTest.cs",
+          "line": 1143,
+          "end_line": 1149,
+          "kind": "unit",
+          "categories": [],
+          "evidence_level": "V1",
+          "assertion_lines": [
+            1149
+          ],
+          "assertion_summary": "Helper asserts token not stored at GatewayStoreModelTest.cs:1201 (outside span) for Collection 409.",
+          "ci_jobs": [
+            {
+              "job_id": "pr.unit",
+              "selection": "declared-filter-match",
+              "compiled": "yes",
+              "advisory": false,
+              "execution": "unknown",
+              "required": "unknown"
+            },
+            {
+              "job_id": "pr.unit.coverage",
+              "selection": "declared-filter-match",
+              "compiled": "yes",
+              "advisory": false,
+              "execution": "unknown",
+              "required": "unknown"
+            },
+            {
+              "job_id": "pr.preview.unit",
+              "selection": "declared-filter-match",
+              "compiled": "yes",
+              "advisory": false,
+              "execution": "unknown",
+              "required": "unknown"
+            }
+          ],
+          "transport": "gateway",
+          "covers_cells": [
+            "master resource"
+          ]
+        },
+        {
+          "test_id": "Microsoft.Azure.Cosmos.EmulatorTests::Microsoft.Azure.Cosmos.SDK.EmulatorTests.CosmosItemSessionTokenTests.NoSessionTokenCaptureForThrottledUpsertRequestsTest",
+          "file": "Microsoft.Azure.Cosmos/tests/Microsoft.Azure.Cosmos.EmulatorTests/CosmosItemSessionTokenTests.cs",
+          "line": 203,
+          "end_line": 256,
+          "kind": "emulator",
+          "categories": [],
+          "evidence_level": "V2",
+          "assertion_lines": [
+            250,
+            255
+          ],
+          "assertion_summary": "Emulator with intercepted Direct transport returning 429 with a session token; asserts 429 and no LSN captured.",
+          "ci_jobs": [
+            {
+              "job_id": "pr.emulator.2",
+              "selection": "declared-filter-match",
+              "compiled": "yes",
+              "advisory": false,
+              "execution": "unknown",
+              "required": "unknown"
+            }
+          ],
+          "transport": "direct",
+          "covers_cells": [
+            "429"
+          ],
+          "cross_check": {
+            "reviewer": "independent-crosscheck-agent",
+            "result": "agree",
+            "note": "Direct-mode interceptor returns 429 with a session token sharing the client's SessionContainer; 255 asserts no LSN captured (250 checks 429 only if an exception is thrown). Direct-transport 429 cell only; gateway 409/412/404 paths not covered."
+          }
+        }
+      ],
+      "gaps": [
+        {
+          "gap_id": "B-SESSION-011-G1",
+          "severity": "medium",
+          "summary": "No gateway test identified that 404/1002 responses do not update the session container (the substatus exclusion).",
+          "suggested_test": "Exceptionless helper with NotFound + ReadSessionNotAvailable asserting session container unchanged."
+        }
+      ],
+      "peer_sdk_refs": []
+    }
+  ]
+}

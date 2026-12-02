@@ -1,0 +1,2371 @@
+{
+  "schema_version": "0.1.0",
+  "kind": "dotnet-traceability-behaviors",
+  "sdk_commit": "5e78c41197e04597945276e40c49db7559146068",
+  "lane": "changefeed",
+  "title": "Change feed pull model (F-22) and change feed processor (F-23)",
+  "scope": "Pull-model continuation/304/resume, start options, split fan-out, cross-range 304 handling, AVAD mode headers and validation, iterator error handling; processor lease acquire/renew/balance, checkpoint-after-delegate and error handling, stop/shutdown, split lease handling, and estimator lag. Evidence is graded from test bodies read at the pin.",
+  "not_covered": [
+    "AllVersionsAndDeletes item payload/metadata deserialization (ChangeFeedItem, CRTS, previous image) and TTL-delete visibility (the TTL builder test is LongRunning with no PR job)",
+    "Legacy StandByFeedIterator / StandByFeedContinuationToken paths",
+    "Lease container schema migration (partition-id vs epk leases) and in-memory lease container persistence",
+    "Processor health monitor and notification plumbing beyond the error/release notifications listed",
+    "Change feed with custom serializers, query (ChangeFeedQuerySpec) filtering, and page-size hints",
+    "Retention-expired continuations and cancellation semantics",
+    "Peer SDK parity (peer_sdk_refs not researched)"
+  ],
+  "behaviors": [
+    {
+      "behavior_id": "B-007",
+      "title": "A 304 Not Modified page still returns a usable continuation token",
+      "lane_ids": [
+        "F-22"
+      ],
+      "component_ids": [
+        "core.changefeed-pull"
+      ],
+      "source_refs": [
+        "Microsoft.Azure.Cosmos/src/ChangeFeed/ChangeFeedIteratorCore.cs:318-338",
+        "Microsoft.Azure.Cosmos/src/ChangeFeed/Pagination/CrossPartitionChangeFeedAsyncEnumerator.cs:62-118"
+      ],
+      "statement": "When ReadNextAsync on a change-feed iterator returns 304 NotModified, the response's ContinuationToken is non-empty and encodes the current cross-range state (versioned, RID-checked composite token), so a new iterator created from it resumes at the same position.",
+      "cells": {
+        "api": "GetChangeFeedIterator / GetChangeFeedStreamIterator",
+        "mode": "LatestVersion (Incremental)",
+        "status": "304",
+        "scope": "container or feed range"
+      },
+      "authority": "SDK source at the pin (ChangeFeedIteratorCore builds the continuation from the cross-range state for both 200 and 304). This is current behavior, not a documented contract; the public docs describe saving the continuation when a 304 is returned.",
+      "cosmos_concept_refs": [
+        "cosmosdb-design-docs:src/content/docs/12-change-feed.mdx#continuation-and-initial-start",
+        "cosmosdb-design-docs:src/content/docs/12-change-feed.mdx#no-change-rotation-and-operational-questions"
+      ],
+      "interacts_with": [
+        "B-008",
+        "B-CHANGEFEED-001",
+        "B-CHANGEFEED-003"
+      ],
+      "pr11_row": "B-007 (feature-behavior-test-matrix.md §3). Re-verified at the pin: the unit witness still asserts only that the tokens differ, and it re-asserts the first response's status (line 131) instead of the second's.",
+      "tests": [
+        {
+          "test_id": "Microsoft.Azure.Cosmos.Tests::Microsoft.Azure.Cosmos.Tests.FeedRange.ChangeFeedIteratorCoreTests.ChangeFeedIteratorCore_UpdatesContinuation_On304",
+          "file": "Microsoft.Azure.Cosmos/tests/Microsoft.Azure.Cosmos.Tests/FeedRange/ChangeFeedIteratorCoreTests.cs",
+          "line": 114,
+          "end_line": 135,
+          "kind": "unit",
+          "categories": [],
+          "evidence_level": "V1",
+          "assertion_lines": [
+            127,
+            134
+          ],
+          "assertion_summary": "In-memory container. Asserts the first page is 304 (line 127) and that token2 != token1 (line 134). Line 131 re-asserts responseMessage (the first response), not responseMessage2, so the second 304 is never checked. Does not check the token is non-empty, parseable or usable to resume.",
+          "ci_jobs": [
+            {
+              "job_id": "pr.unit",
+              "selection": "declared-filter-match",
+              "compiled": "yes",
+              "advisory": false,
+              "execution": "unknown",
+              "required": "unknown"
+            },
+            {
+              "job_id": "pr.unit.coverage",
+              "selection": "declared-filter-match",
+              "compiled": "yes",
+              "advisory": false,
+              "execution": "unknown",
+              "required": "unknown"
+            },
+            {
+              "job_id": "pr.preview.unit",
+              "selection": "declared-filter-match",
+              "compiled": "yes",
+              "advisory": false,
+              "execution": "unknown",
+              "required": "unknown"
+            }
+          ],
+          "transport": "none",
+          "covers_cells": [
+            "status=304",
+            "mode=Incremental"
+          ]
+        },
+        {
+          "test_id": "Microsoft.Azure.Cosmos.EmulatorTests::Microsoft.Azure.Cosmos.SDK.EmulatorTests.CosmosAadLiveDataPlaneTests.AadChangeFeedContinuationAsync",
+          "file": "Microsoft.Azure.Cosmos/tests/Microsoft.Azure.Cosmos.EmulatorTests/CosmosAadLiveDataPlaneTests.cs",
+          "line": 920,
+          "end_line": 967,
+          "kind": "emulator",
+          "categories": [
+            "MultiRegionAad"
+          ],
+          "evidence_level": "V2",
+          "assertion_lines": [
+            954,
+            955,
+            960,
+            961
+          ],
+          "assertion_summary": "Live AAD account. Drains a single-PK feed range until a 304 page, takes its ContinuationToken (line 946), and asserts it is non-empty (955). Resuming from it returns only the item written afterwards (960-961). Single partition-key feed range only. Runs only in the pr.aad job.",
+          "ci_jobs": [
+            {
+              "job_id": "pr.aad",
+              "selection": "declared-filter-match",
+              "compiled": "yes",
+              "advisory": false,
+              "execution": "unknown",
+              "required": "unknown"
+            }
+          ],
+          "transport": "unknown",
+          "covers_cells": [
+            "status=304",
+            "mode=Incremental",
+            "scope=feed range (PK)"
+          ],
+          "cross_check": {
+            "reviewer": "independent-crosscheck-agent",
+            "result": "agree",
+            "note": "Breaks on the first 304 page and takes its ContinuationToken (944-946); 955 asserts non-empty, 960-961 assert resuming returns only the later item. Single-PK feed range; token encoding/RID check not asserted."
+          }
+        }
+      ],
+      "gaps": [
+        {
+          "gap_id": "G-CF-007-1",
+          "severity": "medium",
+          "summary": "The only unit witness checks token inequality only, and its second status assert targets the wrong variable. The strong witness is AAD-only (pr.aad).",
+          "suggested_test": "Unit: in-memory container; drain to 304, assert status on the second response, parse the token with ChangeFeedStartFrom.ContinuationToken in a new iterator and assert the next page is 304 with zero items."
+        },
+        {
+          "gap_id": "G-CF-007-2",
+          "severity": "low",
+          "summary": "No test read checks the 304 continuation for a whole-container (multi-range) scope on the emulator with an explicit 304 status assert.",
+          "suggested_test": "Emulator: multi-range container, drain to explicit 304, persist token, assert non-empty and that a fresh iterator returns 304."
+        }
+      ],
+      "peer_sdk_refs": []
+    },
+    {
+      "behavior_id": "B-008",
+      "title": "Resuming from a 304 continuation returns exactly the changes written afterwards",
+      "lane_ids": [
+        "F-22"
+      ],
+      "component_ids": [
+        "core.changefeed-pull"
+      ],
+      "source_refs": [
+        "Microsoft.Azure.Cosmos/src/ChangeFeed/ChangeFeedIteratorCore.cs:59-180",
+        "Microsoft.Azure.Cosmos/src/ChangeFeed/ChangeFeedIteratorCore.cs:318-338",
+        "Microsoft.Azure.Cosmos/src/ChangeFeed/ChangeFeedStartFromRequestOptionPopulator.cs:43-61"
+      ],
+      "statement": "After draining the change feed to 304 and persisting the continuation, a new iterator created with ChangeFeedStartFrom.ContinuationToken returns the items written after the token was taken, and not the already-read items.",
+      "cells": {
+        "mode": "LatestVersion (Incremental)",
+        "start": "ContinuationToken",
+        "scope": "feed range or container"
+      },
+      "authority": "SDK source at the pin (continuation is sent as If-None-Match per range) and public docs for change feed resume. SDK source is current behavior, not a contract.",
+      "cosmos_concept_refs": [
+        "cosmosdb-design-docs:src/content/docs/12-change-feed.mdx#continuation-and-initial-start"
+      ],
+      "interacts_with": [
+        "B-007",
+        "B-CHANGEFEED-001"
+      ],
+      "pr11_row": "B-008 (feature-behavior-test-matrix.md §3). Re-verified at the pin: AadChangeFeedContinuationAsync still asserts the non-empty 304 token and exactly the second item on resume.",
+      "tests": [
+        {
+          "test_id": "Microsoft.Azure.Cosmos.EmulatorTests::Microsoft.Azure.Cosmos.SDK.EmulatorTests.CosmosAadLiveDataPlaneTests.AadChangeFeedContinuationAsync",
+          "file": "Microsoft.Azure.Cosmos/tests/Microsoft.Azure.Cosmos.EmulatorTests/CosmosAadLiveDataPlaneTests.cs",
+          "line": 920,
+          "end_line": 967,
+          "kind": "emulator",
+          "categories": [
+            "MultiRegionAad"
+          ],
+          "evidence_level": "V2",
+          "assertion_lines": [
+            954,
+            955,
+            960,
+            961
+          ],
+          "assertion_summary": "Asserts 1 item before the 304 (954), a non-empty token (955), and that resuming returns exactly 1 item with the second item's id (960-961). Single PK feed range; Incremental only. Runs only in pr.aad.",
+          "ci_jobs": [
+            {
+              "job_id": "pr.aad",
+              "selection": "declared-filter-match",
+              "compiled": "yes",
+              "advisory": false,
+              "execution": "unknown",
+              "required": "unknown"
+            }
+          ],
+          "transport": "unknown",
+          "covers_cells": [
+            "start=ContinuationToken",
+            "scope=feed range (PK)"
+          ]
+        },
+        {
+          "test_id": "Microsoft.Azure.Cosmos.EmulatorTests::Microsoft.Azure.Cosmos.EmulatorTests.FeedRanges.ChangeFeedIteratorCoreTests.ChangeFeedIteratorCore_ReadAll",
+          "file": "Microsoft.Azure.Cosmos/tests/Microsoft.Azure.Cosmos.EmulatorTests/FeedToken/ChangeFeedIteratorCoreTests.cs",
+          "line": 81,
+          "end_line": 136,
+          "kind": "emulator",
+          "categories": [
+            "ChangeFeed"
+          ],
+          "evidence_level": "V1",
+          "assertion_lines": [
+            110,
+            135
+          ],
+          "assertion_summary": "Emulator, whole container. Drains until a non-success status (304 not asserted explicitly), saves the continuation, inserts 25 more, and resumes from the token in a new iterator. Asserts only aggregate counts (25 then a total of 50); does not check the resumed items are the new ones.",
+          "ci_jobs": [
+            {
+              "job_id": "pr.emulator.1",
+              "selection": "declared-filter-match",
+              "compiled": "yes",
+              "advisory": false,
+              "execution": "unknown",
+              "required": "unknown"
+            }
+          ],
+          "transport": "unknown",
+          "covers_cells": [
+            "start=ContinuationToken",
+            "scope=container"
+          ]
+        },
+        {
+          "test_id": "Microsoft.Azure.Cosmos.Tests::Microsoft.Azure.Cosmos.Tests.ChangeFeed.CrossPartitionChangeFeedAsyncEnumeratorTests.StartFromNowAsync",
+          "file": "Microsoft.Azure.Cosmos/tests/Microsoft.Azure.Cosmos.Tests/ChangeFeed/CrossPartitionChangeFeedAsyncEnumeratorTests.cs",
+          "line": 128,
+          "end_line": 168,
+          "kind": "unit",
+          "categories": [],
+          "evidence_level": "V1",
+          "assertion_lines": [
+            148,
+            167
+          ],
+          "assertion_summary": "In-memory. Asserts 0 items before inserts and numItems after (148, 167). In the useContinuations data row the second drain reuses the original enumerator state object rather than a serialized token.",
+          "ci_jobs": [
+            {
+              "job_id": "pr.unit",
+              "selection": "declared-filter-match",
+              "compiled": "yes",
+              "advisory": false,
+              "execution": "unknown",
+              "required": "unknown"
+            },
+            {
+              "job_id": "pr.unit.coverage",
+              "selection": "declared-filter-match",
+              "compiled": "yes",
+              "advisory": false,
+              "execution": "unknown",
+              "required": "unknown"
+            },
+            {
+              "job_id": "pr.preview.unit",
+              "selection": "declared-filter-match",
+              "compiled": "yes",
+              "advisory": false,
+              "execution": "unknown",
+              "required": "unknown"
+            }
+          ],
+          "data_driven": true,
+          "transport": "none",
+          "covers_cells": [
+            "start=Now then resume",
+            "scope=container"
+          ]
+        }
+      ],
+      "gaps": [
+        {
+          "gap_id": "G-CF-008-1",
+          "severity": "medium",
+          "summary": "The exact-item resume witness runs only in pr.aad on a single PK range. The emulator witness checks aggregate counts only, and does not assert the 304.",
+          "suggested_test": "Emulator: multi-range container; drain to explicit 304, write N new items with known ids, resume from the token and assert the exact id set (no replay of earlier items)."
+        }
+      ],
+      "peer_sdk_refs": []
+    },
+    {
+      "behavior_id": "B-CHANGEFEED-001",
+      "title": "Continuation token round-trips across iterator instances and is bound to its container",
+      "lane_ids": [
+        "F-22"
+      ],
+      "component_ids": [
+        "core.changefeed-pull"
+      ],
+      "source_refs": [
+        "Microsoft.Azure.Cosmos/src/ChangeFeed/ChangeFeedIteratorCore.cs:59-180",
+        "Microsoft.Azure.Cosmos/src/ChangeFeed/ChangeFeedCrossFeedRangeState.cs:192-200"
+      ],
+      "statement": "A continuation string from one change-feed iterator (or ChangeFeedCrossFeedRangeState.ToString) can be passed to a new iterator to resume without loss. A token from a different container (RID mismatch) or a malformed/non-V2 token is rejected with a 400 CosmosException rather than silently reading the wrong scope.",
+      "cells": {
+        "api": "GetChangeFeedIterator, GetChangeFeedAsyncEnumerable",
+        "mode": "LatestVersion (Incremental)"
+      },
+      "authority": "SDK source at the pin: ChangeFeedIteratorCore parses VersionedAndRidCheckedCompositeToken, requires V2, and rejects RID mismatch via MalformedChangeFeedContinuationTokenException (400). Current behavior, not a documented contract.",
+      "cosmos_concept_refs": [
+        "cosmosdb-design-docs:src/content/docs/12-change-feed.mdx#continuation-and-initial-start"
+      ],
+      "interacts_with": [
+        "B-007",
+        "B-008"
+      ],
+      "tests": [
+        {
+          "test_id": "Microsoft.Azure.Cosmos.EmulatorTests::Microsoft.Azure.Cosmos.EmulatorTests.FeedRanges.ChangeFeedIteratorCoreTests.ChangeFeedIteratorCore_ReadAll",
+          "file": "Microsoft.Azure.Cosmos/tests/Microsoft.Azure.Cosmos.EmulatorTests/FeedToken/ChangeFeedIteratorCoreTests.cs",
+          "line": 81,
+          "end_line": 136,
+          "kind": "emulator",
+          "categories": [
+            "ChangeFeed"
+          ],
+          "evidence_level": "V2",
+          "assertion_lines": [
+            110,
+            135
+          ],
+          "assertion_summary": "Saves the continuation string from one iterator, creates a new iterator from it after more inserts, and asserts total 50 (25 + 25). Aggregate count only.",
+          "ci_jobs": [
+            {
+              "job_id": "pr.emulator.1",
+              "selection": "declared-filter-match",
+              "compiled": "yes",
+              "advisory": false,
+              "execution": "unknown",
+              "required": "unknown"
+            }
+          ],
+          "transport": "unknown",
+          "covers_cells": [
+            "api=GetChangeFeedIterator",
+            "scope=container"
+          ]
+        },
+        {
+          "test_id": "Microsoft.Azure.Cosmos.EmulatorTests::Microsoft.Azure.Cosmos.ChangeFeed.ChangeFeedAsyncEnumerableTests.SerializeAndDeserializeContinuationToken",
+          "file": "Microsoft.Azure.Cosmos/tests/Microsoft.Azure.Cosmos.EmulatorTests/ChangeFeed/ChangeFeedAsyncEnumerableTests.cs",
+          "line": 113,
+          "end_line": 137,
+          "kind": "emulator",
+          "categories": [
+            "ChangeFeed"
+          ],
+          "evidence_level": "V2",
+          "assertion_lines": [
+            124,
+            136
+          ],
+          "assertion_summary": "Serializes ChangeFeedCrossFeedRangeState with ToString, parses it with Parse, resumes, and asserts exactly the second batch count (25). Count only, not ids.",
+          "ci_jobs": [
+            {
+              "job_id": "pr.emulator.1",
+              "selection": "declared-filter-match",
+              "compiled": "yes",
+              "advisory": false,
+              "execution": "unknown",
+              "required": "unknown"
+            }
+          ],
+          "transport": "unknown",
+          "covers_cells": [
+            "api=GetChangeFeedAsyncEnumerable",
+            "scope=container"
+          ]
+        },
+        {
+          "test_id": "Microsoft.Azure.Cosmos.EmulatorTests::Microsoft.Azure.Cosmos.EmulatorTests.FeedRanges.ChangeFeedIteratorCoreTests.ChangeFeedIteratorCore_CannotMixTokensFromOtherContainers",
+          "file": "Microsoft.Azure.Cosmos/tests/Microsoft.Azure.Cosmos.EmulatorTests/FeedToken/ChangeFeedIteratorCoreTests.cs",
+          "line": 650,
+          "end_line": 666,
+          "kind": "emulator",
+          "categories": [
+            "ChangeFeed"
+          ],
+          "evidence_level": "V2",
+          "assertion_lines": [
+            664,
+            665
+          ],
+          "assertion_summary": "Uses a continuation from one container on another container's iterator and asserts a CosmosException with status 400. Does not cover malformed or non-V2 tokens.",
+          "ci_jobs": [
+            {
+              "job_id": "pr.emulator.1",
+              "selection": "declared-filter-match",
+              "compiled": "yes",
+              "advisory": false,
+              "execution": "unknown",
+              "required": "unknown"
+            }
+          ],
+          "transport": "unknown",
+          "covers_cells": [
+            "token=other container (RID mismatch)"
+          ],
+          "cross_check": {
+            "reviewer": "independent-crosscheck-agent",
+            "result": "agree",
+            "note": "Continuation from one emulator container fed to another container's iterator; 664-665 assert a CosmosException and 400. Malformed/non-V2 tokens not covered, as stated."
+          }
+        }
+      ],
+      "gaps": [
+        {
+          "gap_id": "G-CF-001-1",
+          "severity": "low",
+          "summary": "No test read checks that a malformed string or a pre-V2 token surfaces 400 (ChangeFeedIteratorCore.cs:155-160, 170-180).",
+          "suggested_test": "Unit: create an iterator with ChangeFeedStartFrom.ContinuationToken(\"garbage\") and a V1-shaped token; assert ReadNextAsync gives 400 and HasMoreResults=false."
+        },
+        {
+          "gap_id": "G-CF-001-2",
+          "severity": "medium",
+          "summary": "No PR test resumes a token taken before a split after the split happens (token serialized, range split, new iterator).",
+          "suggested_test": "Unit (in-memory container): serialize token, split ranges, create new iterator from token, assert total distinct ids equals items written."
+        }
+      ],
+      "peer_sdk_refs": []
+    },
+    {
+      "behavior_id": "B-CHANGEFEED-002",
+      "title": "Split (410/1002) during a change-feed read fans out to child ranges without loss or duplication",
+      "lane_ids": [
+        "F-22"
+      ],
+      "component_ids": [
+        "core.changefeed-pull",
+        "core.pagination-readfeed",
+        "core.partitioning"
+      ],
+      "source_refs": [
+        "Microsoft.Azure.Cosmos/src/Pagination/CrossPartitionRangePageAsyncEnumerator.cs:107-165",
+        "Microsoft.Azure.Cosmos/src/Pagination/CrossPartitionRangePageAsyncEnumerator.cs:217-222"
+      ],
+      "statement": "When a range returns 410 Gone with substatus 1002 (PartitionKeyRangeGone), the cross-range enumerator resolves child ranges. With more than one child it replaces the parent with child paginators that inherit the parent's continuation. With one child (merge) it re-enqueues the same paginator. With zero children it raises an internal error. Draining afterwards returns every item exactly once.",
+      "cells": {
+        "status": "410/1002",
+        "topology": "split (>1 child), merge (1 child)",
+        "mode": "LatestVersion"
+      },
+      "authority": "SDK source at the pin (CrossPartitionRangePageAsyncEnumerator). Current behavior, not a documented contract.",
+      "cosmos_concept_refs": [
+        "cosmosdb-design-docs:src/content/docs/12-change-feed.mdx#range-changes-and-request-boundaries",
+        "cosmosdb-design-docs:src/content/docs/12-change-feed.mdx#background-how-the-sdk-handles-merge",
+        "cosmosdb-design-docs:src/content/docs/04-partitioning.mdx#topology-changes-the-serving-entries"
+      ],
+      "interacts_with": [
+        "B-CHANGEFEED-001",
+        "B-CHANGEFEED-012"
+      ],
+      "tests": [
+        {
+          "test_id": "Microsoft.Azure.Cosmos.Tests::Microsoft.Azure.Cosmos.Tests.FeedRange.ChangeFeedIteratorCoreTests.ChangeFeedIteratorCore_HandlesSplitsThroughPipeline",
+          "file": "Microsoft.Azure.Cosmos/tests/Microsoft.Azure.Cosmos.Tests/FeedRange/ChangeFeedIteratorCoreTests.cs",
+          "line": 181,
+          "end_line": 215,
+          "kind": "unit",
+          "categories": [],
+          "evidence_level": "V1",
+          "assertion_lines": [
+            214
+          ],
+          "assertion_summary": "In-memory container that randomly splits ranges after each page. Asserts total count == numItems (214), which catches loss and most duplication. The split is signalled by the in-memory fake, not a 410/1002 from the wire. Does not assert child continuation inheritance or the merge branch.",
+          "ci_jobs": [
+            {
+              "job_id": "pr.unit",
+              "selection": "declared-filter-match",
+              "compiled": "yes",
+              "advisory": false,
+              "execution": "unknown",
+              "required": "unknown"
+            },
+            {
+              "job_id": "pr.unit.coverage",
+              "selection": "declared-filter-match",
+              "compiled": "yes",
+              "advisory": false,
+              "execution": "unknown",
+              "required": "unknown"
+            },
+            {
+              "job_id": "pr.preview.unit",
+              "selection": "declared-filter-match",
+              "compiled": "yes",
+              "advisory": false,
+              "execution": "unknown",
+              "required": "unknown"
+            }
+          ],
+          "transport": "none",
+          "covers_cells": [
+            "topology=split",
+            "scope=container"
+          ]
+        }
+      ],
+      "gaps": [
+        {
+          "gap_id": "G-CF-002-1",
+          "severity": "high",
+          "summary": "No PR-run test read drives a real 410/1002 through CrossPartitionRangePageAsyncEnumerator and checks child paginators inherit the parent continuation. The merge (single child) and zero-children branches are not exercised by any test read.",
+          "suggested_test": "Unit: mock IDocumentContainer returning 410/1002 for range A and child ranges A1/A2 from GetChildRangeAsync; assert both children are queried with A's continuation and total ids are distinct; repeat with one child (merge) and assert the same range is retried."
+        },
+        {
+          "gap_id": "G-CF-002-2",
+          "severity": "medium",
+          "summary": "No emulator/live test splits a container while a pull iterator is draining.",
+          "suggested_test": "Emulator (where split is supported) or fault-injection: inject 410/1002 mid-drain and assert no lost or duplicated ids."
+        }
+      ],
+      "peer_sdk_refs": []
+    },
+    {
+      "behavior_id": "B-CHANGEFEED-003",
+      "title": "Cross-range 304 handling cycles each range once before surfacing 304 and aggregates RU",
+      "lane_ids": [
+        "F-22"
+      ],
+      "component_ids": [
+        "core.changefeed-pull"
+      ],
+      "source_refs": [
+        "Microsoft.Azure.Cosmos/src/ChangeFeed/Pagination/CrossPartitionChangeFeedAsyncEnumerator.cs:62-125"
+      ],
+      "statement": "When a range returns 304, the cross-range change-feed enumerator moves on to the next range and keeps going until a range returns changes or it has cycled back to the first 304 range. Each range is queried at most once per ReadNextAsync, the returned RequestCharge is the sum of all pages read, and ranges after a range with changes are not queried.",
+      "cells": {
+        "status": "304 on some/all ranges",
+        "scope": "multi-range container"
+      },
+      "authority": "SDK source at the pin (CrossPartitionChangeFeedAsyncEnumerator). Current behavior, not a documented contract.",
+      "cosmos_concept_refs": [
+        "cosmosdb-design-docs:src/content/docs/12-change-feed.mdx#no-change-rotation-and-operational-questions",
+        "cosmosdb-design-docs:src/content/docs/12-change-feed.mdx#scenario-4-breadth-first-304-cycling"
+      ],
+      "interacts_with": [
+        "B-007"
+      ],
+      "tests": [
+        {
+          "test_id": "Microsoft.Azure.Cosmos.Tests::Microsoft.Azure.Cosmos.Tests.ChangeFeed.CrossPartitionChangeFeedAsyncEnumeratorTests.ShouldReturnNotModifiedAfterCyclingOnAllRanges",
+          "file": "Microsoft.Azure.Cosmos/tests/Microsoft.Azure.Cosmos.Tests/ChangeFeed/CrossPartitionChangeFeedAsyncEnumeratorTests.cs",
+          "line": 172,
+          "end_line": 276,
+          "kind": "unit",
+          "categories": [],
+          "evidence_level": "E1",
+          "assertion_lines": [
+            228,
+            231,
+            240,
+            248,
+            254,
+            262,
+            268,
+            274
+          ],
+          "assertion_summary": "Mock IDocumentContainer returning 304 on every range. Verifies MonadicChangeFeedAsync is called exactly once per range (228 and per-range Times.Once), and RU equals the number of ranges (231). Mock-only.",
+          "ci_jobs": [
+            {
+              "job_id": "pr.unit",
+              "selection": "declared-filter-match",
+              "compiled": "yes",
+              "advisory": false,
+              "execution": "unknown",
+              "required": "unknown"
+            },
+            {
+              "job_id": "pr.unit.coverage",
+              "selection": "declared-filter-match",
+              "compiled": "yes",
+              "advisory": false,
+              "execution": "unknown",
+              "required": "unknown"
+            },
+            {
+              "job_id": "pr.preview.unit",
+              "selection": "declared-filter-match",
+              "compiled": "yes",
+              "advisory": false,
+              "execution": "unknown",
+              "required": "unknown"
+            }
+          ],
+          "data_driven": true,
+          "transport": "mock",
+          "covers_cells": [
+            "status=304 all ranges"
+          ],
+          "run_receipt": {
+            "command": "dotnet test Microsoft.Azure.Cosmos/tests/Microsoft.Azure.Cosmos.Tests/Microsoft.Azure.Cosmos.Tests.csproj -c Release -f net6.0 --filter FullyQualifiedName=Microsoft.Azure.Cosmos.Tests.ChangeFeed.CrossPartitionChangeFeedAsyncEnumeratorTests.ShouldReturnNotModifiedAfterCyclingOnAllRanges",
+            "result": "passed (3 rows)",
+            "sdk_commit": "5e78c41197e04597945276e40c49db7559146068",
+            "dotnet_sdk": "dotnet SDK 9.0.304; net6.0 test assembly run with DOTNET_ROLL_FORWARD=Major on Microsoft.NETCore.App 9.0.8 (darwin); CI runs net6.0 on hosted Windows",
+            "date": "2026-12-02"
+          },
+          "cross_check": {
+            "reviewer": "independent-crosscheck-agent",
+            "result": "agree",
+            "note": "Mock only returns 304 per range; the enumerator's cycling is the SUT. Verify at 224-228 (Times.Exactly(partitions)) plus per-range Times.Once at 236-274 and RU sum at 231 directly check one query per range and summed charge for the all-304 cell; the 'ranges after a success are not queried' clause is not covered."
+          }
+        },
+        {
+          "test_id": "Microsoft.Azure.Cosmos.Tests::Microsoft.Azure.Cosmos.Tests.ChangeFeed.CrossPartitionChangeFeedAsyncEnumeratorTests.ShouldSkipNotModifiedAndReturnResults",
+          "file": "Microsoft.Azure.Cosmos/tests/Microsoft.Azure.Cosmos.Tests/ChangeFeed/CrossPartitionChangeFeedAsyncEnumeratorTests.cs",
+          "line": 279,
+          "end_line": 378,
+          "kind": "unit",
+          "categories": [],
+          "evidence_level": "E1",
+          "assertion_lines": [
+            349,
+            352,
+            359,
+            365,
+            371,
+            377
+          ],
+          "assertion_summary": "Mock: 304 on the first ranges then 200. Verifies exactly 3 calls, RU sum 7, and that the range after the success page is never called (377). Mock-only.",
+          "ci_jobs": [
+            {
+              "job_id": "pr.unit",
+              "selection": "declared-filter-match",
+              "compiled": "yes",
+              "advisory": false,
+              "execution": "unknown",
+              "required": "unknown"
+            },
+            {
+              "job_id": "pr.unit.coverage",
+              "selection": "declared-filter-match",
+              "compiled": "yes",
+              "advisory": false,
+              "execution": "unknown",
+              "required": "unknown"
+            },
+            {
+              "job_id": "pr.preview.unit",
+              "selection": "declared-filter-match",
+              "compiled": "yes",
+              "advisory": false,
+              "execution": "unknown",
+              "required": "unknown"
+            }
+          ],
+          "transport": "mock",
+          "covers_cells": [
+            "status=304 then 200"
+          ],
+          "run_receipt": {
+            "command": "dotnet test Microsoft.Azure.Cosmos/tests/Microsoft.Azure.Cosmos.Tests/Microsoft.Azure.Cosmos.Tests.csproj -c Release -f net6.0 --filter FullyQualifiedName=Microsoft.Azure.Cosmos.Tests.ChangeFeed.CrossPartitionChangeFeedAsyncEnumeratorTests.ShouldSkipNotModifiedAndReturnResults",
+            "result": "passed (1 row)",
+            "sdk_commit": "5e78c41197e04597945276e40c49db7559146068",
+            "dotnet_sdk": "dotnet SDK 9.0.304; net6.0 test assembly run with DOTNET_ROLL_FORWARD=Major on Microsoft.NETCore.App 9.0.8 (darwin); CI runs net6.0 on hosted Windows",
+            "date": "2026-12-02"
+          }
+        }
+      ],
+      "gaps": [
+        {
+          "gap_id": "G-CF-003-1",
+          "severity": "low",
+          "summary": "No test read checks that an exception on a later range after earlier 304s still returns the accumulated RU charge (buffered exception path).",
+          "suggested_test": "Unit: mock 304 on range 1 and 429 on range 2; assert the failure response carries the summed RU."
+        }
+      ],
+      "peer_sdk_refs": []
+    },
+    {
+      "behavior_id": "B-CHANGEFEED-004",
+      "title": "StartFrom Beginning, Now and Time select the correct first change",
+      "lane_ids": [
+        "F-22"
+      ],
+      "component_ids": [
+        "core.changefeed-pull"
+      ],
+      "source_refs": [
+        "Microsoft.Azure.Cosmos/src/ChangeFeed/ChangeFeedStartFromRequestOptionPopulator.cs:23-52"
+      ],
+      "statement": "Beginning sends no start header and returns all retained changes. Now sends If-None-Match:* and returns only changes written after the first request. Time sends If-Modified-Since (RFC1123, seconds precision) and returns changes after that time.",
+      "cells": {
+        "start": "Beginning, Now, Time",
+        "mode": "LatestVersion",
+        "scope": "container or feed range"
+      },
+      "authority": "SDK source at the pin (ChangeFeedStartFromRequestOptionPopulator) and public change feed docs. SDK source is current behavior, not a contract.",
+      "cosmos_concept_refs": [
+        "cosmosdb-design-docs:src/content/docs/12-change-feed.mdx#continuation-and-initial-start"
+      ],
+      "interacts_with": [
+        "B-CHANGEFEED-005"
+      ],
+      "tests": [
+        {
+          "test_id": "Microsoft.Azure.Cosmos.EmulatorTests::Microsoft.Azure.Cosmos.SDK.EmulatorTests.CosmosAadLiveDataPlaneTests.AadChangeFeedStartFromAsync",
+          "file": "Microsoft.Azure.Cosmos/tests/Microsoft.Azure.Cosmos.EmulatorTests/CosmosAadLiveDataPlaneTests.cs",
+          "line": 877,
+          "end_line": 913,
+          "kind": "emulator",
+          "categories": [
+            "MultiRegionAad"
+          ],
+          "evidence_level": "V2",
+          "assertion_lines": [
+            893,
+            894,
+            902,
+            907
+          ],
+          "assertion_summary": "Live AAD, single PK feed range: Beginning returns exactly the 3 items (893-894), Time(now-1h) returns 3 (902), Now with no later writes returns 0 (907). Time uses a generous lower bound so it does not test the boundary. Runs only in pr.aad.",
+          "ci_jobs": [
+            {
+              "job_id": "pr.aad",
+              "selection": "declared-filter-match",
+              "compiled": "yes",
+              "advisory": false,
+              "execution": "unknown",
+              "required": "unknown"
+            }
+          ],
+          "transport": "unknown",
+          "covers_cells": [
+            "start=Beginning",
+            "start=Time",
+            "start=Now",
+            "scope=feed range (PK)"
+          ]
+        },
+        {
+          "test_id": "Microsoft.Azure.Cosmos.EmulatorTests::Microsoft.Azure.Cosmos.ChangeFeed.ChangeFeedAsyncEnumerableTests.StartFromNow",
+          "file": "Microsoft.Azure.Cosmos/tests/Microsoft.Azure.Cosmos.EmulatorTests/ChangeFeed/ChangeFeedAsyncEnumerableTests.cs",
+          "line": 73,
+          "end_line": 91,
+          "kind": "emulator",
+          "categories": [
+            "ChangeFeed"
+          ],
+          "evidence_level": "V2",
+          "assertion_lines": [
+            84,
+            90
+          ],
+          "assertion_summary": "Emulator, whole container: items written after creating a Now enumerable but before the first read are not returned (84); items written after resume are (90).",
+          "ci_jobs": [
+            {
+              "job_id": "pr.emulator.1",
+              "selection": "declared-filter-match",
+              "compiled": "yes",
+              "advisory": false,
+              "execution": "unknown",
+              "required": "unknown"
+            }
+          ],
+          "transport": "unknown",
+          "covers_cells": [
+            "start=Now",
+            "scope=container"
+          ]
+        },
+        {
+          "test_id": "Microsoft.Azure.Cosmos.EmulatorTests::Microsoft.Azure.Cosmos.EmulatorTests.FeedRanges.ChangeFeedIteratorCoreTests.ChangeFeedIteratorCore_StartTime",
+          "file": "Microsoft.Azure.Cosmos/tests/Microsoft.Azure.Cosmos.EmulatorTests/FeedToken/ChangeFeedIteratorCoreTests.cs",
+          "line": 141,
+          "end_line": 172,
+          "kind": "emulator",
+          "categories": [
+            "ChangeFeed"
+          ],
+          "evidence_level": "V2",
+          "assertion_lines": [
+            171
+          ],
+          "assertion_summary": "Emulator: StartFrom Time between two batches returns exactly the second batch count (171). Count only.",
+          "ci_jobs": [
+            {
+              "job_id": "pr.emulator.1",
+              "selection": "declared-filter-match",
+              "compiled": "yes",
+              "advisory": false,
+              "execution": "unknown",
+              "required": "unknown"
+            }
+          ],
+          "transport": "unknown",
+          "covers_cells": [
+            "start=Time",
+            "scope=container"
+          ],
+          "cross_check": {
+            "reviewer": "independent-crosscheck-agent",
+            "result": "agree",
+            "note": "Emulator: StartFrom.Time between two 25-item batches; 171 asserts exactly the second batch is returned. Direct for the Time result cell; the If-Modified-Since header/format and Beginning/Now are not asserted."
+          }
+        }
+      ],
+      "gaps": [
+        {
+          "gap_id": "G-CF-004-1",
+          "severity": "low",
+          "summary": "The seconds-precision If-Modified-Since boundary (writes in the same second as StartTime) is not asserted by any test read.",
+          "suggested_test": "Unit: capture the request headers for ChangeFeedStartFrom.Time(t) and assert If-Modified-Since == t.ToString(\"r\"); and that DateTime.MinValue sends no header."
+        }
+      ],
+      "peer_sdk_refs": []
+    },
+    {
+      "behavior_id": "B-CHANGEFEED-005",
+      "title": "AllVersionsAndDeletes requests use the full-fidelity A_IM header",
+      "lane_ids": [
+        "F-22"
+      ],
+      "component_ids": [
+        "core.changefeed-pull"
+      ],
+      "source_refs": [
+        "Microsoft.Azure.Cosmos/src/ChangeFeed/ChangeFeedModeFullFidelity.cs:13-22"
+      ],
+      "statement": "In AllVersionsAndDeletes mode every change-feed request carries A-IM: Full-Fidelity Feed and the ChangeFeedWireFormatVersion (separate metadata with CRTS) header, and is forced to Gateway mode. LatestVersion requests carry A-IM: Incremental Feed.",
+      "cells": {
+        "mode": "AllVersionsAndDeletes vs LatestVersion",
+        "transport": "AVAD forced to gateway"
+      },
+      "authority": "SDK source at the pin (ChangeFeedModeFullFidelity.Accept). Current behavior, not a documented contract.",
+      "cosmos_concept_refs": [],
+      "concept_ref_waiver": "12-change-feed.mdx at the pinned commit documents Java range/continuation observations and has no section on AVAD request headers or the .NET gateway-forcing rule.",
+      "interacts_with": [
+        "B-CHANGEFEED-006"
+      ],
+      "tests": [
+        {
+          "test_id": "Microsoft.Azure.Cosmos.Tests::Microsoft.Azure.Cosmos.Tests.ChangeFeed.NetworkAttachedDocumentContainerTests.MonadicChangeFeedAsync_ChangeFeedMode_FullFidelity",
+          "file": "Microsoft.Azure.Cosmos/tests/Microsoft.Azure.Cosmos.Tests/ChangeFeed/NetworkAttachedDocumentContainerTests.cs",
+          "line": 277,
+          "end_line": 335,
+          "kind": "unit",
+          "categories": [],
+          "evidence_level": "V1",
+          "assertion_lines": [
+            288,
+            323
+          ],
+          "assertion_summary": "Mock ClientContext. Runs the request enricher and asserts A_IM == FullFidelityFeed (288), verified once (323). Does not check the wire-format header or UseGatewayMode.",
+          "ci_jobs": [
+            {
+              "job_id": "pr.unit",
+              "selection": "declared-filter-match",
+              "compiled": "yes",
+              "advisory": false,
+              "execution": "unknown",
+              "required": "unknown"
+            },
+            {
+              "job_id": "pr.unit.coverage",
+              "selection": "declared-filter-match",
+              "compiled": "yes",
+              "advisory": false,
+              "execution": "unknown",
+              "required": "unknown"
+            },
+            {
+              "job_id": "pr.preview.unit",
+              "selection": "declared-filter-match",
+              "compiled": "yes",
+              "advisory": false,
+              "execution": "unknown",
+              "required": "unknown"
+            }
+          ],
+          "transport": "mock",
+          "covers_cells": [
+            "mode=AllVersionsAndDeletes"
+          ]
+        },
+        {
+          "test_id": "Microsoft.Azure.Cosmos.Tests::Microsoft.Azure.Cosmos.Tests.ChangeFeed.NetworkAttachedDocumentContainerTests.MonadicChangeFeedAsync_ChangeFeedMode_Incremental",
+          "file": "Microsoft.Azure.Cosmos/tests/Microsoft.Azure.Cosmos.Tests/ChangeFeed/NetworkAttachedDocumentContainerTests.cs",
+          "line": 217,
+          "end_line": 275,
+          "kind": "unit",
+          "categories": [],
+          "evidence_level": "V1",
+          "assertion_lines": [
+            228,
+            263
+          ],
+          "assertion_summary": "Mock ClientContext: asserts A_IM == IncrementalFeed for LatestVersion (228, 263).",
+          "ci_jobs": [
+            {
+              "job_id": "pr.unit",
+              "selection": "declared-filter-match",
+              "compiled": "yes",
+              "advisory": false,
+              "execution": "unknown",
+              "required": "unknown"
+            },
+            {
+              "job_id": "pr.unit.coverage",
+              "selection": "declared-filter-match",
+              "compiled": "yes",
+              "advisory": false,
+              "execution": "unknown",
+              "required": "unknown"
+            },
+            {
+              "job_id": "pr.preview.unit",
+              "selection": "declared-filter-match",
+              "compiled": "yes",
+              "advisory": false,
+              "execution": "unknown",
+              "required": "unknown"
+            }
+          ],
+          "transport": "mock",
+          "covers_cells": [
+            "mode=LatestVersion"
+          ]
+        }
+      ],
+      "gaps": [
+        {
+          "gap_id": "G-CF-005-1",
+          "severity": "medium",
+          "summary": "No change-feed test read asserts that AVAD sets UseGatewayMode=true or the ChangeFeedWireFormatVersion header. A change dropping either would pass the mode tests.",
+          "suggested_test": "Unit: apply ChangeFeedModeFullFidelity to a RequestMessage and assert UseGatewayMode==true and the ChangeFeedWireFormatVersion header value."
+        }
+      ],
+      "peer_sdk_refs": []
+    },
+    {
+      "behavior_id": "B-CHANGEFEED-006",
+      "title": "AllVersionsAndDeletes rejects StartFromBeginning, StartTime and mode switches on existing leases",
+      "lane_ids": [
+        "F-22",
+        "F-23"
+      ],
+      "component_ids": [
+        "core.changefeed-processor",
+        "core.changefeed-pull"
+      ],
+      "source_refs": [
+        "Microsoft.Azure.Cosmos/src/ChangeFeedProcessor/ChangeFeedProcessorBuilder.cs:134-161",
+        "Microsoft.Azure.Cosmos/src/ChangeFeedProcessor/ChangeFeedProcessorCore.cs:62-104",
+        "Microsoft.Azure.Cosmos/src/ChangeFeedProcessor/LeaseManagement/DocumentServiceLeaseManager.cs:75-115"
+      ],
+      "statement": "A processor in AllVersionsAndDeletes mode throws InvalidOperationException for WithStartFromBeginning or WithStartTime at build time, and StartAsync re-checks the same options. AVAD processors do not get the automatic StartTime=now-1s anchor that LatestVersion gets. Starting a processor whose mode differs from the mode recorded on existing leases throws ArgumentException. A pull iterator in AVAD mode with StartFrom Beginning gets a 400 from the service.",
+      "cells": {
+        "mode": "AllVersionsAndDeletes",
+        "api": "processor builder, StartAsync, pull iterator"
+      },
+      "authority": "SDK source at the pin (builder and ChangeFeedProcessorCore guards, lease-manager mode check). The pull-model 400 comes from the service/emulator, not SDK validation.",
+      "cosmos_concept_refs": [
+        "cosmosdb-design-docs:src/content/docs/12-change-feed.mdx#continuation-and-initial-start"
+      ],
+      "interacts_with": [
+        "B-CHANGEFEED-005"
+      ],
+      "tests": [
+        {
+          "test_id": "Microsoft.Azure.Cosmos.Tests::Microsoft.Azure.Cosmos.ChangeFeed.Tests.ChangeFeedProcessorCoreTests.StartAsync_ThrowsWhenAllVersionsAndDeletes_WithStartFromBeginning",
+          "file": "Microsoft.Azure.Cosmos/tests/Microsoft.Azure.Cosmos.Tests/ChangeFeed/ChangeFeedProcessorCoreTests.cs",
+          "line": 425,
+          "end_line": 451,
+          "kind": "unit",
+          "categories": [
+            "ChangeFeed"
+          ],
+          "evidence_level": "E1",
+          "assertion_lines": [
+            426
+          ],
+          "assertion_summary": "[ExpectedException(InvalidOperationException)] on StartAsync with Mode=AVAD and StartFromBeginning=true set directly on options (bypassing the builder). Mocked lease store.",
+          "ci_jobs": [
+            {
+              "job_id": "pr.unit",
+              "selection": "declared-filter-match",
+              "compiled": "yes",
+              "advisory": false,
+              "execution": "unknown",
+              "required": "unknown"
+            },
+            {
+              "job_id": "pr.unit.coverage",
+              "selection": "declared-filter-match",
+              "compiled": "yes",
+              "advisory": false,
+              "execution": "unknown",
+              "required": "unknown"
+            },
+            {
+              "job_id": "pr.preview.unit",
+              "selection": "declared-filter-match",
+              "compiled": "yes",
+              "advisory": false,
+              "execution": "unknown",
+              "required": "unknown"
+            }
+          ],
+          "transport": "none",
+          "covers_cells": [
+            "api=StartAsync",
+            "start=Beginning"
+          ],
+          "run_receipt": {
+            "command": "dotnet test Microsoft.Azure.Cosmos/tests/Microsoft.Azure.Cosmos.Tests/Microsoft.Azure.Cosmos.Tests.csproj -c Release -f net6.0 --filter FullyQualifiedName=Microsoft.Azure.Cosmos.ChangeFeed.Tests.ChangeFeedProcessorCoreTests.StartAsync_ThrowsWhenAllVersionsAndDeletes_WithStartFromBeginning",
+            "result": "passed (1 row)",
+            "sdk_commit": "5e78c41197e04597945276e40c49db7559146068",
+            "dotnet_sdk": "dotnet SDK 9.0.304; net6.0 test assembly run with DOTNET_ROLL_FORWARD=Major on Microsoft.NETCore.App 9.0.8 (darwin); CI runs net6.0 on hosted Windows",
+            "date": "2026-12-02"
+          }
+        },
+        {
+          "test_id": "Microsoft.Azure.Cosmos.Tests::Microsoft.Azure.Cosmos.ChangeFeed.Tests.ChangeFeedProcessorCoreTests.StartAsync_ThrowsWhenAllVersionsAndDeletes_WithStartTime",
+          "file": "Microsoft.Azure.Cosmos/tests/Microsoft.Azure.Cosmos.Tests/ChangeFeed/ChangeFeedProcessorCoreTests.cs",
+          "line": 453,
+          "end_line": 479,
+          "kind": "unit",
+          "categories": [
+            "ChangeFeed"
+          ],
+          "evidence_level": "E1",
+          "assertion_lines": [
+            454
+          ],
+          "assertion_summary": "[ExpectedException(InvalidOperationException)] on StartAsync with Mode=AVAD and StartTime set.",
+          "ci_jobs": [
+            {
+              "job_id": "pr.unit",
+              "selection": "declared-filter-match",
+              "compiled": "yes",
+              "advisory": false,
+              "execution": "unknown",
+              "required": "unknown"
+            },
+            {
+              "job_id": "pr.unit.coverage",
+              "selection": "declared-filter-match",
+              "compiled": "yes",
+              "advisory": false,
+              "execution": "unknown",
+              "required": "unknown"
+            },
+            {
+              "job_id": "pr.preview.unit",
+              "selection": "declared-filter-match",
+              "compiled": "yes",
+              "advisory": false,
+              "execution": "unknown",
+              "required": "unknown"
+            }
+          ],
+          "transport": "none",
+          "covers_cells": [
+            "api=StartAsync",
+            "start=Time"
+          ],
+          "run_receipt": {
+            "command": "dotnet test Microsoft.Azure.Cosmos/tests/Microsoft.Azure.Cosmos.Tests/Microsoft.Azure.Cosmos.Tests.csproj -c Release -f net6.0 --filter FullyQualifiedName=Microsoft.Azure.Cosmos.ChangeFeed.Tests.ChangeFeedProcessorCoreTests.StartAsync_ThrowsWhenAllVersionsAndDeletes_WithStartTime",
+            "result": "passed (1 row)",
+            "sdk_commit": "5e78c41197e04597945276e40c49db7559146068",
+            "dotnet_sdk": "dotnet SDK 9.0.304; net6.0 test assembly run with DOTNET_ROLL_FORWARD=Major on Microsoft.NETCore.App 9.0.8 (darwin); CI runs net6.0 on hosted Windows",
+            "date": "2026-12-02"
+          }
+        },
+        {
+          "test_id": "Microsoft.Azure.Cosmos.EmulatorTests::Microsoft.Azure.Cosmos.SDK.EmulatorTests.CFP.AllVersionsAndDeletes.BuilderTests.WhenACFPInAVADModeUsesWithStartFromBeginningExpectExceptionTestsAsync",
+          "file": "Microsoft.Azure.Cosmos/tests/Microsoft.Azure.Cosmos.EmulatorTests/CFP/AllVersionsAndDeletes/BuilderTests.cs",
+          "line": 621,
+          "end_line": 643,
+          "kind": "emulator",
+          "categories": [
+            "ChangeFeedProcessor"
+          ],
+          "evidence_level": "V2",
+          "assertion_lines": [
+            628,
+            640
+          ],
+          "assertion_summary": "Emulator builder: WithStartFromBeginning in AVAD throws InvalidOperationException with the exact message (628, 640).",
+          "ci_jobs": [
+            {
+              "job_id": "pr.emulator.2",
+              "selection": "declared-filter-match",
+              "compiled": "yes",
+              "advisory": false,
+              "execution": "unknown",
+              "required": "unknown"
+            }
+          ],
+          "transport": "none",
+          "covers_cells": [
+            "api=builder",
+            "start=Beginning"
+          ]
+        },
+        {
+          "test_id": "Microsoft.Azure.Cosmos.EmulatorTests::Microsoft.Azure.Cosmos.SDK.EmulatorTests.CFP.AllVersionsAndDeletes.BuilderTests.WhenLatestVersionSwitchToAllVersionsAndDeletesExpectsAexceptionTestAsync",
+          "file": "Microsoft.Azure.Cosmos/tests/Microsoft.Azure.Cosmos.EmulatorTests/CFP/AllVersionsAndDeletes/BuilderTests.cs",
+          "line": 267,
+          "end_line": 293,
+          "kind": "emulator",
+          "categories": [
+            "ChangeFeedProcessor"
+          ],
+          "evidence_level": "V2",
+          "assertion_lines": [
+            285,
+            292
+          ],
+          "assertion_summary": "Emulator, data-driven: after a LatestVersion processor has created leases, starting an AVAD processor on the same lease container throws ArgumentException with the mode-switch message.",
+          "ci_jobs": [
+            {
+              "job_id": "pr.emulator.2",
+              "selection": "declared-filter-match",
+              "compiled": "yes",
+              "advisory": false,
+              "execution": "unknown",
+              "required": "unknown"
+            }
+          ],
+          "data_driven": true,
+          "transport": "unknown",
+          "covers_cells": [
+            "mode switch=LatestVersion->AVAD"
+          ]
+        }
+      ],
+      "gaps": [
+        {
+          "gap_id": "G-CF-006-1",
+          "severity": "low",
+          "summary": "The pull-model AVAD+Beginning rejection is service-side only (emulator test ChangeFeedIteratorCore_WithFullFidelityReadFromBeginning asserts 400). The SDK does not validate it, so behavior depends on the endpoint.",
+          "suggested_test": "Keep the emulator test; add a note or unit test documenting that the SDK passes the request through."
+        }
+      ],
+      "peer_sdk_refs": []
+    },
+    {
+      "behavior_id": "B-CHANGEFEED-007",
+      "title": "Pull iterator does not advance the continuation on errors, and stops on non-retriable errors",
+      "lane_ids": [
+        "F-22"
+      ],
+      "component_ids": [
+        "core.changefeed-pull"
+      ],
+      "source_refs": [
+        "Microsoft.Azure.Cosmos/src/ChangeFeed/ChangeFeedIteratorCore.cs:256-313"
+      ],
+      "statement": "When a change-feed page fails (for example 429), the error response has a null continuation and the iterator's internal position is unchanged, so retrying reads the same changes without skipping or double counting. HasMoreResults becomes false for a non-retriable CosmosException (for example 500) and stays true for retriable ones.",
+      "cells": {
+        "status": "429 (retriable), 500 (non-retriable)",
+        "mode": "LatestVersion"
+      },
+      "authority": "SDK source at the pin (ChangeFeedIteratorCore error handling). Current behavior, not a documented contract.",
+      "cosmos_concept_refs": [],
+      "concept_ref_waiver": "Iterator error-state handling is .NET-specific and not covered by the pinned concept docs.",
+      "interacts_with": [
+        "B-007"
+      ],
+      "tests": [
+        {
+          "test_id": "Microsoft.Azure.Cosmos.Tests::Microsoft.Azure.Cosmos.Tests.FeedRange.ChangeFeedIteratorCoreTests.ChangeFeedIteratorCore_DoesNotUpdateContinuation_OnError",
+          "file": "Microsoft.Azure.Cosmos/tests/Microsoft.Azure.Cosmos.Tests/FeedRange/ChangeFeedIteratorCoreTests.cs",
+          "line": 137,
+          "end_line": 179,
+          "kind": "unit",
+          "categories": [],
+          "evidence_level": "E1",
+          "assertion_lines": [
+            161,
+            174,
+            178
+          ],
+          "assertion_summary": "Flaky in-memory container injecting 429s and empty pages: asserts error responses have a null continuation (161), no overcount (174), and final count == numItems (178).",
+          "ci_jobs": [
+            {
+              "job_id": "pr.unit",
+              "selection": "declared-filter-match",
+              "compiled": "yes",
+              "advisory": false,
+              "execution": "unknown",
+              "required": "unknown"
+            },
+            {
+              "job_id": "pr.unit.coverage",
+              "selection": "declared-filter-match",
+              "compiled": "yes",
+              "advisory": false,
+              "execution": "unknown",
+              "required": "unknown"
+            },
+            {
+              "job_id": "pr.preview.unit",
+              "selection": "declared-filter-match",
+              "compiled": "yes",
+              "advisory": false,
+              "execution": "unknown",
+              "required": "unknown"
+            }
+          ],
+          "transport": "none",
+          "covers_cells": [
+            "status=429"
+          ],
+          "run_receipt": {
+            "command": "dotnet test Microsoft.Azure.Cosmos/tests/Microsoft.Azure.Cosmos.Tests/Microsoft.Azure.Cosmos.Tests.csproj -c Release -f net6.0 --filter FullyQualifiedName=Microsoft.Azure.Cosmos.Tests.FeedRange.ChangeFeedIteratorCoreTests.ChangeFeedIteratorCore_DoesNotUpdateContinuation_OnError",
+            "result": "passed (1 row)",
+            "sdk_commit": "5e78c41197e04597945276e40c49db7559146068",
+            "dotnet_sdk": "dotnet SDK 9.0.304; net6.0 test assembly run with DOTNET_ROLL_FORWARD=Major on Microsoft.NETCore.App 9.0.8 (darwin); CI runs net6.0 on hosted Windows",
+            "date": "2026-12-02"
+          }
+        },
+        {
+          "test_id": "Microsoft.Azure.Cosmos.Tests::Microsoft.Azure.Cosmos.Tests.FeedRange.ChangeFeedIteratorCoreTests.ChangeFeedIteratorCore_OnCosmosException_HasMoreResults",
+          "file": "Microsoft.Azure.Cosmos/tests/Microsoft.Azure.Cosmos.Tests/FeedRange/ChangeFeedIteratorCoreTests.cs",
+          "line": 217,
+          "end_line": 238,
+          "kind": "unit",
+          "categories": [],
+          "evidence_level": "E1",
+          "assertion_lines": [
+            236,
+            237
+          ],
+          "assertion_summary": "Mocked failure: asserts status 500 (236) and HasMoreResults false (237).",
+          "ci_jobs": [
+            {
+              "job_id": "pr.unit",
+              "selection": "declared-filter-match",
+              "compiled": "yes",
+              "advisory": false,
+              "execution": "unknown",
+              "required": "unknown"
+            },
+            {
+              "job_id": "pr.unit.coverage",
+              "selection": "declared-filter-match",
+              "compiled": "yes",
+              "advisory": false,
+              "execution": "unknown",
+              "required": "unknown"
+            },
+            {
+              "job_id": "pr.preview.unit",
+              "selection": "declared-filter-match",
+              "compiled": "yes",
+              "advisory": false,
+              "execution": "unknown",
+              "required": "unknown"
+            }
+          ],
+          "transport": "mock",
+          "covers_cells": [
+            "status=500"
+          ],
+          "run_receipt": {
+            "command": "dotnet test Microsoft.Azure.Cosmos/tests/Microsoft.Azure.Cosmos.Tests/Microsoft.Azure.Cosmos.Tests.csproj -c Release -f net6.0 --filter FullyQualifiedName=Microsoft.Azure.Cosmos.Tests.FeedRange.ChangeFeedIteratorCoreTests.ChangeFeedIteratorCore_OnCosmosException_HasMoreResults",
+            "result": "passed (1 row)",
+            "sdk_commit": "5e78c41197e04597945276e40c49db7559146068",
+            "dotnet_sdk": "dotnet SDK 9.0.304; net6.0 test assembly run with DOTNET_ROLL_FORWARD=Major on Microsoft.NETCore.App 9.0.8 (darwin); CI runs net6.0 on hosted Windows",
+            "date": "2026-12-02"
+          }
+        }
+      ],
+      "gaps": [
+        {
+          "gap_id": "G-CF-007E-1",
+          "severity": "low",
+          "summary": "No test read asserts that HasMoreResults stays true for a retriable CosmosException other than via the flaky-container count.",
+          "suggested_test": "Unit: mock a 429 CosmosException page and assert HasMoreResults==true and the next call reads the same range."
+        }
+      ],
+      "peer_sdk_refs": []
+    },
+    {
+      "behavior_id": "B-CHANGEFEED-008",
+      "title": "Processor takes unowned or expired leases and balances leases between instances",
+      "lane_ids": [
+        "F-23"
+      ],
+      "component_ids": [
+        "core.changefeed-processor"
+      ],
+      "source_refs": [
+        "Microsoft.Azure.Cosmos/src/ChangeFeedProcessor/FeedManagement/EqualPartitionsBalancingStrategy.cs:37-74",
+        "Microsoft.Azure.Cosmos/src/ChangeFeedProcessor/FeedManagement/EqualPartitionsBalancingStrategy.cs:134-145",
+        "Microsoft.Azure.Cosmos/src/ChangeFeedProcessor/LeaseManagement/DocumentServiceLeaseManagerCosmos.cs:51-100"
+      ],
+      "statement": "The load balancer treats leases with no owner or with an expired timestamp as available and takes them first, up to its fair share. When there are none, it steals one lease from the most-loaded owner above the target count. Acquire sets the lease owner to this instance using a conditional update that fails with LeaseLostException if the lease changed.",
+      "cells": {
+        "strategy": "EqualPartitionsBalancingStrategy",
+        "lease store": "Cosmos lease container"
+      },
+      "authority": "SDK source at the pin. Current behavior, not a documented contract.",
+      "cosmos_concept_refs": [],
+      "concept_ref_waiver": "The pinned concept docs do not describe .NET processor lease balancing.",
+      "interacts_with": [
+        "B-CHANGEFEED-009"
+      ],
+      "tests": [
+        {
+          "test_id": "Microsoft.Azure.Cosmos.Tests::Microsoft.Azure.Cosmos.ChangeFeed.Tests.EqualPartitionsBalancingStrategyTests.CalculateLeasesToTake_ExpiredLeasesOnly_ReturnsAll",
+          "file": "Microsoft.Azure.Cosmos/tests/Microsoft.Azure.Cosmos.Tests/ChangeFeed/EqualPartitionsBalancingStrategyTests.cs",
+          "line": 50,
+          "end_line": 57,
+          "kind": "unit",
+          "categories": [
+            "ChangeFeed"
+          ],
+          "evidence_level": "E1",
+          "assertion_lines": [
+            56
+          ],
+          "assertion_summary": "Pure unit: expired leases (own and other owner) are all returned for taking.",
+          "ci_jobs": [
+            {
+              "job_id": "pr.unit",
+              "selection": "declared-filter-match",
+              "compiled": "yes",
+              "advisory": false,
+              "execution": "unknown",
+              "required": "unknown"
+            },
+            {
+              "job_id": "pr.unit.coverage",
+              "selection": "declared-filter-match",
+              "compiled": "yes",
+              "advisory": false,
+              "execution": "unknown",
+              "required": "unknown"
+            },
+            {
+              "job_id": "pr.preview.unit",
+              "selection": "declared-filter-match",
+              "compiled": "yes",
+              "advisory": false,
+              "execution": "unknown",
+              "required": "unknown"
+            }
+          ],
+          "transport": "none",
+          "covers_cells": [
+            "lease=expired"
+          ],
+          "run_receipt": {
+            "command": "dotnet test Microsoft.Azure.Cosmos/tests/Microsoft.Azure.Cosmos.Tests/Microsoft.Azure.Cosmos.Tests.csproj -c Release -f net6.0 --filter FullyQualifiedName=Microsoft.Azure.Cosmos.ChangeFeed.Tests.EqualPartitionsBalancingStrategyTests.CalculateLeasesToTake_ExpiredLeasesOnly_ReturnsAll",
+            "result": "passed (1 row)",
+            "sdk_commit": "5e78c41197e04597945276e40c49db7559146068",
+            "dotnet_sdk": "dotnet SDK 9.0.304; net6.0 test assembly run with DOTNET_ROLL_FORWARD=Major on Microsoft.NETCore.App 9.0.8 (darwin); CI runs net6.0 on hosted Windows",
+            "date": "2026-12-02"
+          }
+        },
+        {
+          "test_id": "Microsoft.Azure.Cosmos.Tests::Microsoft.Azure.Cosmos.ChangeFeed.Tests.EqualPartitionsBalancingStrategyTests.CalculateLeasesToTake_ExpiredAndOtherOwner_ReturnsExpiredOnly",
+          "file": "Microsoft.Azure.Cosmos/tests/Microsoft.Azure.Cosmos.Tests/ChangeFeed/EqualPartitionsBalancingStrategyTests.cs",
+          "line": 69,
+          "end_line": 84,
+          "kind": "unit",
+          "categories": [
+            "ChangeFeed"
+          ],
+          "evidence_level": "E1",
+          "assertion_lines": [
+            82,
+            83
+          ],
+          "assertion_summary": "Pure unit: with 3 live leases of another owner and 1 expired, only the expired lease is taken.",
+          "ci_jobs": [
+            {
+              "job_id": "pr.unit",
+              "selection": "declared-filter-match",
+              "compiled": "yes",
+              "advisory": false,
+              "execution": "unknown",
+              "required": "unknown"
+            },
+            {
+              "job_id": "pr.unit.coverage",
+              "selection": "declared-filter-match",
+              "compiled": "yes",
+              "advisory": false,
+              "execution": "unknown",
+              "required": "unknown"
+            },
+            {
+              "job_id": "pr.preview.unit",
+              "selection": "declared-filter-match",
+              "compiled": "yes",
+              "advisory": false,
+              "execution": "unknown",
+              "required": "unknown"
+            }
+          ],
+          "transport": "none",
+          "covers_cells": [
+            "lease=expired + live other owner"
+          ],
+          "run_receipt": {
+            "command": "dotnet test Microsoft.Azure.Cosmos/tests/Microsoft.Azure.Cosmos.Tests/Microsoft.Azure.Cosmos.Tests.csproj -c Release -f net6.0 --filter FullyQualifiedName=Microsoft.Azure.Cosmos.ChangeFeed.Tests.EqualPartitionsBalancingStrategyTests.CalculateLeasesToTake_ExpiredAndOtherOwner_ReturnsExpiredOnly",
+            "result": "passed (1 row)",
+            "sdk_commit": "5e78c41197e04597945276e40c49db7559146068",
+            "dotnet_sdk": "dotnet SDK 9.0.304; net6.0 test assembly run with DOTNET_ROLL_FORWARD=Major on Microsoft.NETCore.App 9.0.8 (darwin); CI runs net6.0 on hosted Windows",
+            "date": "2026-12-02"
+          }
+        },
+        {
+          "test_id": "Microsoft.Azure.Cosmos.Tests::Microsoft.Azure.Cosmos.ChangeFeed.Tests.DocumentServiceLeaseManagerCosmosTests.AcquireCompletes",
+          "file": "Microsoft.Azure.Cosmos/tests/Microsoft.Azure.Cosmos.Tests/ChangeFeed/DocumentServiceLeaseManagerCosmosTests.cs",
+          "line": 40,
+          "end_line": 80,
+          "kind": "unit",
+          "categories": [
+            "ChangeFeed"
+          ],
+          "evidence_level": "V1",
+          "assertion_lines": [
+            79
+          ],
+          "assertion_summary": "Mock lease updater: the update delegate sets Owner to this host and the returned lease owner is asserted (79). Does not exercise ETag conflicts.",
+          "ci_jobs": [
+            {
+              "job_id": "pr.unit",
+              "selection": "declared-filter-match",
+              "compiled": "yes",
+              "advisory": false,
+              "execution": "unknown",
+              "required": "unknown"
+            },
+            {
+              "job_id": "pr.unit.coverage",
+              "selection": "declared-filter-match",
+              "compiled": "yes",
+              "advisory": false,
+              "execution": "unknown",
+              "required": "unknown"
+            },
+            {
+              "job_id": "pr.preview.unit",
+              "selection": "declared-filter-match",
+              "compiled": "yes",
+              "advisory": false,
+              "execution": "unknown",
+              "required": "unknown"
+            }
+          ],
+          "transport": "mock",
+          "covers_cells": [
+            "op=acquire"
+          ]
+        }
+      ],
+      "gaps": [
+        {
+          "gap_id": "G-CF-008-1",
+          "severity": "medium",
+          "summary": "No PR test read runs two processor instances against one lease container and asserts an expired lease is taken over and processing continues without loss.",
+          "suggested_test": "Emulator: start instance A, stop it without release (simulate crash), start instance B with a short expiration interval and assert B processes new writes on all ranges."
+        }
+      ],
+      "peer_sdk_refs": []
+    },
+    {
+      "behavior_id": "B-CHANGEFEED-009",
+      "title": "Losing a lease on renew stops processing that lease and closes the observer with LeaseLost",
+      "lane_ids": [
+        "F-23"
+      ],
+      "component_ids": [
+        "core.changefeed-processor"
+      ],
+      "source_refs": [
+        "Microsoft.Azure.Cosmos/src/ChangeFeedProcessor/FeedManagement/LeaseRenewerCore.cs:30-75",
+        "Microsoft.Azure.Cosmos/src/ChangeFeedProcessor/LeaseManagement/DocumentServiceLeaseManagerCosmos.cs:244-275",
+        "Microsoft.Azure.Cosmos/src/ChangeFeedProcessor/FeedManagement/PartitionSupervisorCore.cs:40-80"
+      ],
+      "statement": "RenewAsync throws LeaseLostException (inner 412) when the stored lease has a different owner. The supervisor then cancels the partition processor and closes the observer with reason LeaseLost; if the processor fails first, the renewer is cancelled.",
+      "cells": {
+        "op": "renew",
+        "failure": "owner changed"
+      },
+      "authority": "SDK source at the pin. Current behavior, not a documented contract.",
+      "cosmos_concept_refs": [],
+      "concept_ref_waiver": "The pinned concept docs do not describe .NET lease renewal.",
+      "interacts_with": [
+        "B-CHANGEFEED-008",
+        "B-CHANGEFEED-010"
+      ],
+      "tests": [
+        {
+          "test_id": "Microsoft.Azure.Cosmos.Tests::Microsoft.Azure.Cosmos.ChangeFeed.Tests.DocumentServiceLeaseManagerCosmosTests.IfOwnerChangedThrowOnRenew",
+          "file": "Microsoft.Azure.Cosmos/tests/Microsoft.Azure.Cosmos.Tests/ChangeFeed/DocumentServiceLeaseManagerCosmosTests.cs",
+          "line": 504,
+          "end_line": 564,
+          "kind": "unit",
+          "categories": [
+            "ChangeFeed"
+          ],
+          "evidence_level": "E1",
+          "assertion_lines": [
+            560,
+            562
+          ],
+          "assertion_summary": "Mock updater simulating a different owner on the server: RenewAsync throws LeaseLostException whose inner CosmosException is 412 (560-562).",
+          "ci_jobs": [
+            {
+              "job_id": "pr.unit",
+              "selection": "declared-filter-match",
+              "compiled": "yes",
+              "advisory": false,
+              "execution": "unknown",
+              "required": "unknown"
+            },
+            {
+              "job_id": "pr.unit.coverage",
+              "selection": "declared-filter-match",
+              "compiled": "yes",
+              "advisory": false,
+              "execution": "unknown",
+              "required": "unknown"
+            },
+            {
+              "job_id": "pr.preview.unit",
+              "selection": "declared-filter-match",
+              "compiled": "yes",
+              "advisory": false,
+              "execution": "unknown",
+              "required": "unknown"
+            }
+          ],
+          "transport": "mock",
+          "covers_cells": [
+            "op=renew",
+            "failure=owner changed"
+          ],
+          "run_receipt": {
+            "command": "dotnet test Microsoft.Azure.Cosmos/tests/Microsoft.Azure.Cosmos.Tests/Microsoft.Azure.Cosmos.Tests.csproj -c Release -f net6.0 --filter FullyQualifiedName=Microsoft.Azure.Cosmos.ChangeFeed.Tests.DocumentServiceLeaseManagerCosmosTests.IfOwnerChangedThrowOnRenew",
+            "result": "passed (1 row)",
+            "sdk_commit": "5e78c41197e04597945276e40c49db7559146068",
+            "dotnet_sdk": "dotnet SDK 9.0.304; net6.0 test assembly run with DOTNET_ROLL_FORWARD=Major on Microsoft.NETCore.App 9.0.8 (darwin); CI runs net6.0 on hosted Windows",
+            "date": "2026-12-02"
+          }
+        },
+        {
+          "test_id": "Microsoft.Azure.Cosmos.Tests::Microsoft.Azure.Cosmos.ChangeFeed.Tests.PartitionSupervisorTests.RunObserver_ShouldCancelProcessor_IfRenewerFailed",
+          "file": "Microsoft.Azure.Cosmos/tests/Microsoft.Azure.Cosmos.Tests/ChangeFeed/PartitionSupervisorTests.cs",
+          "line": 76,
+          "end_line": 95,
+          "kind": "unit",
+          "categories": [
+            "ChangeFeed"
+          ],
+          "evidence_level": "E1",
+          "assertion_lines": [
+            88,
+            89,
+            91
+          ],
+          "assertion_summary": "Mocks: renewer throws LeaseLostException; asserts it propagates (88), the processor task is cancelled (89), and the observer is closed with LeaseLost (91-94).",
+          "ci_jobs": [
+            {
+              "job_id": "pr.unit",
+              "selection": "declared-filter-match",
+              "compiled": "yes",
+              "advisory": false,
+              "execution": "unknown",
+              "required": "unknown"
+            },
+            {
+              "job_id": "pr.unit.coverage",
+              "selection": "declared-filter-match",
+              "compiled": "yes",
+              "advisory": false,
+              "execution": "unknown",
+              "required": "unknown"
+            },
+            {
+              "job_id": "pr.preview.unit",
+              "selection": "declared-filter-match",
+              "compiled": "yes",
+              "advisory": false,
+              "execution": "unknown",
+              "required": "unknown"
+            }
+          ],
+          "transport": "mock",
+          "covers_cells": [
+            "failure=renewer lease lost"
+          ],
+          "run_receipt": {
+            "command": "dotnet test Microsoft.Azure.Cosmos/tests/Microsoft.Azure.Cosmos.Tests/Microsoft.Azure.Cosmos.Tests.csproj -c Release -f net6.0 --filter FullyQualifiedName=Microsoft.Azure.Cosmos.ChangeFeed.Tests.PartitionSupervisorTests.RunObserver_ShouldCancelProcessor_IfRenewerFailed",
+            "result": "passed (1 row)",
+            "sdk_commit": "5e78c41197e04597945276e40c49db7559146068",
+            "dotnet_sdk": "dotnet SDK 9.0.304; net6.0 test assembly run with DOTNET_ROLL_FORWARD=Major on Microsoft.NETCore.App 9.0.8 (darwin); CI runs net6.0 on hosted Windows",
+            "date": "2026-12-02"
+          },
+          "cross_check": {
+            "reviewer": "independent-crosscheck-agent",
+            "result": "agree",
+            "note": "Renewer mock throws LeaseLostException (82) as the trigger; asserts it propagates (88), the processor task is cancelled (89) and observer CloseAsync(LeaseLost) (91-94). The RenewAsync owner-mismatch check itself is not exercised."
+          }
+        }
+      ],
+      "gaps": [
+        {
+          "gap_id": "G-CF-009-1",
+          "severity": "medium",
+          "summary": "No dedicated LeaseRenewerCore test class exists at the pin; the renew interval loop and the non-LeaseLost exception path in LeaseRenewerCore are not directly asserted by tests read.",
+          "suggested_test": "Unit: LeaseRenewerCore with a mock lease manager; assert RenewAsync is called each interval, LeaseLostException ends RunAsync, and other exceptions are logged and renewal continues."
+        }
+      ],
+      "peer_sdk_refs": []
+    },
+    {
+      "behavior_id": "B-CHANGEFEED-010",
+      "title": "Processor checkpoints only after the delegate succeeds; a delegate exception redelivers the batch and notifies the error handler",
+      "lane_ids": [
+        "F-23"
+      ],
+      "component_ids": [
+        "core.changefeed-processor"
+      ],
+      "source_refs": [
+        "Microsoft.Azure.Cosmos/src/ChangeFeedProcessor/Observers/AutoCheckpointer.cs:31-39",
+        "Microsoft.Azure.Cosmos/src/ChangeFeedProcessor/Observers/ObserverExceptionWrappingChangeFeedObserverDecorator.cs:30-42",
+        "Microsoft.Azure.Cosmos/src/ChangeFeedProcessor/FeedManagement/PartitionSupervisorCore.cs:40-80",
+        "Microsoft.Azure.Cosmos/src/ChangeFeedProcessor/FeedManagement/PartitionControllerCore.cs:148-182"
+      ],
+      "statement": "With automatic checkpointing, the checkpoint is written only after the user delegate returns. If the delegate throws, the exception is wrapped as ChangeFeedProcessorUserException, no checkpoint is written, the observer is closed with ObserverError, the error notification is raised, and the lease is released. The batch is then redelivered from the last checkpoint.",
+      "cells": {
+        "checkpoint": "automatic and manual",
+        "failure": "delegate exception"
+      },
+      "authority": "SDK source at the pin and public processor docs (error handling and redelivery). SDK source is current behavior, not a contract.",
+      "cosmos_concept_refs": [],
+      "concept_ref_waiver": "The pinned concept docs do not describe .NET processor checkpointing.",
+      "interacts_with": [
+        "B-CHANGEFEED-009"
+      ],
+      "tests": [
+        {
+          "test_id": "Microsoft.Azure.Cosmos.Tests::Microsoft.Azure.Cosmos.ChangeFeed.Tests.AutoCheckPointTests.ProcessChanges_WhenCalled_ShouldPassTheBatch",
+          "file": "Microsoft.Azure.Cosmos/tests/Microsoft.Azure.Cosmos.Tests/ChangeFeed/AutoCheckPointTests.cs",
+          "line": 61,
+          "end_line": 70,
+          "kind": "unit",
+          "categories": [
+            "ChangeFeed"
+          ],
+          "evidence_level": "V1",
+          "assertion_lines": [
+            66,
+            69
+          ],
+          "assertion_summary": "Mocks: success path only. Verifies the observer is called once and CheckpointPartitionAsync once. There is no AutoCheckPointTests case asserting no checkpoint when the observer throws.",
+          "ci_jobs": [
+            {
+              "job_id": "pr.unit",
+              "selection": "declared-filter-match",
+              "compiled": "yes",
+              "advisory": false,
+              "execution": "unknown",
+              "required": "unknown"
+            },
+            {
+              "job_id": "pr.unit.coverage",
+              "selection": "declared-filter-match",
+              "compiled": "yes",
+              "advisory": false,
+              "execution": "unknown",
+              "required": "unknown"
+            },
+            {
+              "job_id": "pr.preview.unit",
+              "selection": "declared-filter-match",
+              "compiled": "yes",
+              "advisory": false,
+              "execution": "unknown",
+              "required": "unknown"
+            }
+          ],
+          "transport": "mock",
+          "covers_cells": [
+            "checkpoint=automatic",
+            "outcome=success"
+          ]
+        },
+        {
+          "test_id": "Microsoft.Azure.Cosmos.Tests::Microsoft.Azure.Cosmos.ChangeFeed.Tests.ObserverExceptionWrappingChangeFeedObserverDecoratorTests.ProcessChangesAsync_ShouldThrow_IfObserverThrows",
+          "file": "Microsoft.Azure.Cosmos/tests/Microsoft.Azure.Cosmos.Tests/ChangeFeed/ObserverExceptionWrappingChangeFeedObserverDecoratorTests.cs",
+          "line": 79,
+          "end_line": 105,
+          "kind": "unit",
+          "categories": [
+            "ChangeFeed"
+          ],
+          "evidence_level": "E1",
+          "assertion_lines": [
+            95,
+            98
+          ],
+          "assertion_summary": "Mock observer throws: asserts the wrapper rethrows ChangeFeedProcessorUserException with the original inner exception (95) after one call (98).",
+          "ci_jobs": [
+            {
+              "job_id": "pr.unit",
+              "selection": "declared-filter-match",
+              "compiled": "yes",
+              "advisory": false,
+              "execution": "unknown",
+              "required": "unknown"
+            },
+            {
+              "job_id": "pr.unit.coverage",
+              "selection": "declared-filter-match",
+              "compiled": "yes",
+              "advisory": false,
+              "execution": "unknown",
+              "required": "unknown"
+            },
+            {
+              "job_id": "pr.preview.unit",
+              "selection": "declared-filter-match",
+              "compiled": "yes",
+              "advisory": false,
+              "execution": "unknown",
+              "required": "unknown"
+            }
+          ],
+          "transport": "mock",
+          "covers_cells": [
+            "failure=delegate exception"
+          ],
+          "run_receipt": {
+            "command": "dotnet test Microsoft.Azure.Cosmos/tests/Microsoft.Azure.Cosmos.Tests/Microsoft.Azure.Cosmos.Tests.csproj -c Release -f net6.0 --filter FullyQualifiedName=Microsoft.Azure.Cosmos.ChangeFeed.Tests.ObserverExceptionWrappingChangeFeedObserverDecoratorTests.ProcessChangesAsync_ShouldThrow_IfObserverThrows",
+            "result": "passed (1 row)",
+            "sdk_commit": "5e78c41197e04597945276e40c49db7559146068",
+            "dotnet_sdk": "dotnet SDK 9.0.304; net6.0 test assembly run with DOTNET_ROLL_FORWARD=Major on Microsoft.NETCore.App 9.0.8 (darwin); CI runs net6.0 on hosted Windows",
+            "date": "2026-12-02"
+          }
+        },
+        {
+          "test_id": "Microsoft.Azure.Cosmos.Tests::Microsoft.Azure.Cosmos.ChangeFeed.Tests.PartitionControllerTests.Controller_ShouldNotify_IfProcessingFails",
+          "file": "Microsoft.Azure.Cosmos/tests/Microsoft.Azure.Cosmos.Tests/ChangeFeed/PartitionControllerTests.cs",
+          "line": 254,
+          "end_line": 291,
+          "kind": "unit",
+          "categories": [
+            "ChangeFeed"
+          ],
+          "evidence_level": "E1",
+          "assertion_lines": [
+            283,
+            286,
+            289
+          ],
+          "assertion_summary": "Mock supervisor throws: asserts NotifyErrorAsync with the exception (283), lease ReleaseAsync once (286), and NotifyLeaseReleaseAsync (289).",
+          "ci_jobs": [
+            {
+              "job_id": "pr.unit",
+              "selection": "declared-filter-match",
+              "compiled": "yes",
+              "advisory": false,
+              "execution": "unknown",
+              "required": "unknown"
+            },
+            {
+              "job_id": "pr.unit.coverage",
+              "selection": "declared-filter-match",
+              "compiled": "yes",
+              "advisory": false,
+              "execution": "unknown",
+              "required": "unknown"
+            },
+            {
+              "job_id": "pr.preview.unit",
+              "selection": "declared-filter-match",
+              "compiled": "yes",
+              "advisory": false,
+              "execution": "unknown",
+              "required": "unknown"
+            }
+          ],
+          "transport": "mock",
+          "covers_cells": [
+            "failure=processing exception"
+          ],
+          "run_receipt": {
+            "command": "dotnet test Microsoft.Azure.Cosmos/tests/Microsoft.Azure.Cosmos.Tests/Microsoft.Azure.Cosmos.Tests.csproj -c Release -f net6.0 --filter FullyQualifiedName=Microsoft.Azure.Cosmos.ChangeFeed.Tests.PartitionControllerTests.Controller_ShouldNotify_IfProcessingFails",
+            "result": "passed (1 row)",
+            "sdk_commit": "5e78c41197e04597945276e40c49db7559146068",
+            "dotnet_sdk": "dotnet SDK 9.0.304; net6.0 test assembly run with DOTNET_ROLL_FORWARD=Major on Microsoft.NETCore.App 9.0.8 (darwin); CI runs net6.0 on hosted Windows",
+            "date": "2026-12-02"
+          }
+        },
+        {
+          "test_id": "Microsoft.Azure.Cosmos.EmulatorTests::Microsoft.Azure.Cosmos.SDK.EmulatorTests.ChangeFeed.DynamicTests.TestWithRunningProcessor_WithManualCheckpoint",
+          "file": "Microsoft.Azure.Cosmos/tests/Microsoft.Azure.Cosmos.EmulatorTests/ChangeFeed/DynamicTests.cs",
+          "line": 119,
+          "end_line": 197,
+          "kind": "emulator",
+          "categories": [
+            "ChangeFeed"
+          ],
+          "evidence_level": "V2",
+          "assertion_lines": [
+            190,
+            191,
+            196
+          ],
+          "assertion_summary": "Emulator, manual checkpoint after doc 0, delegate throws at doc 3: asserts the delivery order 0.1.2.1.2.3... (redelivery from the last checkpoint, 191) and exactly one error notification (196). Single partition key.",
+          "ci_jobs": [
+            {
+              "job_id": "pr.emulator.1",
+              "selection": "declared-filter-match",
+              "compiled": "yes",
+              "advisory": false,
+              "execution": "unknown",
+              "required": "unknown"
+            }
+          ],
+          "transport": "unknown",
+          "covers_cells": [
+            "checkpoint=manual",
+            "failure=delegate exception"
+          ]
+        }
+      ],
+      "gaps": [
+        {
+          "gap_id": "G-CF-010-1",
+          "severity": "medium",
+          "summary": "No unit test asserts that AutoCheckpointer does not checkpoint when the observer throws. Only the emulator SmokeTests.ExceptionsRetryBatch (pr.emulator.1) implies it through the redelivery order.",
+          "suggested_test": "Unit: AutoCheckpointer with an observer that throws; assert CheckpointPartitionAsync Times.Never and the exception propagates."
+        }
+      ],
+      "peer_sdk_refs": []
+    },
+    {
+      "behavior_id": "B-023",
+      "title": "Processor StopAsync calls the lease store manager shutdown",
+      "lane_ids": [
+        "F-23"
+      ],
+      "component_ids": [
+        "core.changefeed-processor"
+      ],
+      "source_refs": [
+        "Microsoft.Azure.Cosmos/src/ChangeFeedProcessor/ChangeFeedProcessorCore.cs:114-126"
+      ],
+      "statement": "ChangeFeedProcessor.StopAsync calls DocumentServiceLeaseStoreManager.ShutdownAsync exactly once (persisting in-memory lease state) before stopping the partition manager.",
+      "cells": {
+        "lease store": "Cosmos or in-memory",
+        "op": "StopAsync"
+      },
+      "authority": "SDK source at the pin. Current behavior, not a documented contract.",
+      "cosmos_concept_refs": [],
+      "concept_ref_waiver": "Processor lifecycle shutdown is .NET-specific and not covered by the pinned concept docs.",
+      "pr11_row": "B-023 (feature-behavior-test-matrix.md §3). Re-verified at the pin: StopAsync_CallsShutdownAsync still verifies ShutdownAsync Times.Once on a mocked lease store manager.",
+      "tests": [
+        {
+          "test_id": "Microsoft.Azure.Cosmos.Tests::Microsoft.Azure.Cosmos.ChangeFeed.Tests.ChangeFeedProcessorCoreTests.StopAsync_CallsShutdownAsync",
+          "file": "Microsoft.Azure.Cosmos/tests/Microsoft.Azure.Cosmos.Tests/ChangeFeed/ChangeFeedProcessorCoreTests.cs",
+          "line": 565,
+          "end_line": 595,
+          "kind": "unit",
+          "categories": [
+            "ChangeFeed"
+          ],
+          "evidence_level": "E1",
+          "assertion_lines": [
+            593
+          ],
+          "assertion_summary": "Mocked lease store manager: StartAsync then StopAsync; verifies ShutdownAsync is called exactly once (593). Does not assert the call order relative to partitionManager.StopAsync, or that no callbacks run after stop.",
+          "ci_jobs": [
+            {
+              "job_id": "pr.unit",
+              "selection": "declared-filter-match",
+              "compiled": "yes",
+              "advisory": false,
+              "execution": "unknown",
+              "required": "unknown"
+            },
+            {
+              "job_id": "pr.unit.coverage",
+              "selection": "declared-filter-match",
+              "compiled": "yes",
+              "advisory": false,
+              "execution": "unknown",
+              "required": "unknown"
+            },
+            {
+              "job_id": "pr.preview.unit",
+              "selection": "declared-filter-match",
+              "compiled": "yes",
+              "advisory": false,
+              "execution": "unknown",
+              "required": "unknown"
+            }
+          ],
+          "transport": "none",
+          "covers_cells": [
+            "op=StopAsync"
+          ],
+          "run_receipt": {
+            "command": "dotnet test Microsoft.Azure.Cosmos/tests/Microsoft.Azure.Cosmos.Tests/Microsoft.Azure.Cosmos.Tests.csproj -c Release -f net6.0 --filter FullyQualifiedName=Microsoft.Azure.Cosmos.ChangeFeed.Tests.ChangeFeedProcessorCoreTests.StopAsync_CallsShutdownAsync",
+            "result": "passed (1 row)",
+            "sdk_commit": "5e78c41197e04597945276e40c49db7559146068",
+            "dotnet_sdk": "dotnet SDK 9.0.304; net6.0 test assembly run with DOTNET_ROLL_FORWARD=Major on Microsoft.NETCore.App 9.0.8 (darwin); CI runs net6.0 on hosted Windows",
+            "date": "2026-12-02"
+          },
+          "cross_check": {
+            "reviewer": "independent-crosscheck-agent",
+            "result": "agree",
+            "note": "Real ChangeFeedProcessorCore with mocked lease store manager; Verify at 593-594 checks ShutdownAsync called exactly once after StartAsync/StopAsync. Ordering vs partition manager stop is not checked, as the summary states."
+          }
+        }
+      ],
+      "gaps": [
+        {
+          "gap_id": "G-CF-023-1",
+          "severity": "low",
+          "summary": "The shutdown-before-partition-manager-stop ordering (ChangeFeedProcessorCore.cs:118-123) is not asserted by the test read.",
+          "suggested_test": "Unit: record call order with mock callbacks and assert ShutdownAsync precedes PartitionManager.StopAsync."
+        }
+      ],
+      "peer_sdk_refs": []
+    },
+    {
+      "behavior_id": "B-CHANGEFEED-011",
+      "title": "Processor handles a monitored-range split by creating child leases and retiring the parent",
+      "lane_ids": [
+        "F-23"
+      ],
+      "component_ids": [
+        "core.changefeed-processor",
+        "core.partitioning"
+      ],
+      "source_refs": [
+        "Microsoft.Azure.Cosmos/src/ChangeFeedProcessor/FeedProcessing/FeedProcessorCore.cs:69-124",
+        "Microsoft.Azure.Cosmos/src/ChangeFeedProcessor/FeedManagement/PartitionControllerCore.cs:148-210"
+      ],
+      "statement": "On 410 with substatus 1002 or 1007, the partition processor throws FeedRangeGoneException with the last continuation. The controller asks the synchronizer for child leases, acquires and runs each child, and deletes the parent lease when the synchronizer says so. If the synchronizer throws, the parent lease is kept.",
+      "cells": {
+        "status": "410/1002, 410/1007",
+        "topology": "split"
+      },
+      "authority": "SDK source at the pin. Current behavior, not a documented contract.",
+      "cosmos_concept_refs": [
+        "cosmosdb-design-docs:src/content/docs/12-change-feed.mdx#scenario-5-change-feed-processor-lease-merge",
+        "cosmosdb-design-docs:src/content/docs/04-partitioning.mdx#topology-changes-the-serving-entries"
+      ],
+      "interacts_with": [
+        "B-CHANGEFEED-002"
+      ],
+      "tests": [
+        {
+          "test_id": "Microsoft.Azure.Cosmos.Tests::Microsoft.Azure.Cosmos.ChangeFeed.Tests.FeedProcessorCoreTests.ThrowOnPartitionSplit",
+          "file": "Microsoft.Azure.Cosmos/tests/Microsoft.Azure.Cosmos.Tests/ChangeFeed/FeedProcessorCoreTests.cs",
+          "line": 124,
+          "end_line": 141,
+          "kind": "unit",
+          "categories": [
+            "ChangeFeed"
+          ],
+          "evidence_level": "E1",
+          "assertion_lines": [
+            140
+          ],
+          "assertion_summary": "Data-driven over 410/1002 and 410/1007 from a mock iterator: asserts RunAsync throws FeedRangeGoneException (140). Does not assert the last continuation carried.",
+          "ci_jobs": [
+            {
+              "job_id": "pr.unit",
+              "selection": "declared-filter-match",
+              "compiled": "yes",
+              "advisory": false,
+              "execution": "unknown",
+              "required": "unknown"
+            },
+            {
+              "job_id": "pr.unit.coverage",
+              "selection": "declared-filter-match",
+              "compiled": "yes",
+              "advisory": false,
+              "execution": "unknown",
+              "required": "unknown"
+            },
+            {
+              "job_id": "pr.preview.unit",
+              "selection": "declared-filter-match",
+              "compiled": "yes",
+              "advisory": false,
+              "execution": "unknown",
+              "required": "unknown"
+            }
+          ],
+          "data_driven": true,
+          "transport": "mock",
+          "covers_cells": [
+            "status=410/1002",
+            "status=410/1007"
+          ],
+          "run_receipt": {
+            "command": "dotnet test Microsoft.Azure.Cosmos/tests/Microsoft.Azure.Cosmos.Tests/Microsoft.Azure.Cosmos.Tests.csproj -c Release -f net6.0 --filter FullyQualifiedName=Microsoft.Azure.Cosmos.ChangeFeed.Tests.FeedProcessorCoreTests.ThrowOnPartitionSplit",
+            "result": "passed (2 rows)",
+            "sdk_commit": "5e78c41197e04597945276e40c49db7559146068",
+            "dotnet_sdk": "dotnet SDK 9.0.304; net6.0 test assembly run with DOTNET_ROLL_FORWARD=Major on Microsoft.NETCore.App 9.0.8 (darwin); CI runs net6.0 on hosted Windows",
+            "date": "2026-12-02"
+          }
+        },
+        {
+          "test_id": "Microsoft.Azure.Cosmos.Tests::Microsoft.Azure.Cosmos.ChangeFeed.Tests.PartitionControllerSplitTests.Controller_ShouldRunProcessingOnChildPartitions_IfHappyPath",
+          "file": "Microsoft.Azure.Cosmos/tests/Microsoft.Azure.Cosmos.Tests/ChangeFeed/PartitionControllerSplitTests.cs",
+          "line": 149,
+          "end_line": 202,
+          "kind": "unit",
+          "categories": [
+            "ChangeFeed"
+          ],
+          "evidence_level": "E1",
+          "assertion_lines": [
+            184,
+            185,
+            187,
+            188,
+            190,
+            191
+          ],
+          "assertion_summary": "Mocks: the parent supervisor throws FeedRangeGoneException; verifies both child leases are acquired, supervisors created and run once.",
+          "ci_jobs": [
+            {
+              "job_id": "pr.unit",
+              "selection": "declared-filter-match",
+              "compiled": "yes",
+              "advisory": false,
+              "execution": "unknown",
+              "required": "unknown"
+            },
+            {
+              "job_id": "pr.unit.coverage",
+              "selection": "declared-filter-match",
+              "compiled": "yes",
+              "advisory": false,
+              "execution": "unknown",
+              "required": "unknown"
+            },
+            {
+              "job_id": "pr.preview.unit",
+              "selection": "declared-filter-match",
+              "compiled": "yes",
+              "advisory": false,
+              "execution": "unknown",
+              "required": "unknown"
+            }
+          ],
+          "transport": "mock",
+          "covers_cells": [
+            "topology=split"
+          ],
+          "run_receipt": {
+            "command": "dotnet test Microsoft.Azure.Cosmos/tests/Microsoft.Azure.Cosmos.Tests/Microsoft.Azure.Cosmos.Tests.csproj -c Release -f net6.0 --filter FullyQualifiedName=Microsoft.Azure.Cosmos.ChangeFeed.Tests.PartitionControllerSplitTests.Controller_ShouldRunProcessingOnChildPartitions_IfHappyPath",
+            "result": "passed (1 row)",
+            "sdk_commit": "5e78c41197e04597945276e40c49db7559146068",
+            "dotnet_sdk": "dotnet SDK 9.0.304; net6.0 test assembly run with DOTNET_ROLL_FORWARD=Major on Microsoft.NETCore.App 9.0.8 (darwin); CI runs net6.0 on hosted Windows",
+            "date": "2026-12-02"
+          }
+        },
+        {
+          "test_id": "Microsoft.Azure.Cosmos.Tests::Microsoft.Azure.Cosmos.ChangeFeed.Tests.PartitionControllerSplitTests.Controller_ShouldKeepParentLease_IfSplitThrows",
+          "file": "Microsoft.Azure.Cosmos/tests/Microsoft.Azure.Cosmos.Tests/ChangeFeed/PartitionControllerSplitTests.cs",
+          "line": 122,
+          "end_line": 147,
+          "kind": "unit",
+          "categories": [
+            "ChangeFeed"
+          ],
+          "evidence_level": "E1",
+          "assertion_lines": [
+            143
+          ],
+          "assertion_summary": "Mocks: synchronizer throws; verifies the parent lease is never deleted (143).",
+          "ci_jobs": [
+            {
+              "job_id": "pr.unit",
+              "selection": "declared-filter-match",
+              "compiled": "yes",
+              "advisory": false,
+              "execution": "unknown",
+              "required": "unknown"
+            },
+            {
+              "job_id": "pr.unit.coverage",
+              "selection": "declared-filter-match",
+              "compiled": "yes",
+              "advisory": false,
+              "execution": "unknown",
+              "required": "unknown"
+            },
+            {
+              "job_id": "pr.preview.unit",
+              "selection": "declared-filter-match",
+              "compiled": "yes",
+              "advisory": false,
+              "execution": "unknown",
+              "required": "unknown"
+            }
+          ],
+          "transport": "mock",
+          "covers_cells": [
+            "failure=synchronizer throws"
+          ],
+          "run_receipt": {
+            "command": "dotnet test Microsoft.Azure.Cosmos/tests/Microsoft.Azure.Cosmos.Tests/Microsoft.Azure.Cosmos.Tests.csproj -c Release -f net6.0 --filter FullyQualifiedName=Microsoft.Azure.Cosmos.ChangeFeed.Tests.PartitionControllerSplitTests.Controller_ShouldKeepParentLease_IfSplitThrows",
+            "result": "passed (1 row)",
+            "sdk_commit": "5e78c41197e04597945276e40c49db7559146068",
+            "dotnet_sdk": "dotnet SDK 9.0.304; net6.0 test assembly run with DOTNET_ROLL_FORWARD=Major on Microsoft.NETCore.App 9.0.8 (darwin); CI runs net6.0 on hosted Windows",
+            "date": "2026-12-02"
+          }
+        }
+      ],
+      "gaps": [
+        {
+          "gap_id": "G-CF-011-1",
+          "severity": "high",
+          "summary": "All processor split tests read are mock-based. No PR test runs a processor across a real split or merge, and the merge path in PartitionSynchronizerCore (reusing the parent feed range with the last continuation) was not exercised by any test read.",
+          "suggested_test": "Unit with PartitionSynchronizerCore and a mocked range cache returning one overlapping range (merge): assert a lease is created for the parent EPK range with the last continuation and the parent is not deleted; fault-injection emulator test for split under a running processor."
+        }
+      ],
+      "peer_sdk_refs": []
+    },
+    {
+      "behavior_id": "B-CHANGEFEED-012",
+      "title": "Estimator lag is the LSN difference per lease, with a sentinel of 1 for unknown positions",
+      "lane_ids": [
+        "F-23"
+      ],
+      "component_ids": [
+        "core.changefeed-processor"
+      ],
+      "source_refs": [
+        "Microsoft.Azure.Cosmos/src/ChangeFeedProcessor/ChangeFeedEstimatorIterator.cs:280-345"
+      ],
+      "statement": "For each lease the estimator reads one change-feed page from the lease continuation and reports the session-token LSN minus the first item's LSN plus 1 (0 when the response is 304). A lease with no continuation reports lag 1 without issuing a read, and a 410/1002 response reports lag 1.",
+      "cells": {
+        "lease state": "checkpointed, no continuation, gone"
+      },
+      "authority": "SDK source at the pin (ChangeFeedEstimatorIterator). Current behavior, not a documented contract. The sentinel exists for scale controllers that key off EstimatedLag > 0.",
+      "cosmos_concept_refs": [],
+      "concept_ref_waiver": "The pinned concept docs do not describe the .NET estimator.",
+      "interacts_with": [
+        "B-CHANGEFEED-010"
+      ],
+      "tests": [
+        {
+          "test_id": "Microsoft.Azure.Cosmos.Tests::Microsoft.Azure.Cosmos.ChangeFeed.Tests.ChangeFeedEstimatorIteratorTests.ShouldReturnEstimationFromLSNWhenResponseContainsItems",
+          "file": "Microsoft.Azure.Cosmos/tests/Microsoft.Azure.Cosmos.Tests/ChangeFeed/ChangeFeedEstimatorIteratorTests.cs",
+          "line": 121,
+          "end_line": 179,
+          "kind": "unit",
+          "categories": [
+            "ChangeFeed"
+          ],
+          "evidence_level": "E1",
+          "assertion_lines": [
+            178
+          ],
+          "assertion_summary": "Mocked per-lease iterators: asserts the total lag across 2 leases equals the expected LSN arithmetic (178).",
+          "ci_jobs": [
+            {
+              "job_id": "pr.unit",
+              "selection": "declared-filter-match",
+              "compiled": "yes",
+              "advisory": false,
+              "execution": "unknown",
+              "required": "unknown"
+            },
+            {
+              "job_id": "pr.unit.coverage",
+              "selection": "declared-filter-match",
+              "compiled": "yes",
+              "advisory": false,
+              "execution": "unknown",
+              "required": "unknown"
+            },
+            {
+              "job_id": "pr.preview.unit",
+              "selection": "declared-filter-match",
+              "compiled": "yes",
+              "advisory": false,
+              "execution": "unknown",
+              "required": "unknown"
+            }
+          ],
+          "transport": "mock",
+          "covers_cells": [
+            "lease state=checkpointed"
+          ],
+          "run_receipt": {
+            "command": "dotnet test Microsoft.Azure.Cosmos/tests/Microsoft.Azure.Cosmos.Tests/Microsoft.Azure.Cosmos.Tests.csproj -c Release -f net6.0 --filter FullyQualifiedName=Microsoft.Azure.Cosmos.ChangeFeed.Tests.ChangeFeedEstimatorIteratorTests.ShouldReturnEstimationFromLSNWhenResponseContainsItems",
+            "result": "passed (1 row)",
+            "sdk_commit": "5e78c41197e04597945276e40c49db7559146068",
+            "dotnet_sdk": "dotnet SDK 9.0.304; net6.0 test assembly run with DOTNET_ROLL_FORWARD=Major on Microsoft.NETCore.App 9.0.8 (darwin); CI runs net6.0 on hosted Windows",
+            "date": "2026-12-02"
+          }
+        },
+        {
+          "test_id": "Microsoft.Azure.Cosmos.Tests::Microsoft.Azure.Cosmos.ChangeFeed.Tests.ChangeFeedEstimatorIteratorTests.ChangeFeedEstimator_ShouldReturnSentinelLag_WhenLeaseHasNoContinuationToken",
+          "file": "Microsoft.Azure.Cosmos/tests/Microsoft.Azure.Cosmos.Tests/ChangeFeed/ChangeFeedEstimatorIteratorTests.cs",
+          "line": 181,
+          "end_line": 243,
+          "kind": "unit",
+          "categories": [
+            "ChangeFeed"
+          ],
+          "evidence_level": "E1",
+          "assertion_lines": [
+            234,
+            237,
+            242
+          ],
+          "assertion_summary": "Asserts lag 1 for the lease with no continuation (234), 0 for a caught-up lease on 304 (237), and that no iterator is created for the no-continuation lease (242).",
+          "ci_jobs": [
+            {
+              "job_id": "pr.unit",
+              "selection": "declared-filter-match",
+              "compiled": "yes",
+              "advisory": false,
+              "execution": "unknown",
+              "required": "unknown"
+            },
+            {
+              "job_id": "pr.unit.coverage",
+              "selection": "declared-filter-match",
+              "compiled": "yes",
+              "advisory": false,
+              "execution": "unknown",
+              "required": "unknown"
+            },
+            {
+              "job_id": "pr.preview.unit",
+              "selection": "declared-filter-match",
+              "compiled": "yes",
+              "advisory": false,
+              "execution": "unknown",
+              "required": "unknown"
+            }
+          ],
+          "transport": "mock",
+          "covers_cells": [
+            "lease state=no continuation",
+            "status=304"
+          ],
+          "run_receipt": {
+            "command": "dotnet test Microsoft.Azure.Cosmos/tests/Microsoft.Azure.Cosmos.Tests/Microsoft.Azure.Cosmos.Tests.csproj -c Release -f net6.0 --filter FullyQualifiedName=Microsoft.Azure.Cosmos.ChangeFeed.Tests.ChangeFeedEstimatorIteratorTests.ChangeFeedEstimator_ShouldReturnSentinelLag_WhenLeaseHasNoContinuationToken",
+            "result": "passed (1 row)",
+            "sdk_commit": "5e78c41197e04597945276e40c49db7559146068",
+            "dotnet_sdk": "dotnet SDK 9.0.304; net6.0 test assembly run with DOTNET_ROLL_FORWARD=Major on Microsoft.NETCore.App 9.0.8 (darwin); CI runs net6.0 on hosted Windows",
+            "date": "2026-12-02"
+          }
+        },
+        {
+          "test_id": "Microsoft.Azure.Cosmos.Tests::Microsoft.Azure.Cosmos.ChangeFeed.Tests.ChangeFeedEstimatorIteratorTests.ShouldReturnEstimatedLagIsOneWhenGoneCosmosException",
+          "file": "Microsoft.Azure.Cosmos/tests/Microsoft.Azure.Cosmos.Tests/ChangeFeed/ChangeFeedEstimatorIteratorTests.cs",
+          "line": 410,
+          "end_line": 458,
+          "kind": "unit",
+          "categories": [
+            "ChangeFeed"
+          ],
+          "evidence_level": "E1",
+          "assertion_lines": [
+            455,
+            456,
+            457
+          ],
+          "assertion_summary": "Mocked 410/1002 response: asserts the instance name, lease token, and lag 1.",
+          "ci_jobs": [
+            {
+              "job_id": "pr.unit",
+              "selection": "declared-filter-match",
+              "compiled": "yes",
+              "advisory": false,
+              "execution": "unknown",
+              "required": "unknown"
+            },
+            {
+              "job_id": "pr.unit.coverage",
+              "selection": "declared-filter-match",
+              "compiled": "yes",
+              "advisory": false,
+              "execution": "unknown",
+              "required": "unknown"
+            },
+            {
+              "job_id": "pr.preview.unit",
+              "selection": "declared-filter-match",
+              "compiled": "yes",
+              "advisory": false,
+              "execution": "unknown",
+              "required": "unknown"
+            }
+          ],
+          "transport": "mock",
+          "covers_cells": [
+            "lease state=gone"
+          ],
+          "run_receipt": {
+            "command": "dotnet test Microsoft.Azure.Cosmos/tests/Microsoft.Azure.Cosmos.Tests/Microsoft.Azure.Cosmos.Tests.csproj -c Release -f net6.0 --filter FullyQualifiedName=Microsoft.Azure.Cosmos.ChangeFeed.Tests.ChangeFeedEstimatorIteratorTests.ShouldReturnEstimatedLagIsOneWhenGoneCosmosException",
+            "result": "passed (1 row)",
+            "sdk_commit": "5e78c41197e04597945276e40c49db7559146068",
+            "dotnet_sdk": "dotnet SDK 9.0.304; net6.0 test assembly run with DOTNET_ROLL_FORWARD=Major on Microsoft.NETCore.App 9.0.8 (darwin); CI runs net6.0 on hosted Windows",
+            "date": "2026-12-02"
+          }
+        },
+        {
+          "test_id": "Microsoft.Azure.Cosmos.EmulatorTests::Microsoft.Azure.Cosmos.SDK.EmulatorTests.ChangeFeed.EstimatorTests.CountPendingDocuments",
+          "file": "Microsoft.Azure.Cosmos/tests/Microsoft.Azure.Cosmos.EmulatorTests/ChangeFeed/EstimatorTests.cs",
+          "line": 165,
+          "end_line": 215,
+          "kind": "emulator",
+          "categories": [
+            "ChangeFeed"
+          ],
+          "evidence_level": "V2",
+          "assertion_lines": [
+            212,
+            214
+          ],
+          "assertion_summary": "Emulator: after the processor checkpoints 10 items, 10 more are written; asserts the estimator delegate reports 10 (214).",
+          "ci_jobs": [
+            {
+              "job_id": "pr.emulator.1",
+              "selection": "declared-filter-match",
+              "compiled": "yes",
+              "advisory": false,
+              "execution": "unknown",
+              "required": "unknown"
+            }
+          ],
+          "transport": "unknown",
+          "covers_cells": [
+            "lease state=checkpointed"
+          ]
+        }
+      ],
+      "gaps": [],
+      "peer_sdk_refs": []
+    }
+  ]
+}

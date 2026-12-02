@@ -1,0 +1,372 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "suicide-squad/dotnet-traceability/behaviors.schema.json",
+  "title": "Behavior lane file",
+  "type": "object",
+  "additionalProperties": false,
+  "required": [
+    "schema_version",
+    "kind",
+    "sdk_commit",
+    "lane",
+    "title",
+    "scope",
+    "behaviors"
+  ],
+  "properties": {
+    "schema_version": {
+      "const": "0.1.0"
+    },
+    "kind": {
+      "const": "dotnet-traceability-behaviors"
+    },
+    "sdk_commit": {
+      "type": "string"
+    },
+    "lane": {
+      "type": "string"
+    },
+    "title": {
+      "type": "string"
+    },
+    "scope": {
+      "type": "string"
+    },
+    "not_covered": {
+      "type": "array",
+      "items": {
+        "type": "string"
+      }
+    },
+    "behaviors": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "behavior_id",
+          "title",
+          "lane_ids",
+          "component_ids",
+          "statement",
+          "authority",
+          "cosmos_concept_refs",
+          "tests",
+          "gaps"
+        ],
+        "properties": {
+          "behavior_id": {
+            "type": "string",
+            "pattern": "^B-[0-9]{3}[a-z]?$|^B-[A-Z]+-[0-9]{3}$",
+            "description": "Reuse PR #11 B-NNN IDs where the behavior is the same; new behaviors use B-<LANE>-NNN."
+          },
+          "title": {
+            "type": "string"
+          },
+          "lane_ids": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
+          },
+          "component_ids": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
+          },
+          "source_refs": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            },
+            "description": "SDK file:line ranges implementing the behavior at the pin."
+          },
+          "statement": {
+            "type": "string",
+            "description": "Observable behavior, phrased so a test can assert it."
+          },
+          "cells": {
+            "type": "object",
+            "description": "Applicability: transport, operation, mode, consistency, etc.",
+            "additionalProperties": {
+              "type": "string"
+            }
+          },
+          "authority": {
+            "type": "string",
+            "description": "Where the expected behavior comes from (SDK source, public docs, design doc). SDK source is evidence of current behavior, not a contract."
+          },
+          "cosmos_concept_refs": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
+          },
+          "concept_ref_waiver": {
+            "type": "string"
+          },
+          "interacts_with": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
+          },
+          "pr11_row": {
+            "type": "string",
+            "description": "Matching PR #11 matrix row and whether its claim was re-verified at this pin."
+          },
+          "tests": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "additionalProperties": false,
+              "required": [
+                "test_id",
+                "file",
+                "line",
+                "end_line",
+                "kind",
+                "categories",
+                "evidence_level",
+                "assertion_lines",
+                "assertion_summary",
+                "ci_jobs"
+              ],
+              "properties": {
+                "test_id": {
+                  "type": "string",
+                  "description": "Project::Namespace.Class.Method as in the inventory."
+                },
+                "file": {
+                  "type": "string"
+                },
+                "line": {
+                  "type": "integer"
+                },
+                "end_line": {
+                  "type": "integer"
+                },
+                "kind": {
+                  "enum": [
+                    "unit",
+                    "emulator",
+                    "in-memory-emulator",
+                    "fault-injection",
+                    "encryption-unit",
+                    "encryption-emulator",
+                    "encryption-custom-unit",
+                    "encryption-custom-emulator",
+                    "other"
+                  ]
+                },
+                "categories": {
+                  "type": "array",
+                  "items": {
+                    "type": "string"
+                  }
+                },
+                "transport": {
+                  "enum": [
+                    "none",
+                    "mock",
+                    "gateway",
+                    "direct",
+                    "both",
+                    "thin-client",
+                    "unknown"
+                  ],
+                  "description": "Transport actually exercised by the asserted path."
+                },
+                "evidence_level": {
+                  "enum": [
+                    "I0",
+                    "I1",
+                    "V1",
+                    "V2",
+                    "E1",
+                    "E2",
+                    "M"
+                  ]
+                },
+                "assertion_lines": {
+                  "type": "array",
+                  "items": {
+                    "type": "integer"
+                  },
+                  "description": "SDK file line numbers (inside line..end_line) of the asserts that check the behavior; required for V/E levels."
+                },
+                "assertion_summary": {
+                  "type": "string",
+                  "description": "What the asserts actually check, in plain words, including what they do not check."
+                },
+                "covers_cells": {
+                  "type": "array",
+                  "items": {
+                    "type": "string"
+                  }
+                },
+                "ignored": {
+                  "type": "boolean"
+                },
+                "preprocessor_guards": {
+                  "type": "array",
+                  "items": {
+                    "type": "string"
+                  }
+                },
+                "data_driven": {
+                  "type": "boolean"
+                },
+                "run_receipt": {
+                  "type": "object",
+                  "description": "Required for E1: local run evidence.",
+                  "required": [
+                    "command",
+                    "result",
+                    "sdk_commit",
+                    "dotnet_sdk",
+                    "date"
+                  ],
+                  "properties": {
+                    "command": {
+                      "type": "string"
+                    },
+                    "result": {
+                      "type": "string"
+                    },
+                    "sdk_commit": {
+                      "type": "string"
+                    },
+                    "dotnet_sdk": {
+                      "type": "string"
+                    },
+                    "date": {
+                      "type": "string"
+                    },
+                    "log": {
+                      "type": "string"
+                    }
+                  }
+                },
+                "cross_check": {
+                  "type": "object",
+                  "properties": {
+                    "reviewer": {
+                      "type": "string"
+                    },
+                    "result": {
+                      "enum": [
+                        "agree",
+                        "downgraded",
+                        "upgraded"
+                      ]
+                    },
+                    "note": {
+                      "type": "string"
+                    }
+                  }
+                },
+                "ci_jobs": {
+                  "type": "array",
+                  "items": {
+                    "type": "object",
+                    "required": [
+                      "job_id",
+                      "selection",
+                      "compiled",
+                      "advisory",
+                      "execution",
+                      "required"
+                    ],
+                    "additionalProperties": false,
+                    "properties": {
+                      "job_id": {
+                        "type": "string"
+                      },
+                      "selection": {
+                        "const": "declared-filter-match"
+                      },
+                      "compiled": {
+                        "enum": [
+                          "yes",
+                          "unknown"
+                        ]
+                      },
+                      "advisory": {
+                        "type": "boolean"
+                      },
+                      "execution": {
+                        "enum": [
+                          "unknown",
+                          "observed-pass",
+                          "observed-fail",
+                          "observed-skip"
+                        ]
+                      },
+                      "required": {
+                        "enum": [
+                          "unknown",
+                          "yes",
+                          "no"
+                        ]
+                      }
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "gaps": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "required": [
+                "gap_id",
+                "severity",
+                "summary"
+              ],
+              "additionalProperties": false,
+              "properties": {
+                "gap_id": {
+                  "type": "string"
+                },
+                "severity": {
+                  "enum": [
+                    "low",
+                    "medium",
+                    "high"
+                  ]
+                },
+                "summary": {
+                  "type": "string"
+                },
+                "suggested_test": {
+                  "type": "string"
+                }
+              }
+            }
+          },
+          "peer_sdk_refs": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            },
+            "description": "Placeholder for Java/Python/Go/Rust parity references; empty means not yet researched."
+          }
+        }
+      }
+    }
+  },
+  "$defs": {
+    "evidence_levels": {
+      "I0": "Inferred from name/path only.",
+      "I1": "Test reaches the code but does not assert the behavior.",
+      "V1": "Partial assertion: narrow cell, mock-only, or checks a proxy of the behavior.",
+      "V2": "Assertion directly checks the stated behavior for the stated cells.",
+      "E1": "V2 plus a recorded local run receipt at the pin.",
+      "E2": "Reserved: CI run evidence.",
+      "M": "Reserved: mutation/negative-control evidence."
+    }
+  }
+}

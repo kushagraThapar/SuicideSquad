@@ -1,0 +1,234 @@
+# .NET SDK behavior-to-test traceability map
+
+**Status: first slice (v0.1.0), pinned to Azure/azure-cosmos-dotnet-v3
+`5e78c41197e04597945276e40c49db7559146068`.** This is a project-owned assurance
+artifact. It is not a contract the SDK has accepted. It does not record CI
+results and does not prove correctness. The SDK repository stays read-only: no
+SDK code, tests or CI were changed.
+
+The map answers one question mechanically for a future PR reviewer agent:
+
+> Given the files a PR changes, which SDK behaviors are affected? Which tests
+> actually assert those behaviors, and how strong is that evidence? Which PR
+> CI jobs declare those tests? Which gaps are known? What review-risk tier
+> (low/medium/high) should a human see, and why?
+
+```mermaid
+flowchart LR
+  P[changed path] -->|components.json globs, first match| C[component]
+  C -->|lane_ids| L[F-/N- lane]
+  P -->|source_refs / test files| B[behavior]
+  C -.context.-> B
+  B --> T[tests + evidence level]
+  T -->|ci_filter over jobs.json| J[declared PR jobs]
+  B --> G[gaps]
+  C & B & T & G --> R[risk-rules.json -> tier + fired rules]
+```
+
+## Layout
+
+| File | What it holds | How it is produced |
+|---|---|---|
+| [pin.json](pin.json) | SDK and concept-doc pins, drift policy, re-pin steps | hand-edited |
+| [components.json](components.json) | L0: 51 ordered components with path globs, base risk, lanes, owners, file counts. Every git-tracked SDK file maps to exactly one component | hand-edited globs; `validate.py --write-owners` fills owners and counts |
+| [ci/jobs.json](ci/jobs.json) | PR pipeline model: test jobs, `dotnet test` filters, compile context (TFMs, defines), trigger path excludes, build-only jobs | hand-edited from `azure-pipelines.yml` and `templates/*.yml` at the pin |
+| [ci/flaky.json](ci/flaky.json) | Test status: Flaky, Quarantine, Ignore and LongRunning categories, `[Ignore]`, and tests that no PR job selects | `generate.py test-status` |
+| [behaviors/*.json](behaviors/) | L1: behaviors per lane, each with tests, evidence levels, assertion lines, declared jobs and gaps | lane mapping plus `run_receipts.py` for E1 |
+| [schema/behaviors.schema.json](schema/behaviors.schema.json) | Contract for behavior files | hand-edited; enforced by `validate.py` |
+| [risk-rules.json](risk-rules.json) | Tier algorithm, invariants and rules | hand-edited |
+| [generated/map.md](generated/map.md) | Readable view of all behaviors | `generate.py map` (do not edit) |
+
+Tools live in [`tools/dotnet-traceability/`](../../../tools/dotnet-traceability/)
+and use only the Python 3.12 standard library.
+
+## Evidence ladder
+
+| Level | Meaning | Required fields |
+|---|---|---|
+| I0 | Inferred from a name or path only | none |
+| I1 | The test executes the code but does not assert the behavior | none |
+| V1 | Partial: asserts a proxy, only a narrow cell, through mocks that decide the outcome, or the assert lives in a helper (cite the call-site line) | `assertion_lines` |
+| V2 | The asserts directly check the stated behavior for the stated cells; a mapper read the test body | `assertion_lines` |
+| E1 | V2 plus a passing local run at the pin | `run_receipt` |
+| E2, M | Reserved for CI run evidence and mutation or negative-control evidence | not used yet |
+
+Only V and E levels count as verified behavior evidence. L0 path matches are
+navigation only (I0). Each `assertion_summary` also says what the asserts do
+**not** check.
+
+CI entries use `selection: declared-filter-match`. That means the job's
+`dotnet test` filter and compile context select the test. It does **not** mean
+the job ran, passed or is a required check: `execution` and `required` stay
+`unknown`. `compiled: unknown` marks a test whose preprocessor guards could not
+be evaluated. Encryption and Encryption.Custom PR unit tasks build against the
+published SDK package (`SdkProjectRef=false`), so they never count as evidence
+for core source changes.
+
+## How a reviewer agent consumes the map
+
+1. Run `python3 tools/dotnet-traceability/lookup.py --pr <N> --format json`.
+   You can also pass `--diff FILE` or `--files ...`. Add `--sdk <clone>` to
+   enable the pin-drift check.
+2. Report `tier` with **every** `fired_rules` entry and its detail. The tier is
+   a routing signal for humans, never an approval or merge decision.
+3. For each entry in `behaviors`, the PR changes either an implementation file
+   (`match: implementation`) or a mapped test file (`match: test-file`):
+   - read the behavior `statement` and `gaps`;
+   - check whether the PR changes the asserted behavior;
+   - check whether the listed V2/E1 tests still assert it after the change.
+4. `context_behaviors` live in touched components but the PR does not change
+   their source files. Use them as review prompts, not as findings.
+5. A component with no mapped behaviors fires `R-INSUFFICIENT-EVIDENCE`. The
+   reviewer must then establish coverage itself. Never report "covered" from
+   L0 alone.
+6. The absence of changed test files is **never** by itself a finding (D-02).
+   Report missing or insufficient evidence for the touched behavior instead.
+7. `test_weakening` lists added `[Ignore]` or Quarantine/Ignore/Flaky categories
+   and removed test methods or asserts; lines only moved or re-indented within
+   a file are ignored. These need explicit justification
+   ([CONTRIBUTING](../../../CONTRIBUTING.md)).
+8. If `pin_drift.status` is `drifted`, line numbers and assertions may be
+   stale. Say so instead of trusting them.
+
+The tier starts at the highest `base_risk` among touched components. Rules can
+only raise it; see [risk-rules.json](risk-rules.json).
+
+## Commands
+
+```sh
+SDK=<clone of Azure/azure-cosmos-dotnet-v3 at pin.json sdk.commit>
+python3 tools/dotnet-traceability/inventory.py --sdk $SDK --out /tmp/inventory.json
+python3 tools/dotnet-traceability/validate.py                       # structure only
+python3 tools/dotnet-traceability/validate.py --sdk $SDK --inventory /tmp/inventory.json
+python3 tools/dotnet-traceability/tests_query.py --inventory /tmp/inventory.json --grep 'SessionContainer' [--json]
+python3 tools/dotnet-traceability/generate.py test-status --inventory /tmp/inventory.json
+python3 tools/dotnet-traceability/generate.py map
+python3 tools/dotnet-traceability/run_receipts.py --sdk $SDK --inventory /tmp/inventory.json   # after dotnet build
+python3 tools/dotnet-traceability/lookup.py --files Microsoft.Azure.Cosmos/src/ClientRetryPolicy.cs
+```
+
+`validate.py --sdk` fails when any of the following holds:
+
+- the checkout is not at the pin;
+- a tracked file is unmapped;
+- owners or file counts are stale;
+- a mapped test is missing or has moved;
+- an assertion line is outside the test span;
+- recorded `ci_jobs` differ from those computed from `jobs.json`;
+- a behavior file violates the schema;
+- a behavior has neither a V-level test nor a recorded gap.
+
+## Inventory and CI-model limitations
+
+- `csharp_scan.py` parses C# with regexes:
+  - It approximates attributes, classes and method spans.
+  - It does not merge partial classes.
+  - It does not attribute inherited test methods to derived classes.
+  - It records `DynamicData` but does not expand it.
+- Preprocessor guards are evaluated with the defines modelled in `jobs.json`.
+  Unknown symbols make a selection `unknown`, never `selected`.
+- Only the PR pipeline (`azure-pipelines.yml`) is modelled. The following are
+  out of scope:
+  - release, nightly, functional and fault-injection integration pipelines;
+  - msdata pipelines;
+  - branch protection.
+- Trigger `path_exclude` matching in `lookup.py` approximates Azure Pipelines
+  path-filter semantics.
+- At the pin, 118 non-ignored tests are selected by no PR job. Most are
+  FaultInjection integration tests, PREVIEW-guarded emulator tests and
+  `INTERNAL` unit tests. They appear in `ci/flaky.json` as `NoPrJobSelects`.
+
+## Execution receipts
+
+The user authorised local execution for this slice. `run_receipts.py` runs only
+V2 tests in `Microsoft.Azure.Cosmos.Tests`, and only entries that pass become
+E1. The receipts record the local environment because it differs from CI: the
+net6.0 test assembly is rolled forward to the installed .NET 9 runtime on
+macOS, while CI runs net6.0 on Windows. Emulator, live (AAD), thin-client and
+companion-package tests were not run locally. They stay at V-level.
+
+## First-slice results
+
+| Lane file | Behaviors | E1 | V2 | V1 | I0/I1 | Gaps (high/medium/low) |
+|---|---|---|---|---|---|---|
+| [retry-availability](behaviors/retry-availability.json) (F-10–F-12) | 14 | 29 | 2 | 5 | 6 | 1/7/7 |
+| [session](behaviors/session.json) (F-09) | 13 | 36 | 1 | 10 | 2 | 5/9/1 |
+| [changefeed](behaviors/changefeed.json) (F-22, F-23) | 15 | 19 | 12 | 8 | 0 | 2/8/7 |
+| [options](behaviors/options.json) (F-02) | 13 | 18 | 1 | 14 | 1 | 0/6/11 |
+
+Counts are test entries; a test that supports two behaviors counts twice.
+
+- **Execution.** 102 distinct V2 unit tests ran and all passed; per-test trx
+  outcomes promoted 104 entries to E1. V2 entries outside
+  `Microsoft.Azure.Cosmos.Tests` (emulator and AAD tests) were not run, so
+  they remain V2.
+- **Cross-check.** An independent agent re-read a seeded random 20% sample
+  (24 V2/E1 claims, stratified by lane) against the pinned source. It agreed
+  with 22 (91.7%). It downgraded two to V1 and removed their receipts:
+  - `CosmosClientOptionsFlows…ToConnectionPolicy` never exercises the
+    `DocumentClient` environment-variable path.
+  - `TestApplySessionForDataOperation` cannot tell partition-local tokens from
+    global ones.
+
+  Verdicts are recorded in each entry's `cross_check`. Unsampled V2/E1 claims
+  have had only the mapper's reading.
+- **Helper asserts.** V1 needs `assertion_lines` inside the test span. A test
+  whose asserts live entirely in a helper may cite the call-site line as V1.
+  The retry lane recorded five such tests conservatively as I1 instead.
+- **High-severity gaps** (from `gaps`):
+  - Direct-mode split and wire-token coverage for sessions.
+  - Rejecting a consistency stronger than the account at the handler.
+  - Strategy → read-mode mapping.
+  - No unit test of `ClearingSessionContainerClientRetryPolicy`.
+  - No negative test that single-master writes are never hedged.
+  - No PR test of pull-model or processor change-feed splits through the real
+    enumerator or lease path.
+
+### Lookup dry runs (nothing posted)
+
+These are recent merged SDK PRs, run with `lookup.py --pr N --repo Azure/azure-cosmos-dotnet-v3`:
+
+| PR | Tier | Why |
+|---|---|---|
+| Azure/azure-cosmos-dotnet-v3#6214 (thin-client compound session tokens) | high | It touches the implementation files of B-SESSION-001/005/006/007/011; `R-HIGH-RISK-GAP` fires on B-SESSION-006 (no Direct wire-token test) |
+| Azure/azure-cosmos-dotnet-v3#6210 (pkrange cache 429) | high | The base risk of `core.metadata-caches`. The first version of `lookup.py` flagged moved asserts as weakening; moved or re-indented lines are now ignored |
+| Azure/azure-cosmos-dotnet-v3#6225 (hierarchical PK query plans) | high | `R-VERIFICATION-SURFACE` (pipeline YAML), `R-INSUFFICIENT-EVIDENCE` (query lane is L0), `R-CROSS-LANE`, and two removed asserts in `CosmosTargetsInteropPublishTests` that need justification |
+| Azure/azure-cosmos-dotnet-v3#6228 (removes full-text test skips) | low | Test-only, no weakening |
+
+## First slice and later lanes
+
+The first slice maps the user-selected lanes:
+
+- retry and availability (F-10, F-11, F-12)
+- session and consistency (F-09)
+- change feed (F-22, F-23)
+- options (F-02)
+
+Every other component is L0 only, so a PR touching it gets
+`R-INSUFFICIENT-EVIDENCE`. See [generated/map.md](generated/map.md) for the
+current behaviors, evidence and gaps. Suggested next lanes:
+
+- query (F-16, F-17)
+- batch and bulk (F-19, F-20)
+- Direct transport (F-13)
+- partitioning and caches (F-07, F-08)
+- diagnostics (F-28)
+- the companions (N-04, N-05, N-06)
+
+Peer-SDK parity (`peer_sdk_refs`) is not researched yet.
+
+## Maintenance
+
+- **Re-pin.** Follow `pin.json` `repin_procedure`: rebuild the inventory, run
+  `validate.py --sdk`, then fix moved tests and assertion lines. Lane owners
+  re-read any test whose body changed and re-run receipts.
+- **Add a lane.**
+  - Write `behaviors/<lane>.json` against the schema, starting each test from
+    `tests_query.py --json`.
+  - Make `validate.py` pass.
+  - Have about 20% of V2 claims independently cross-checked (recorded in
+    `cross_check`).
+  - Regenerate `generated/map.md`.
+- Cosmos concepts are cited from
+  [cosmosdb-design-docs](https://github.com/tvaron3/cosmosdb-design-docs) at
+  the commit in `pin.json`.

@@ -21,6 +21,7 @@ from pathlib import Path
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 
 import inventory as inventory_mod  # noqa: E402
+import tests_query  # noqa: E402
 from tracelib import (  # noqa: E402
     EVIDENCE_LEVELS,
     MAP_ROOT,
@@ -40,6 +41,39 @@ TEST_REQUIRED = [
     "ci_jobs",
 ]
 VERIFIED_LEVELS = {"V1", "V2", "E1", "E2", "M"}
+_TYPES = {"object": dict, "array": list, "string": str, "integer": int, "boolean": bool}
+
+
+def schema_errors(value, schema: dict, where: str) -> list[str]:
+    """Check the JSON Schema subset used by schema/*.schema.json (stdlib only)."""
+    import re
+
+    errs: list[str] = []
+    typ = schema.get("type")
+    if typ and not (isinstance(value, _TYPES[typ]) and not (typ == "integer" and isinstance(value, bool))):
+        return [f"{where}: expected {typ}"]
+    if "const" in schema and value != schema["const"]:
+        errs.append(f"{where}: expected {schema['const']!r}")
+    if "enum" in schema and value not in schema["enum"]:
+        errs.append(f"{where}: {value!r} not in {schema['enum']}")
+    if "pattern" in schema and isinstance(value, str) and not re.search(schema["pattern"], value):
+        errs.append(f"{where}: {value!r} does not match {schema['pattern']}")
+    if isinstance(value, dict):
+        props = schema.get("properties", {})
+        for key in schema.get("required", []):
+            if key not in value:
+                errs.append(f"{where}: missing {key}")
+        for key, item in value.items():
+            if key in props:
+                errs.extend(schema_errors(item, props[key], f"{where}.{key}"))
+            elif schema.get("additionalProperties") is False:
+                errs.append(f"{where}: unexpected property {key}")
+            elif isinstance(schema.get("additionalProperties"), dict):
+                errs.extend(schema_errors(item, schema["additionalProperties"], f"{where}.{key}"))
+    if isinstance(value, list) and "items" in schema:
+        for i, item in enumerate(value):
+            errs.extend(schema_errors(item, schema["items"], f"{where}[{i}]"))
+    return errs
 
 
 class Report:
@@ -87,7 +121,10 @@ def check_structure(m: dict, r: Report) -> None:
 
     job_ids = {j["job_id"] for j in m["jobs"]["test_jobs"]}
     beh_ids: set[str] = set()
+    schema = load_json(MAP_ROOT / "schema" / "behaviors.schema.json")
     for lane_file, lane in m["behaviors"].items():
+        for e in schema_errors(lane, schema, f"behaviors/{lane_file}"):
+            r.error(e)
         if lane.get("sdk_commit") != pin:
             r.error(f"behaviors/{lane_file}: sdk_commit != pin")
         for b in lane["behaviors"]:
@@ -205,6 +242,14 @@ def check_sdk(m: dict, r: Report, sdk: Path, inv: dict, write_owners: bool) -> N
                     )
                 if found.get("ignored") and not t.get("ignored"):
                     r.error(f"{b['behavior_id']}: {t['test_id']} is [Ignore]d but not marked ignored")
+                expected = {
+                    c["job_id"]: c["compiled"] for c in tests_query.skeleton(found, m["jobs"])["ci_jobs"]
+                }
+                actual = {c["job_id"]: c.get("compiled") for c in t.get("ci_jobs", [])}
+                if expected != actual:
+                    r.error(f"{b['behavior_id']}: {t['test_id']} ci_jobs {actual} != computed {expected}")
+                if found["end_line"] != t.get("end_line"):
+                    r.error(f"{b['behavior_id']}: {t['test_id']} end_line != inventory {found['end_line']}")
                 for ln in t.get("assertion_lines", []):
                     if not (found["line"] <= ln <= found["end_line"]):
                         r.error(
