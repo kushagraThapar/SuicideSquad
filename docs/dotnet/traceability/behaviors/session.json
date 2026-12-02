@@ -2622,7 +2622,7 @@
         "Microsoft.Azure.Cosmos/src/ClearingSessionContainerClientRetryPolicy.cs:40-89",
         "Microsoft.Azure.Cosmos/Direct/src/Store/ConsistencyReader.cs:235-258"
       ],
-      "statement": "SessionTokenMismatchRetryPolicy retries 404/1002 in-region with backoff within a time budget (with RemoteRegionPreferred bounded by MaxInRegionRetryCount/MinInRegionRetryTime); ClientRetryPolicy then retries cross-region; ClearingSessionContainerClientRetryPolicy clears the name-based collection's session tokens once when the inner policy gives up on 404/1002 and retries.",
+      "statement": "SessionTokenMismatchRetryPolicy retries 404/1002 in-region with backoff within a time budget (with RemoteRegionPreferred bounded by MaxInRegionRetryCount/MinInRegionRetryTime); ClientRetryPolicy then retries cross-region; ClearingSessionContainerClientRetryPolicy clears the name-based collection's session tokens once when the inner policy gives up on 404/1002, and returns the inner (no-retry) result unchanged, so the clear helps the next operation rather than retrying this one.",
       "cells": {
         "transport": "direct (unit mock, multi-region emulator)",
         "consistency": "Session"
@@ -2770,8 +2770,8 @@
         {
           "gap_id": "B-SESSION-010-G1",
           "severity": "high",
-          "summary": "ClearingSessionContainerClientRetryPolicy has no test referencing it in Microsoft.Azure.Cosmos.Tests; the name-based clear-and-retry on 404/1002 (container-recreate recovery) could regress undetected.",
-          "suggested_test": "Inner policy returns NoRetry for 404/1002 on a name-based request; assert ClearTokenByCollectionFullname called once and ShouldRetry true, second time false."
+          "summary": "ClearingSessionContainerClientRetryPolicy has no test referencing it in Microsoft.Azure.Cosmos.Tests; the name-based token clear on 404/1002 (container-recreate recovery) could regress undetected.",
+          "suggested_test": "Inner policy returns NoRetry for 404/1002 on a name-based request; assert ClearTokenByCollectionFullname is called exactly once across repeated calls and the inner NoRetry result is returned unchanged; no clear for RID-based requests, other status codes, or when the inner policy retries."
         },
         {
           "gap_id": "B-SESSION-010-G2",

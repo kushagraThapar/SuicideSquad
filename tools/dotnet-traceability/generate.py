@@ -87,6 +87,8 @@ def render_map() -> str:
     jobs = load_json(MAP_ROOT / "ci" / "jobs.json")
     pin = load_json(MAP_ROOT / "pin.json")
     lanes = {p.stem: load_json(p) for p in sorted((MAP_ROOT / "behaviors").glob("*.json"))}
+    gc_path = MAP_ROOT / "gaps" / "gap-classification.json"
+    gcls = {g["gap_id"]: g for g in load_json(gc_path)["gaps"]} if gc_path.exists() else {}
     lines = [
         "# Generated .NET traceability map",
         "",
@@ -138,9 +140,39 @@ def render_map() -> str:
                     f"| {t['evidence_level']} | {summary} | {jobs_txt} |"
                 )
             if b["gaps"]:
-                lines += ["", "Gaps:"] + [f"- **{g['gap_id']}** ({g['severity']}): {g['summary']}" for g in b["gaps"]]
+                lines += ["", "Gaps:"] + [f"- **{g['gap_id']}** ({g['severity']}{gap_class(gcls.get(g['gap_id']))}): {g['summary']}" for g in b["gaps"]]
             lines.append("")
+    lines += gap_summary(gcls)
     return "\n".join(lines).rstrip() + "\n"
+
+
+def gap_class(g: dict | None) -> str:
+    if not g:
+        return ""
+    txt = f"; {g['closure_class']}"
+    if g.get("rank_in_class"):
+        txt += f" #{g['rank_in_class']}"
+    txt += f"; risk {g['risk_score']}"
+    if g.get("routed_to"):
+        txt += f"; routed to {g['routed_to']}"
+    if g.get("suspected_product_bug"):
+        txt += "; suspected product bug"
+    return txt
+
+
+def gap_summary(gcls: dict) -> list[str]:
+    if not gcls:
+        return []
+    out = ["", "## Gap classification (`gaps/gap-classification.json`)", "",
+           "| Class | Rank | Gap | Behavior | Status | Risk | Proposed test | Routed to |",
+           "|---|---|---|---|---|---|---|---|"]
+    order = {None: 0, "inmemory": 1, "unit": 2, "real-emulator-or-live": 3, "product-decision": 4}
+    for g in sorted(gcls.values(), key=lambda g: (order[g["closure_class"]], g.get("rank_in_class") or 0, g["gap_id"])):
+        pt = g.get("proposed_test") or {}
+        test = f"`{pt.get('class')}.{pt.get('method')}`" if pt.get("method") else "-"
+        out.append(f"| {g['closure_class'] or 'closed'} | {g.get('rank_in_class') or '-'} | {g['gap_id']} "
+                   f"| {g['behavior_id']} | {g['status']} | {g['risk_score']} | {test} | {g.get('routed_to') or '-'} |")
+    return out
 
 
 def main(argv: list[str] | None = None) -> int:

@@ -1812,7 +1812,7 @@
             1575,
             1578
           ],
-          "assertion_summary": "Asserts applicable endpoints equal the expected filtered list in order and resolution picks the first.",
+          "assertion_summary": "Asserts applicable endpoints equal the expected filtered list in order and resolution picks the first. The single-master write DataRows include ExcludeRegions cases containing the write region (location1) and assert ResolveServiceEndpoint still returns Location1Endpoint (the list-equality asserts are tautological for that branch because the test builds the list from WriteEndpoints[0]); closes GAP-REGION-001-a.",
           "ci_jobs": [
             {
               "job_id": "pr.unit",
@@ -1903,14 +1903,7 @@
           }
         }
       ],
-      "gaps": [
-        {
-          "gap_id": "GAP-REGION-001-a",
-          "severity": "low",
-          "summary": "Single-master writes ignore ExcludeRegions (ResolveServiceEndpoint write branch) - not explicitly asserted for non-thin-client.",
-          "suggested_test": "SM write with ExcludeRegions=[write region] asserts route still to write region."
-        }
-      ],
+      "gaps": [],
       "peer_sdk_refs": []
     },
     {

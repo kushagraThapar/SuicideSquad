@@ -41,7 +41,7 @@ TEST_REQUIRED = [
     "ci_jobs",
 ]
 VERIFIED_LEVELS = {"V1", "V2", "E1", "E2", "M"}
-_TYPES = {"object": dict, "array": list, "string": str, "integer": int, "boolean": bool}
+_TYPES = {"object": dict, "array": list, "string": str, "integer": int, "boolean": bool, "null": type(None)}
 
 
 def schema_errors(value, schema: dict, where: str) -> list[str]:
@@ -124,6 +124,9 @@ def check_gap_classification(m: dict, r: Report, inv: dict | None = None) -> Non
     if gc.get("sdk_commit") != pin:
         r.error("gaps/gap-classification: sdk_commit != pin")
     behaviors = {b["behavior_id"]: b for lane in m["behaviors"].values() for b in lane["behaviors"]}
+    all_ids = [g["gap_id"] for lane in m["behaviors"].values() for b in lane["behaviors"] for g in b.get("gaps", [])]
+    for gid in sorted({x for x in all_ids if all_ids.count(x) > 1}):
+        r.error(f"{gid}: gap_id recorded more than once in behaviors/*.json")
     recorded = {g["gap_id"]: b["behavior_id"] for lane in m["behaviors"].values()
                 for b in lane["behaviors"] for g in b.get("gaps", [])}
     seen: set[str] = set()

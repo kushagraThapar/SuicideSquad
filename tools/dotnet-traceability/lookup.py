@@ -335,7 +335,10 @@ def to_markdown(r: dict) -> str:
                            f"({t['kind']}; jobs: {', '.join(t['jobs']) or 'none'}){flags}")
             for g in b["gaps"]:
                 cls = f"; closes via {g['closure_class']}" if g.get("closure_class") else ""
+                cls += f" #{g['rank_in_class']}" if g.get("rank_in_class") else ""
+                cls += f", risk {g['risk_score']}" if g.get("risk_score") else ""
                 cls += f", routed to {g['routed_to']}" if g.get("routed_to") else ""
+                cls += ", suspected product bug" if g.get("suspected_product_bug") else ""
                 out.append(f"  - gap {g['gap_id']} ({g['severity']}{cls}): {g['summary']}")
         out.append("")
     else:

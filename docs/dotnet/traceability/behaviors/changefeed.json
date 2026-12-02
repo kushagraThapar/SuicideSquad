@@ -1283,16 +1283,56 @@
             "dotnet_sdk": "dotnet SDK 9.0.304; net6.0 test assembly run with DOTNET_ROLL_FORWARD=Major on Microsoft.NETCore.App 9.0.8 (darwin); CI runs net6.0 on hosted Windows",
             "date": "2026-12-02"
           }
-        }
-      ],
-      "gaps": [
+        },
         {
-          "gap_id": "G-CF-007E-1",
-          "severity": "low",
-          "summary": "No test read asserts that HasMoreResults stays true for a retriable CosmosException other than via the flaky-container count.",
-          "suggested_test": "Unit: mock a 429 CosmosException page and assert HasMoreResults==true and the next call reads the same range."
+          "test_id": "Microsoft.Azure.Cosmos.Tests::Microsoft.Azure.Cosmos.Tests.FeedRange.ChangeFeedIteratorCoreTests.ChangeFeedIteratorCore_OnRetriableCosmosException_HasMoreResults",
+          "file": "Microsoft.Azure.Cosmos/tests/Microsoft.Azure.Cosmos.Tests/FeedRange/ChangeFeedIteratorCoreTests.cs",
+          "line": 240,
+          "end_line": 261,
+          "kind": "unit",
+          "categories": [],
+          "evidence_level": "E1",
+          "assertion_lines": [
+            259,
+            260
+          ],
+          "assertion_summary": "FlakyDocumentContainer returns a throttled (429) CosmosException: asserts the response status is 429 (259) and HasMoreResults stays true (260); closes G-CF-007E-1. 'Next call reads the same range' remains V1 via DoesNotUpdateContinuation_OnError.",
+          "ci_jobs": [
+            {
+              "job_id": "pr.unit",
+              "selection": "declared-filter-match",
+              "compiled": "yes",
+              "advisory": false,
+              "execution": "unknown",
+              "required": "unknown"
+            },
+            {
+              "job_id": "pr.unit.coverage",
+              "selection": "declared-filter-match",
+              "compiled": "yes",
+              "advisory": false,
+              "execution": "unknown",
+              "required": "unknown"
+            },
+            {
+              "job_id": "pr.preview.unit",
+              "selection": "declared-filter-match",
+              "compiled": "yes",
+              "advisory": false,
+              "execution": "unknown",
+              "required": "unknown"
+            }
+          ],
+          "run_receipt": {
+            "command": "dotnet test Microsoft.Azure.Cosmos/tests/Microsoft.Azure.Cosmos.Tests/Microsoft.Azure.Cosmos.Tests.csproj -c Release -f net6.0 --filter FullyQualifiedName=Microsoft.Azure.Cosmos.Tests.FeedRange.ChangeFeedIteratorCoreTests.ChangeFeedIteratorCore_OnRetriableCosmosException_HasMoreResults",
+            "result": "passed (1 row)",
+            "sdk_commit": "417ca338e09e7174c3f4d1a701ff2932d65aa844",
+            "dotnet_sdk": "dotnet SDK 9.0.304; net6.0 test assembly run with DOTNET_ROLL_FORWARD=Major on Microsoft.NETCore.App 9.0.8 (darwin); CI runs net6.0 on hosted Windows",
+            "date": "2026-12-02"
+          }
         }
       ],
+      "gaps": [],
       "peer_sdk_refs": []
     },
     {
@@ -1474,7 +1514,7 @@
       ],
       "gaps": [
         {
-          "gap_id": "G-CF-008-1",
+          "gap_id": "G-CF-008L-1",
           "severity": "medium",
           "summary": "No PR test read runs two processor instances against one lease container and asserts an expired lease is taken over and processing continues without loss.",
           "suggested_test": "Emulator: start instance A, stop it without release (simulate crash), start instance B with a short expiration interval and assert B processes new writes on all ranges."

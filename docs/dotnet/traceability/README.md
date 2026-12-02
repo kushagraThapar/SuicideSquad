@@ -1,7 +1,8 @@
 # .NET SDK behavior-to-test traceability map
 
 **Status: first slice (v0.1.0), pinned to Azure/azure-cosmos-dotnet-v3
-`5e78c41197e04597945276e40c49db7559146068`.** This is a project-owned assurance
+`417ca338e09e7174c3f4d1a701ff2932d65aa844`** (re-pinned from `5e78c411`; see
+`pin.json` `repin_log` for the drift). This is a project-owned assurance
 artifact. It is not a contract the SDK has accepted. It does not record CI
 results and does not prove correctness. The SDK repository stays read-only: no
 SDK code, tests or CI were changed.
@@ -35,6 +36,8 @@ flowchart LR
 | [ci/flaky.json](ci/flaky.json) | Test status: Flaky, Quarantine, Ignore and LongRunning categories, `[Ignore]`, and tests that no PR job selects | `generate.py test-status` |
 | [behaviors/*.json](behaviors/) | L1: behaviors per lane, each with tests, evidence levels, assertion lines, declared jobs and gaps | lane mapping plus `run_receipts.py` for E1 |
 | [schema/behaviors.schema.json](schema/behaviors.schema.json) | Contract for behavior files | hand-edited; enforced by `validate.py` |
+| [gaps/gap-classification.json](gaps/gap-classification.json) | Every recorded gap: existing tests found at the pin, closure class, risk score, rank, proposed test and routing | gap-search agents, normalised to the inventory; checked by `validate.py` |
+| [schema/gap-classification.schema.json](schema/gap-classification.schema.json) | Contract for the gap classification | hand-edited; enforced by `validate.py` |
 | [risk-rules.json](risk-rules.json) | Tier algorithm, invariants and rules | hand-edited |
 | [generated/map.md](generated/map.md) | Readable view of all behaviors | `generate.py map` (do not edit) |
 
@@ -132,6 +135,11 @@ python3 tools/dotnet-traceability/lookup.py --files Microsoft.Azure.Cosmos/src/C
   - release, nightly, functional and fault-injection integration pipelines;
   - msdata pipelines;
   - branch protection.
+- The in-memory emulator jobs (`pr.inmemory.items`, `pr.inmemory.reads`) use
+  `selection_mode: manifest-exact`: `run_ci.py` runs exactly the tests listed
+  in `InMemoryEmulatorTests/ci-scenarios.json`. `jobs.json` holds a snapshot
+  of that manifest, and `validate.py --sdk` fails if it differs from the SDK
+  file. A test missing from the manifest is selected by no in-memory job.
 - Trigger `path_exclude` matching in `lookup.py` approximates Azure Pipelines
   path-filter semantics.
 - At the pin, 118 non-ignored tests are selected by no PR job. Most are
@@ -151,15 +159,18 @@ companion-package tests were not run locally. They stay at V-level.
 
 | Lane file | Behaviors | E1 | V2 | V1 | I0/I1 | Gaps (high/medium/low) |
 |---|---|---|---|---|---|---|
-| [retry-availability](behaviors/retry-availability.json) (F-10–F-12) | 14 | 29 | 2 | 5 | 6 | 1/7/7 |
+| [retry-availability](behaviors/retry-availability.json) (F-10–F-12) | 14 | 29 | 2 | 5 | 6 | 1/7/6 |
 | [session](behaviors/session.json) (F-09) | 13 | 36 | 1 | 10 | 2 | 5/9/1 |
-| [changefeed](behaviors/changefeed.json) (F-22, F-23) | 15 | 19 | 12 | 8 | 0 | 2/8/7 |
+| [changefeed](behaviors/changefeed.json) (F-22, F-23) | 15 | 20 | 12 | 8 | 0 | 2/8/6 |
 | [options](behaviors/options.json) (F-02) | 13 | 18 | 1 | 14 | 1 | 0/6/11 |
 
 Counts are test entries; a test that supports two behaviors counts twice.
+They are at the current pin, after the two gap closures below.
 
 - **Execution.** 102 distinct V2 unit tests ran and all passed; per-test trx
-  outcomes promoted 104 entries to E1. V2 entries outside
+  outcomes promoted 104 entries to E1. After the re-pin to `417ca338` every
+  stale E1 receipt was re-run and passed (none demoted), and the new
+  closing test for G-CF-007E-1 was run and promoted to E1. V2 entries outside
   `Microsoft.Azure.Cosmos.Tests` (emulator and AAD tests) were not run, so
   they remain V2.
 - **Cross-check.** An independent agent re-read a seeded random 20% sample
@@ -183,6 +194,49 @@ Counts are test entries; a test that supports two behaviors counts twice.
   - No negative test that single-master writes are never hedged.
   - No PR test of pull-model or processor change-feed splits through the real
     enumerator or lease path.
+
+## Gap classification
+
+[gaps/gap-classification.json](gaps/gap-classification.json) records all 64
+first-slice gaps at the pin. For each gap, lane agents searched the whole SDK
+test tree, including the in-memory emulator tests, and recorded existing tests
+with the same evidence ladder. Test ids and locations were then normalised to
+the inventory, and 47 off-by-one assertion lines were snapped to the adjacent
+assert. Each open gap gets the cheapest closure class that can fully close it:
+
+| Class | Meaning | Open gaps |
+|---|---|---|
+| (a) `inmemory` | Test in `Microsoft.Azure.Cosmos.InMemoryEmulatorTests` using only host capabilities at the pin (Gateway mode, split/merge, multi-region, replication pause/resume, throttling, consistency) | 10 (7 partially covered) |
+| (b) `unit` | Unit test with mocks or fakes in `Microsoft.Azure.Cosmos.Tests` | 47 (35 partially covered) |
+| (c) `real-emulator-or-live` | Windows emulator, Direct mode, live or multi-region account | 0 |
+| (d) `product-decision` | Expected behavior undecided, or a suspected product bug | 5 (1 suspected bug) |
+
+Two gaps were closed by existing tests, spot-checked against the source:
+GAP-REGION-001-a (`LocationCacheTests.VerifyRegionExcludedTest`, single-master
+write rows) and G-CF-007E-1
+(`ChangeFeedIteratorCore_OnRetriableCosmosException_HasMoreResults`).
+
+`inmemory` and `unit` gaps carry `rank_in_class` (risk score, then severity,
+then id). The 10 `inmemory` gaps are routed to SDK session 8352f34d
+("In-memory emulator gap tests"); each `proposed_test` names the
+`ci-scenarios.json` group (Items or Reads) it must be added to, because an
+unlisted test never runs in PR CI. A gap stays open here until its new test
+is recorded with evidence at a new pin. `lookup.py` shows each gap's class,
+rank, risk and routing, and `generated/map.md` has the full table.
+
+Other findings from the search:
+
+- B-SESSION-010's statement was corrected:
+  `ClearingSessionContainerClientRetryPolicy` clears tokens once and returns
+  the inner no-retry result; it does not retry.
+- The duplicate gap id `G-CF-008-1` was split; the lease-takeover gap on
+  B-CHANGEFEED-008 is now `G-CF-008L-1`. `validate.py` now rejects duplicate
+  gap ids.
+- The suspected product bug is G-CF-001-1: `HasMoreResults` stays true after
+  a 400 for a bad continuation token.
+- Product decisions: B-SESSION-004-G2 (.NET merges parent tokens on a
+  partition merge, which concept doc 16 says not to do), G-OPTIONS-007-01
+  (options clone is shallow), G-CF-006-1, GAP-016-a.
 
 ### Lookup dry runs (nothing posted)
 
