@@ -206,9 +206,9 @@ assert. Each open gap gets the cheapest closure class that can fully close it:
 
 | Class | Meaning | Open gaps |
 |---|---|---|
-| (a) `inmemory` | Test in `Microsoft.Azure.Cosmos.InMemoryEmulatorTests` using only host capabilities at the pin (Gateway mode, split/merge, multi-region, replication pause/resume, throttling, consistency) | 10 (7 partially covered) |
-| (b) `unit` | Unit test with mocks or fakes in `Microsoft.Azure.Cosmos.Tests` | 47 (35 partially covered) |
-| (c) `real-emulator-or-live` | Windows emulator, Direct mode, live or multi-region account | 0 |
+| (a) `inmemory` | Test in `Microsoft.Azure.Cosmos.InMemoryEmulatorTests` using only host capabilities at the pin (Gateway mode, split/merge, multi-region, replication pause/resume, throttling, consistency) | 0 |
+| (b) `unit` | Unit test with mocks or fakes in `Microsoft.Azure.Cosmos.Tests` | 46 (34 partially covered) |
+| (c) `real-emulator-or-live` | Windows emulator, Direct mode, live or multi-region account; also gaps the in-memory host cannot reach yet | 9 (6 partially covered) |
 | (d) `product-decision` | Expected behavior undecided, or a suspected product bug | 5 (1 suspected bug) |
 
 Two gaps were closed by existing tests, spot-checked against the source:
@@ -216,13 +216,53 @@ GAP-REGION-001-a (`LocationCacheTests.VerifyRegionExcludedTest`, single-master
 write rows) and G-CF-007E-1
 (`ChangeFeedIteratorCore_OnRetriableCosmosException_HasMoreResults`).
 
-`inmemory` and `unit` gaps carry `rank_in_class` (risk score, then severity,
-then id). The 10 `inmemory` gaps are routed to SDK session 8352f34d
-("In-memory emulator gap tests"); each `proposed_test` names the
-`ci-scenarios.json` group (Items or Reads) it must be added to, because an
-unlisted test never runs in PR CI. A gap stays open here until its new test
-is recorded with evidence at a new pin. `lookup.py` shows each gap's class,
-rank, risk and routing, and `generated/map.md` has the full table.
+Two more gaps are `closed-on-branch` (see below), so 2 + 2 + 46 + 9 + 5 = 64.
+
+`inmemory` and `unit` gaps that still need work carry `rank_in_class` (risk
+score, then severity, then id). The original 10 `inmemory` gaps were routed to
+SDK session 8352f34d ("In-memory emulator gap tests"); each `proposed_test`
+names the `ci-scenarios.json` group (Items or Reads) it must be added to,
+because an unlisted test never runs in PR CI. `lookup.py` shows each gap's
+class, rank, risk, routing, branch evidence and emulator limitations, and
+`generated/map.md` has the full table.
+
+### Evidence on unmerged SDK branches
+
+That session wrote tests on SDK branch
+`kushagrathapar-in-memory-emulator-gap-tests` at
+`8642d9ee4f75ae744e31696dbf2637d584a12e29` (not merged). They are recorded
+per gap in `branch_evidence`, never in `behaviors/*.json`, because `status`
+describes the pin. Run evidence is E1 as reported by that session (10 Debug and
+10 Release local runs); this map did not rerun them. Assertions were re-read at
+the branch commit:
+
+- Full coverage, status `closed-on-branch`: G-B003-01
+  (`ReadConsistencyStrategyWireTests`) and G-OPTIONS-006-02
+  (`ConsistencyOverrideTests`; the message check does not assert "Session").
+- Partial coverage, risk lowered and `remaining` recorded: GAP-AVAIL-002-a,
+  GAP-RETRY-001-a, B-SESSION-008-G1, B-SESSION-008-G2.
+- Corroborating only: GAP-REGION-001-a was already closed at the pin.
+
+When the branch merges, re-pin, move these tests into `behaviors/*.json`, and
+recheck each gap's status.
+
+### In-memory emulator limitations
+
+`emulator_limitations` records host gaps (host commit 13b9707) that gaps
+reference by id; `validate.py` rejects an `inmemory` gap that references one.
+
+- EMU-RID-METADATA-404: RID-addressed collection and pkranges reads return
+  404, so change feed fails with "Stale cache for rid" and session tokens are
+  never sent. Blocks nine gaps, now class (c): G-CF-001-2, G-CF-002-1,
+  G-CF-002-2, G-CF-007-1, G-CF-007-2, G-CF-008-1, G-CF-008L-1, G-CF-011-1,
+  B-SESSION-005-G1. Unblocking needs RID-addressed reads in the host.
+- EMU-NO-FAILOVER: no region-offline or failover routes (GAP-REGION-002-a,
+  GAP-RETRY-002-a, GAP-RETRY-004-a stay unit).
+- EMU-GATEWAY-ONLY: no Direct endpoint (GAP-016-a, GAP-RETRY-002-b,
+  GAP-RETRY-005-a, B-SESSION-003-G1, B-SESSION-004-G1, B-SESSION-007-G1).
+- EMU-SM-SESSION-REGION-ID (fidelity): single-write session tokens carry the
+  serving region's id, so merging East and West tokens throws in
+  `VectorSessionToken.Merge`.
 
 Other findings from the search:
 

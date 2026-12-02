@@ -92,7 +92,8 @@ def fetch_pr(repo: str, number: int) -> tuple[str, str | None]:
 def load_map() -> dict:
     gc_path = MAP_ROOT / "gaps" / "gap-classification.json"
     gc = {g["gap_id"]: g for g in load_json(gc_path)["gaps"]} if gc_path.exists() else {}
-    keep = ("status", "closure_class", "rank_in_class", "routed_to", "risk_score", "blocked_by", "suspected_product_bug")
+    keep = ("status", "closure_class", "rank_in_class", "routed_to", "risk_score", "blocked_by", "suspected_product_bug",
+            "branch_evidence", "emulator_limitations")
     behaviors = []
     for path in sorted((MAP_ROOT / "behaviors").glob("*.json")):
         lane = load_json(path)
@@ -339,6 +340,10 @@ def to_markdown(r: dict) -> str:
                 cls += f", risk {g['risk_score']}" if g.get("risk_score") else ""
                 cls += f", routed to {g['routed_to']}" if g.get("routed_to") else ""
                 cls += ", suspected product bug" if g.get("suspected_product_bug") else ""
+                be = g.get("branch_evidence")
+                cls += (f", {be['coverage']} on unmerged SDK branch {be['branch']}@{be['commit'][:8]} (not coverage at the pin)"
+                        if be else "")
+                cls += f", in-memory blocked by {', '.join(g['emulator_limitations'])}" if g.get("emulator_limitations") else ""
                 out.append(f"  - gap {g['gap_id']} ({g['severity']}{cls}): {g['summary']}")
         out.append("")
     else:

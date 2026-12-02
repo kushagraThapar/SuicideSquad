@@ -88,7 +88,8 @@ def render_map() -> str:
     pin = load_json(MAP_ROOT / "pin.json")
     lanes = {p.stem: load_json(p) for p in sorted((MAP_ROOT / "behaviors").glob("*.json"))}
     gc_path = MAP_ROOT / "gaps" / "gap-classification.json"
-    gcls = {g["gap_id"]: g for g in load_json(gc_path)["gaps"]} if gc_path.exists() else {}
+    gc = load_json(gc_path) if gc_path.exists() else {"gaps": []}
+    gcls = {g["gap_id"]: g for g in gc["gaps"]}
     lines = [
         "# Generated .NET traceability map",
         "",
@@ -142,7 +143,7 @@ def render_map() -> str:
             if b["gaps"]:
                 lines += ["", "Gaps:"] + [f"- **{g['gap_id']}** ({g['severity']}{gap_class(gcls.get(g['gap_id']))}): {g['summary']}" for g in b["gaps"]]
             lines.append("")
-    lines += gap_summary(gcls)
+    lines += gap_summary(gcls, gc.get("emulator_limitations"))
     return "\n".join(lines).rstrip() + "\n"
 
 
@@ -157,10 +158,15 @@ def gap_class(g: dict | None) -> str:
         txt += f"; routed to {g['routed_to']}"
     if g.get("suspected_product_bug"):
         txt += "; suspected product bug"
+    be = g.get("branch_evidence")
+    if be:
+        txt += f"; {be['coverage']} on unmerged SDK branch `{be['branch']}` @{be['commit'][:8]}"
+    if g.get("emulator_limitations"):
+        txt += "; in-memory blocked by " + ", ".join(g["emulator_limitations"])
     return txt
 
 
-def gap_summary(gcls: dict) -> list[str]:
+def gap_summary(gcls: dict, limitations: list | None = None) -> list[str]:
     if not gcls:
         return []
     out = ["", "## Gap classification (`gaps/gap-classification.json`)", "",
@@ -172,6 +178,21 @@ def gap_summary(gcls: dict) -> list[str]:
         test = f"`{pt.get('class')}.{pt.get('method')}`" if pt.get("method") else "-"
         out.append(f"| {g['closure_class'] or 'closed'} | {g.get('rank_in_class') or '-'} | {g['gap_id']} "
                    f"| {g['behavior_id']} | {g['status']} | {g['risk_score']} | {test} | {g.get('routed_to') or '-'} |")
+    branch = [g for g in gcls.values() if g.get("branch_evidence")]
+    if branch:
+        out += ["", "### Evidence on unmerged SDK branches", "",
+                "Not coverage at the pin. Run evidence is as reported; re-read the assertions when the branch merges and re-pin.", "",
+                "| Gap | Status at pin | Coverage | Branch tests | Remaining |", "|---|---|---|---|---|"]
+        for g in sorted(branch, key=lambda g: g["gap_id"]):
+            be = g["branch_evidence"]
+            tests = "<br>".join(f"`{t['test_id'].split('.')[-2]}.{t['test_id'].split('.')[-1]}` ({t['evidence_level']})" for t in be["tests"])
+            out.append(f"| {g['gap_id']} | {g['status']} | {be['coverage']} | {tests} | {be.get('remaining') or '-'} |")
+    if limitations:
+        out += ["", "### In-memory emulator limitations", "",
+                "| Id | Host | Kind | Limitation | Gaps |", "|---|---|---|---|---|"]
+        for e in limitations:
+            ids = sorted(g["gap_id"] for g in gcls.values() if e["id"] in g.get("emulator_limitations", []))
+            out.append(f"| {e['id']} | {e['host_commit']} | {e['kind']} | {e['description']} | {', '.join(ids) or '-'} |")
     return out
 
 

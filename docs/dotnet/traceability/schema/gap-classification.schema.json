@@ -11,6 +11,24 @@
     "sdk_commit": {"type": "string", "pattern": "^[0-9a-f]{40}$"},
     "closure_classes": {"type": "object", "description": "Meaning of each closure_class value, including the coordinator letter (a)-(d)."},
     "routing": {"type": "object", "description": "Where (a) gaps were routed and what the receiving session must do."},
+    "emulator_limitations": {
+      "type": "array",
+      "description": "Known limitations of the pinned in-memory emulator host that block or distort in-memory tests. Gaps reference them by id.",
+      "items": {
+        "type": "object",
+        "required": ["id", "host_commit", "kind", "description", "impact", "unblock", "source"],
+        "properties": {
+          "id": {"type": "string", "pattern": "^EMU-[A-Z0-9-]+$"},
+          "host_commit": {"type": "string"},
+          "kind": {"enum": ["missing-capability", "fidelity"]},
+          "description": {"type": "string"},
+          "impact": {"type": "string"},
+          "unblock": {"type": "string"},
+          "workaround": {"type": "string"},
+          "source": {"type": "string"}
+        }
+      }
+    },
     "gaps": {
       "type": "array",
       "items": {
@@ -22,8 +40,8 @@
           "behavior_id": {"type": "string"},
           "original_severity": {"enum": ["high", "medium", "low"]},
           "status": {
-            "enum": ["closed", "partially-covered", "open"],
-            "description": "closed: an existing test at the pin asserts the behavior at V2. partially-covered: best existing evidence is V1 or I1."
+            "enum": ["closed", "closed-on-branch", "partially-covered", "open"],
+            "description": "State at the pinned SDK commit. closed: an existing test at the pin asserts the behavior at V2. closed-on-branch: still open at the pin, but tests on an unmerged SDK branch fully assert it (branch_evidence.coverage full); the gap stays recorded in behaviors/*.json until the branch merges and the map is re-pinned. partially-covered: best existing evidence at the pin is V1 or I1. open: no evidence at the pin."
           },
           "existing_tests": {
             "type": "array",
@@ -45,7 +63,7 @@
           },
           "closure_class": {
             "enum": ["inmemory", "unit", "real-emulator-or-live", "product-decision", null],
-            "description": "null only when status is closed."
+            "description": "null only when status is closed. For closed-on-branch it is the fallback class if the branch does not merge."
           },
           "class_rationale": {"type": "string"},
           "required_host_capabilities": {"type": "array", "items": {"type": "string"}},
@@ -67,7 +85,24 @@
           },
           "alternatives": {"type": "string"},
           "risk_score": {"type": "integer", "minimum": 1, "maximum": 10},
-          "rank_in_class": {"type": ["integer", "null"], "description": "1 = highest risk within inmemory or unit; null for other classes."},
+          "rank_in_class": {"type": ["integer", "null"], "description": "1 = highest risk within inmemory or unit among gaps that still need work; null for other classes and for closed-on-branch."},
+          "emulator_limitations": {"type": "array", "items": {"type": "string"}, "description": "Ids from top-level emulator_limitations that prevent closing this gap in the in-memory emulator."},
+          "branch_evidence": {
+            "type": ["object", "null"],
+            "description": "Tests on an unmerged SDK branch. Never counts as coverage at the pin.",
+            "required": ["repository", "branch", "commit", "merged", "coverage", "run_evidence", "reported_by", "tests"],
+            "properties": {
+              "repository": {"type": "string"},
+              "branch": {"type": "string"},
+              "commit": {"type": "string", "pattern": "^[0-9a-f]{40}$"},
+              "merged": {"type": "boolean"},
+              "coverage": {"enum": ["full", "partial", "corroborating"]},
+              "run_evidence": {"type": "string", "description": "E1 when only local runs are reported; E2 needs a CI run receipt."},
+              "reported_by": {"type": "string"},
+              "remaining": {"type": "string", "description": "Required when coverage is partial."},
+              "tests": {"type": "array", "description": "Same shape as existing_tests; file and lines are at branch_evidence.commit.", "items": {"type": "object", "required": ["test_id", "file", "line", "evidence_level", "assertion_summary"], "properties": {"test_id": {"type": "string"}, "file": {"type": "string"}, "line": {"type": "integer"}, "end_line": {"type": "integer"}, "kind": {"type": "string"}, "categories": {"type": "array", "items": {"type": "string"}}, "evidence_level": {"enum": ["I1", "V1", "V2"]}, "assertion_lines": {"type": "array", "items": {"type": "integer"}}, "assertion_summary": {"type": "string"}}}}
+            }
+          },
           "routed_to": {"type": ["string", "null"]},
           "concept_refs": {"type": "array", "items": {"type": "string"}},
           "notes": {"type": "string"}

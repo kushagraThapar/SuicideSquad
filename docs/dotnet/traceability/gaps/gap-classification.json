@@ -19,7 +19,14 @@
         "Add each new test to InMemoryEmulatorTests/ci-scenarios.json in the proposed_test.ci_manifest_group (Items or Reads); run_ci.py runs an exact manifest, so an unlisted test never runs in PR CI.",
         "Implement the proposed asserts and negative_control so the test fails without the behavior.",
         "Report the SDK PR and test ids back so this map can record V2 evidence; until then the gap stays open here."
-      ]
+      ],
+      "status": "No (a) gaps remain at this revision. Session 8352f34d closed G-B003-01 and G-OPTIONS-006-02 on the branch, and partly covered four (b) gaps. It moved 9 change-feed and session gaps to (c) under EMU-RID-METADATA-404. Route them back once the host serves RID-addressed metadata.",
+      "branch": {
+        "repository": "Azure/azure-cosmos-dotnet-v3",
+        "branch": "kushagrathapar-in-memory-emulator-gap-tests",
+        "commit": "8642d9ee4f75ae744e31696dbf2637d584a12e29",
+        "merged": false
+      }
     }
   },
   "gaps": [
@@ -124,19 +131,49 @@
       "concept_refs": [
         "cosmosdb-design-docs:src/content/docs/09-global-distribution.mdx#scoped-multi-write-eligibility"
       ],
-      "notes": "For SM writes the test builds applicableEndpoints itself (WriteEndpoints[0]), so the list-equality asserts are tautological; the ResolveServiceEndpoint assert at 1577 is the real V2 evidence."
+      "notes": "For SM writes the test builds applicableEndpoints itself (WriteEndpoints[0]), so the list-equality asserts are tautological; the ResolveServiceEndpoint assert at 1577 is the real V2 evidence. Already closed at the pin by a unit test; the branch adds wire-level corroboration.",
+      "branch_evidence": {
+        "repository": "Azure/azure-cosmos-dotnet-v3",
+        "branch": "kushagrathapar-in-memory-emulator-gap-tests",
+        "commit": "8642d9ee4f75ae744e31696dbf2637d584a12e29",
+        "merged": false,
+        "coverage": "corroborating",
+        "run_evidence": "E1 (reported): 10 local runs in Debug and 10 in Release passed; no CI receipt. The tests are listed in the branch's InMemoryEmulatorTests/ci-scenarios.json.",
+        "reported_by": "SDK session 8352f34d (In-memory emulator gap tests); assertions re-read for this map at the branch commit",
+        "tests": [
+          {
+            "test_id": "Microsoft.Azure.Cosmos.InMemoryEmulatorTests::Microsoft.Azure.Cosmos.InMemoryEmulatorTests.RegionalWriteRoutingTests.SingleMasterWriteIgnoresExcludeRegions",
+            "file": "Microsoft.Azure.Cosmos/tests/Microsoft.Azure.Cosmos.InMemoryEmulatorTests/RegionalWriteRoutingTests.cs",
+            "line": 39,
+            "end_line": 88,
+            "kind": "inmemory-emulator",
+            "categories": [
+              "InMemoryEmulator"
+            ],
+            "evidence_level": "V2",
+            "assertion_lines": [
+              52,
+              54,
+              55,
+              82,
+              84
+            ],
+            "assertion_summary": "ExcludeRegions=[East US] on a single-write create -> one POST to East (the write region), 201. Control: a separate reader client with the same exclusion reads only from West."
+          }
+        ]
+      }
     },
     {
       "gap_id": "G-CF-002-1",
       "behavior_id": "B-CHANGEFEED-002",
       "original_severity": "high",
       "status": "partially-covered",
-      "closure_class": "inmemory",
-      "rank_in_class": 1,
+      "closure_class": "real-emulator-or-live",
+      "rank_in_class": null,
       "risk_score": 9,
-      "routed_to": "session 8352f34d",
+      "routed_to": null,
       "suspected_product_bug": false,
-      "class_rationale": "The core of the gap is a real 410/1002 driving CrossPartitionRangePageAsyncEnumerator to fan out to children that inherit the parent continuation; the host produces a real PartitionKeyRangeGone after a split for a stale range id, so this can be witnessed end-to-end. The merge single-child branch is already covered (OnMergeRequeueRange, V2).",
+      "class_rationale": "Was (a). Moved by the in-memory session: a change feed from Beginning fails on page 1 with \"Stale cache for rid\" at the host pin. Previously: The core of the gap is a real 410/1002 driving CrossPartitionRangePageAsyncEnumerator to fan out to children that inherit the parent continuation; the host produces a real PartitionKeyRangeGone after a split for a stale range id, so this can be witnessed end-to-end. The merge single-child branch is already covered (OnMergeRequeueRange, V2).",
       "behavior_to_assert": "When a change-feed page for range R (with a non-Beginning continuation) gets 410/1002, the SDK reads each child range starting from R's continuation, so the final id set equals all ids written, with no duplicates and none missing.",
       "existing_tests": [
         {
@@ -221,32 +258,36 @@
         "ci_manifest_group": "Items"
       },
       "required_host_capabilities": [
+        "410/1002 for a stale partitionKeyRangeId header",
+        "Gateway V1 item create",
+        "RID-addressed collection and pkranges reads",
         "changeFeed (LatestVersion, A-IM Incremental) with 304 + etag continuation",
         "multi-range container via manual or automatic partition split (midpoint)",
-        "Gateway V1 item create",
-        "partition split with completion",
-        "410/1002 for a stale partitionKeyRangeId header"
+        "partition split with completion"
       ],
-      "blocked_by": null,
+      "blocked_by": "EMU-RID-METADATA-404: the pinned in-memory host returns 404 for RID-addressed collection and pkranges reads, so the SDK cannot resolve change-feed ranges or session tokens. Close it in the in-memory emulator once the host supports those reads, or with the Windows emulator.",
       "alternatives": "Unit for the residual zero-children invariant branch (CrossPartitionRangePageAsyncEnumerator.cs:127-136, 500 'SDK_invariant_violated_4795CC37'): mock IFeedRangeProvider returning an empty list twice and assert a 500 CosmosException; no test references 4795CC37 at the pin.",
       "concept_refs": [
         "cosmosdb-design-docs:src/content/docs/12-change-feed.mdx#range-changes-and-request-boundaries",
         "cosmosdb-design-docs:src/content/docs/04-partitioning.mdx#split-semantics-in-these-terms",
         "cosmosdb-design-docs:src/content/docs/17-status-codes-and-sdk-retries.mdx#410-identify-the-policy-layer"
       ],
-      "notes": "The gap's 'merge branch not exercised' is partly wrong: OnMergeRequeueRange (generic ReadFeed type) asserts the single-child requeue. Zero-children remains untested and cannot be produced by the host. Asserting If-None-Match on child requests requires the observing handler to record request headers; if it only records status/substatus/session, drop that assert and rely on the exact id set."
+      "notes": "The gap's 'merge branch not exercised' is partly wrong: OnMergeRequeueRange (generic ReadFeed type) asserts the single-child requeue. Zero-children remains untested and cannot be produced by the host. Asserting If-None-Match on child requests requires the observing handler to record request headers; if it only records status/substatus/session, drop that assert and rely on the exact id set.",
+      "emulator_limitations": [
+        "EMU-RID-METADATA-404"
+      ]
     },
     {
       "gap_id": "G-CF-011-1",
       "behavior_id": "B-CHANGEFEED-011",
       "original_severity": "high",
       "status": "partially-covered",
-      "closure_class": "inmemory",
-      "rank_in_class": 2,
+      "closure_class": "real-emulator-or-live",
+      "rank_in_class": null,
       "risk_score": 9,
-      "routed_to": "session 8352f34d",
+      "routed_to": null,
       "suspected_product_bug": false,
-      "class_rationale": "The merge path the gap calls unexercised is in fact covered by PartitionSynchronizerCore unit tests (V2). What remains is a processor running across a real split: the host retires the parent range with 410/1002 and preserves document LSNs in the children, so lease handoff and delivery can be witnessed end-to-end.",
+      "class_rationale": "Was (a). Moved by the in-memory session: a change feed from Beginning fails on page 1 with \"Stale cache for rid\" at the host pin. Previously: The merge path the gap calls unexercised is in fact covered by PartitionSynchronizerCore unit tests (V2). What remains is a processor running across a real split: the host retires the parent range with 410/1002 and preserves document LSNs in the children, so lease handoff and delivery can be witnessed end-to-end.",
       "behavior_to_assert": "A running processor whose monitored container splits replaces the parent lease with one lease per child range (parent lease document deleted), child leases start from the parent's last checkpoint, and every document written before and after the split is delivered at least once with none lost.",
       "existing_tests": [
         {
@@ -394,14 +435,15 @@
         "ci_manifest_group": "Items"
       },
       "required_host_capabilities": [
+        "410/1002 for the retired partitionKeyRangeId",
+        "RID-addressed collection and pkranges reads",
+        "changeFeed on the monitored container",
         "container create (lease container)",
         "item CRUD with If-Match etags and query on the lease container",
-        "changeFeed on the monitored container",
         "partition split with completion",
-        "410/1002 for the retired partitionKeyRangeId",
         "pkranges read for the SDK routing-map refresh"
       ],
-      "blocked_by": null,
+      "blocked_by": "EMU-RID-METADATA-404: the pinned in-memory host returns 404 for RID-addressed collection and pkranges reads, so the SDK cannot resolve change-feed ranges or session tokens. Close it in the in-memory emulator once the host supports those reads, or with the Windows emulator.",
       "alternatives": "Merge under a running processor should stay unit-only: the host renumbers document LSNs on merge (store.rs ~3470-3500), so a pre-merge lease continuation can replay or skip items on the in-memory host. FaultInjection emulator tests could inject 410/1002 but would not change topology.",
       "concept_refs": [
         "cosmosdb-design-docs:src/content/docs/12-change-feed.mdx#range-changes-and-request-boundaries",
@@ -409,19 +451,22 @@
         "cosmosdb-design-docs:src/content/docs/12-change-feed.mdx#scenario-1-duplicate-processing-after-merge",
         "cosmosdb-design-docs:src/content/docs/04-partitioning.mdx#split-semantics-in-these-terms"
       ],
-      "notes": "Gap claim that the PartitionSynchronizerCore merge path is untested is incorrect at pin 417ca338 (see the two Merge tests). CFP delivery is at-least-once; assert no loss and bounded duplicates, not exactly-once. Lease document schema (PKRange vs EPK leases) depends on whether the processor creates PKRange leases on a fresh container; check which the 2-lease assert should match."
+      "notes": "Gap claim that the PartitionSynchronizerCore merge path is untested is incorrect at pin 417ca338 (see the two Merge tests). CFP delivery is at-least-once; assert no loss and bounded duplicates, not exactly-once. Lease document schema (PKRange vs EPK leases) depends on whether the processor creates PKRange leases on a fresh container; check which the 2-lease assert should match.",
+      "emulator_limitations": [
+        "EMU-RID-METADATA-404"
+      ]
     },
     {
       "gap_id": "G-CF-001-2",
       "behavior_id": "B-CHANGEFEED-001",
       "original_severity": "medium",
       "status": "partially-covered",
-      "closure_class": "inmemory",
-      "rank_in_class": 3,
+      "closure_class": "real-emulator-or-live",
+      "rank_in_class": null,
       "risk_score": 8,
-      "routed_to": "session 8352f34d",
+      "routed_to": null,
       "suspected_product_bug": false,
-      "class_rationale": "The host split copies documents with their original LSNs into the children, so a serialized pre-split continuation (etag cursor) stays valid against the children and the client sees a real 410/1002 for the gone range id; this witnesses the real resume-after-split path in PR CI.",
+      "class_rationale": "Was (a). Moved by the in-memory session: a change feed from Beginning fails on page 1 with \"Stale cache for rid\" at the host pin. Previously: The host split copies documents with their original LSNs into the children, so a serialized pre-split continuation (etag cursor) stays valid against the children and the client sees a real 410/1002 for the gone range id; this witnesses the real resume-after-split path in PR CI.",
       "behavior_to_assert": "A continuation token serialized before a split, resumed by a new iterator (new CosmosClient) after the split completes, yields every id written exactly once across the pre-split pages plus the resumed drain (no loss, no duplicates), ending in 304.",
       "existing_tests": [
         {
@@ -481,31 +526,35 @@
         "ci_manifest_group": "Items"
       },
       "required_host_capabilities": [
+        "410/1002 PartitionKeyRangeGone for a request targeting the retired range id",
+        "Gateway V1 item create",
+        "RID-addressed collection and pkranges reads",
         "changeFeed (LatestVersion, A-IM Incremental) with 304 + etag continuation",
         "multi-range container via manual or automatic partition split (midpoint)",
-        "Gateway V1 item create",
-        "partition split (midpoint) with completion",
-        "410/1002 PartitionKeyRangeGone for a request targeting the retired range id"
+        "partition split (midpoint) with completion"
       ],
-      "blocked_by": null,
+      "blocked_by": "EMU-RID-METADATA-404: the pinned in-memory host returns 404 for RID-addressed collection and pkranges reads, so the SDK cannot resolve change-feed ranges or session tokens. Close it in the in-memory emulator once the host supports those reads, or with the Windows emulator.",
       "alternatives": "Unit on InMemoryContainer: serialize ChangeFeedIteratorCore token, SplitAsync, new iterator, assert distinct ids (the gap's suggestion).",
       "concept_refs": [
         "cosmosdb-design-docs:src/content/docs/12-change-feed.mdx#range-changes-and-request-boundaries",
         "cosmosdb-design-docs:src/content/docs/04-partitioning.mdx#split-semantics-in-these-terms"
       ],
-      "notes": "Use split, not merge: the host renumbers LSNs on merge (store.rs ~3470-3500), so pre-merge continuations can replay or skip on the in-memory host. A cold client may route via a refreshed cache and never see the 410; the 410 assert should accept either a host 410 or a client-side 410 (RequestInvokerHandler EPK overlap of >1 range), or use the same client with a warmed stale cache."
+      "notes": "Use split, not merge: the host renumbers LSNs on merge (store.rs ~3470-3500), so pre-merge continuations can replay or skip on the in-memory host. A cold client may route via a refreshed cache and never see the 410; the 410 assert should accept either a host 410 or a client-side 410 (RequestInvokerHandler EPK overlap of >1 range), or use the same client with a warmed stale cache.",
+      "emulator_limitations": [
+        "EMU-RID-METADATA-404"
+      ]
     },
     {
       "gap_id": "G-CF-002-2",
       "behavior_id": "B-CHANGEFEED-002",
       "original_severity": "medium",
       "status": "open",
-      "closure_class": "inmemory",
-      "rank_in_class": 4,
+      "closure_class": "real-emulator-or-live",
+      "rank_in_class": null,
       "risk_score": 7,
-      "routed_to": "session 8352f34d",
+      "routed_to": null,
       "suspected_product_bug": false,
-      "class_rationale": "The host's manual split progression (Preparing -> Swapping -> complete via advance) lets a test interleave ReadNextAsync calls with each split phase, which is exactly 'split while a pull iterator is draining'.",
+      "class_rationale": "Was (a). Moved by the in-memory session: a change feed from Beginning fails on page 1 with \"Stale cache for rid\" at the host pin. Previously: The host's manual split progression (Preparing -> Swapping -> complete via advance) lets a test interleave ReadNextAsync calls with each split phase, which is exactly 'split while a pull iterator is draining'.",
       "behavior_to_assert": "A pull iterator draining the whole container while a split moves through Preparing, Swapping and completion returns every id exactly once and ends with 304; transient errors during phases surface as retriable responses with HasMoreResults==true, never as lost data.",
       "existing_tests": [
         {
@@ -537,31 +586,35 @@
         "ci_manifest_group": "Items"
       },
       "required_host_capabilities": [
-        "changeFeed (LatestVersion, A-IM Incremental) with 304 + etag continuation",
-        "multi-range container via manual or automatic partition split (midpoint)",
         "Gateway V1 item create",
+        "RID-addressed collection and pkranges reads",
+        "changeFeed (LatestVersion, A-IM Incremental) with 304 + etag continuation",
         "manual split progression with advance (Preparing/Swapping phases)",
+        "multi-range container via manual or automatic partition split (midpoint)",
         "partition lock behavior during split phases"
       ],
-      "blocked_by": null,
+      "blocked_by": "EMU-RID-METADATA-404: the pinned in-memory host returns 404 for RID-addressed collection and pkranges reads, so the SDK cannot resolve change-feed ranges or session tokens. Close it in the in-memory emulator once the host supports those reads, or with the Windows emulator.",
       "alternatives": "FaultInjection (Microsoft.Azure.Cosmos/FaultInjection/tests) can inject 410/1002 mid-drain but does not change topology, so children would be fake; in-memory is preferred.",
       "concept_refs": [
         "cosmosdb-design-docs:src/content/docs/12-change-feed.mdx#range-changes-and-request-boundaries",
         "cosmosdb-design-docs:src/content/docs/04-partitioning.mdx#split-semantics-in-these-terms"
       ],
-      "notes": "check_partition_lock may return an error during split phases; the expected status for reads during Preparing/Swapping on the host was not verified. Keep the retry loop tolerant and assert on data, not on specific intermediate statuses."
+      "notes": "check_partition_lock may return an error during split phases; the expected status for reads during Preparing/Swapping on the host was not verified. Keep the retry loop tolerant and assert on data, not on specific intermediate statuses.",
+      "emulator_limitations": [
+        "EMU-RID-METADATA-404"
+      ]
     },
     {
       "gap_id": "G-CF-008-1",
       "behavior_id": "B-008",
       "original_severity": "medium",
       "status": "partially-covered",
-      "closure_class": "inmemory",
-      "rank_in_class": 5,
+      "closure_class": "real-emulator-or-live",
+      "rank_in_class": null,
       "risk_score": 7,
-      "routed_to": "session 8352f34d",
+      "routed_to": null,
       "suspected_product_bug": false,
-      "class_rationale": "The exact-id resume contract after a 304 depends on the service etag/LSN continuation; the host keeps (lsn, epk, id) cursors per range, so a multi-range exact-id test runs in PR CI.",
+      "class_rationale": "Was (a). Moved by the in-memory session: a change feed from Beginning fails on page 1 with \"Stale cache for rid\" at the host pin. Previously: The exact-id resume contract after a 304 depends on the service etag/LSN continuation; the host keeps (lsn, epk, id) cursors per range, so a multi-range exact-id test runs in PR CI.",
       "behavior_to_assert": "Resuming from a 304 continuation over a multi-range container returns exactly the ids written after the 304 (no replay of earlier ids, none missing), then 304 again.",
       "existing_tests": [
         {
@@ -628,29 +681,33 @@
         "ci_manifest_group": "Items"
       },
       "required_host_capabilities": [
+        "Gateway V1 item create",
+        "RID-addressed collection and pkranges reads",
         "changeFeed (LatestVersion, A-IM Incremental) with 304 + etag continuation",
         "multi-range container via manual or automatic partition split (midpoint)",
-        "Gateway V1 item create",
         "partition split to make the container multi-range"
       ],
-      "blocked_by": null,
+      "blocked_by": "EMU-RID-METADATA-404: the pinned in-memory host returns 404 for RID-addressed collection and pkranges reads, so the SDK cannot resolve change-feed ranges or session tokens. Close it in the in-memory emulator once the host supports those reads, or with the Windows emulator.",
       "alternatives": "Unit on InMemoryContainer: extend StartFromNowAsync to assert ids; does not witness the real etag continuation.",
       "concept_refs": [
         "cosmosdb-design-docs:src/content/docs/12-change-feed.mdx#continuation-and-initial-start"
       ],
-      "notes": "The B-CHANGEFEED-008 lease-takeover gap previously shared this id and was renamed G-CF-008L-1."
+      "notes": "The B-CHANGEFEED-008 lease-takeover gap previously shared this id and was renamed G-CF-008L-1.",
+      "emulator_limitations": [
+        "EMU-RID-METADATA-404"
+      ]
     },
     {
       "gap_id": "G-CF-008L-1",
       "behavior_id": "B-CHANGEFEED-008",
       "original_severity": "medium",
       "status": "partially-covered",
-      "closure_class": "inmemory",
-      "rank_in_class": 6,
+      "closure_class": "real-emulator-or-live",
+      "rank_in_class": null,
       "risk_score": 7,
-      "routed_to": "session 8352f34d",
+      "routed_to": null,
       "suspected_product_bug": false,
-      "class_rationale": "Lease and monitored containers are ordinary items plus change feed; the host supports container create, item CRUD with If-Match etags, queries and change feed over Gateway, so two processor instances can contend for leases in PR CI.",
+      "class_rationale": "Was (a). Moved by the in-memory session: a change feed from Beginning fails on page 1 with \"Stale cache for rid\" at the host pin. Previously: Lease and monitored containers are ordinary items plus change feed; the host supports container create, item CRUD with If-Match etags, queries and change feed over Gateway, so two processor instances can contend for leases in PR CI.",
       "behavior_to_assert": "When instance A stops renewing (renew interval far longer than B's expiration interval), instance B acquires A's expired leases within the expiration window and delivers every document written afterwards; no document written after takeover is lost.",
       "existing_tests": [
         {
@@ -715,32 +772,36 @@
         "ci_manifest_group": "Items"
       },
       "required_host_capabilities": [
+        "RID-addressed collection and pkranges reads",
+        "changeFeed on the monitored container",
         "container create (lease container, pk /id)",
         "item create/read/replace with If-Match etag (412 on conflict)",
+        "partition split to give the monitored container >=2 ranges (optional, for balancing)",
         "query over lease container (id prefix)",
-        "server _ts on lease documents",
-        "changeFeed on the monitored container",
-        "partition split to give the monitored container >=2 ranges (optional, for balancing)"
+        "server _ts on lease documents"
       ],
-      "blocked_by": null,
+      "blocked_by": "EMU-RID-METADATA-404: the pinned in-memory host returns 404 for RID-addressed collection and pkranges reads, so the SDK cannot resolve change-feed ranges or session tokens. Close it in the in-memory emulator once the host supports those reads, or with the Windows emulator.",
       "alternatives": "Real emulator via EmulatorTests ChangeFeed suite (pr.emulator) with the same design; unit-only coverage cannot show the etag race on a real lease store.",
       "concept_refs": [
         "cosmosdb-design-docs:src/content/docs/12-change-feed.mdx#key-classes",
         "cosmosdb-design-docs:src/content/docs/12-change-feed.mdx#scenario-5-change-feed-processor-lease-merge"
       ],
-      "notes": "Duplicate gap_id with the B-008 entry above. Expiration is judged by the acquiring instance's options against lease _ts, so the asymmetric intervals avoid needing a crash or clock control; verify the host stamps _ts on replace. Lease-store query support for the CFP query shape (id prefix) was not verified against the host. CFP guarantees at-least-once, so assert coverage, not exactly-once. Mark the new class with [TestCategory(\"InMemoryEmulator\")] and add it to ci-scenarios.json."
+      "notes": "Duplicate gap_id with the B-008 entry above. Expiration is judged by the acquiring instance's options against lease _ts, so the asymmetric intervals avoid needing a crash or clock control; verify the host stamps _ts on replace. Lease-store query support for the CFP query shape (id prefix) was not verified against the host. CFP guarantees at-least-once, so assert coverage, not exactly-once. Mark the new class with [TestCategory(\"InMemoryEmulator\")] and add it to ci-scenarios.json.",
+      "emulator_limitations": [
+        "EMU-RID-METADATA-404"
+      ]
     },
     {
       "gap_id": "G-CF-007-1",
       "behavior_id": "B-007",
       "original_severity": "medium",
       "status": "partially-covered",
-      "closure_class": "inmemory",
-      "rank_in_class": 7,
+      "closure_class": "real-emulator-or-live",
+      "rank_in_class": null,
       "risk_score": 6,
-      "routed_to": "session 8352f34d",
+      "routed_to": null,
       "suspected_product_bug": false,
-      "class_rationale": "The behavior is that a real service 304 carries an etag-based continuation that a new iterator can resume from; the in-memory host returns 304 with the etag checkpoint over Gateway, so the real wire contract can be witnessed in PR CI.",
+      "class_rationale": "Was (a). Moved by the in-memory session: a change feed from Beginning fails on page 1 with \"Stale cache for rid\" at the host pin. Previously: The behavior is that a real service 304 carries an etag-based continuation that a new iterator can resume from; the in-memory host returns 304 with the etag checkpoint over Gateway, so the real wire contract can be witnessed in PR CI.",
       "behavior_to_assert": "After draining a change feed to 304, the 304 ResponseMessage has StatusCode NotModified, a non-empty ContinuationToken, and a new iterator created with ChangeFeedStartFrom.ContinuationToken(token) returns 304 with zero items when nothing was written in between.",
       "existing_tests": [
         {
@@ -793,29 +854,33 @@
         "ci_manifest_group": "Items"
       },
       "required_host_capabilities": [
+        "Gateway V1 item create",
+        "RID-addressed collection and pkranges reads",
         "changeFeed (LatestVersion, A-IM Incremental) with 304 + etag continuation",
-        "multi-range container via manual or automatic partition split (midpoint)",
-        "Gateway V1 item create"
+        "multi-range container via manual or automatic partition split (midpoint)"
       ],
-      "blocked_by": null,
+      "blocked_by": "EMU-RID-METADATA-404: the pinned in-memory host returns 404 for RID-addressed collection and pkranges reads, so the SDK cannot resolve change-feed ranges or session tokens. Close it in the in-memory emulator once the host supports those reads, or with the Windows emulator.",
       "alternatives": "Unit: fix ChangeFeedIteratorCore_UpdatesContinuation_On304 line 131 to assert responseMessage2 and add a new-iterator resume on the unit InMemoryContainer; cheaper but does not exercise the real 304/etag wire.",
       "concept_refs": [
         "cosmosdb-design-docs:src/content/docs/12-change-feed.mdx#continuation-and-initial-start",
         "cosmosdb-design-docs:src/content/docs/12-change-feed.mdx#no-change-rotation-and-operational-questions"
       ],
-      "notes": "Existing unit test has a wrong-variable assert (line 131 checks responseMessage, not responseMessage2); worth fixing regardless. AAD witness category is MultiRegionAad (pr.aad pipeline)."
+      "notes": "Existing unit test has a wrong-variable assert (line 131 checks responseMessage, not responseMessage2); worth fixing regardless. AAD witness category is MultiRegionAad (pr.aad pipeline).",
+      "emulator_limitations": [
+        "EMU-RID-METADATA-404"
+      ]
     },
     {
       "gap_id": "B-SESSION-005-G1",
       "behavior_id": "B-SESSION-005",
       "original_severity": "medium",
       "status": "open",
-      "closure_class": "inmemory",
-      "rank_in_class": 8,
+      "closure_class": "real-emulator-or-live",
+      "rank_in_class": null,
       "risk_score": 5,
-      "routed_to": "session 8352f34d",
+      "routed_to": null,
       "suspected_product_bug": false,
-      "class_rationale": "The in-memory host serves two real containers on a Session account and the ObservingHttpHandler records the per-request session token, witnessing the actual wire header.",
+      "class_rationale": "Was (a). Moved by the in-memory session: session tokens are never sent at the host pin, so the test would pass without testing anything. Previously: The in-memory host serves two real containers on a Session account and the ObservingHttpHandler records the per-request session token, witnessing the actual wire header.",
       "behavior_to_assert": "After writes to container A only (fresh client, Session account), the first read on container B sends no x-ms-session-token, or only a token for B's own range; never A's token.",
       "existing_tests": [
         {
@@ -855,29 +920,33 @@
         "ci_manifest_group": "Reads"
       },
       "required_host_capabilities": [
-        "two containers",
+        "ObservingHttpHandler session-token capture",
+        "RID-addressed collection and pkranges reads",
         "account consistency Session",
-        "ObservingHttpHandler session-token capture"
+        "two containers"
       ],
-      "blocked_by": null,
+      "blocked_by": "EMU-RID-METADATA-404: the pinned in-memory host returns 404 for RID-addressed collection and pkranges reads, so the SDK cannot resolve change-feed ranges or session tokens. Close it in the in-memory emulator once the host supports those reads, or with the Windows emulator.",
       "alternatives": "unit: GatewayStoreModel with mock handler and two collection RIDs.",
       "concept_refs": [
         "cosmosdb-design-docs:src/content/docs/16-session-tokens.mdx#cache-keying-container-rid-not-name",
         "cosmosdb-design-docs:src/content/docs/05-replication-consistency.mdx#session-consistency-default"
       ],
-      "notes": "ObservingHttpHandler records GETs only, which is enough for the read on B. Must add to ci-scenarios.json Reads group."
+      "notes": "ObservingHttpHandler records GETs only, which is enough for the read on B. Must add to ci-scenarios.json Reads group.",
+      "emulator_limitations": [
+        "EMU-RID-METADATA-404"
+      ]
     },
     {
       "gap_id": "G-CF-007-2",
       "behavior_id": "B-007",
       "original_severity": "low",
       "status": "open",
-      "closure_class": "inmemory",
-      "rank_in_class": 9,
+      "closure_class": "real-emulator-or-live",
+      "rank_in_class": null,
       "risk_score": 4,
-      "routed_to": "session 8352f34d",
+      "routed_to": null,
       "suspected_product_bug": false,
-      "class_rationale": "Needs a whole-container scope spanning several physical ranges with an explicit 304; the host can split the container to two ranges and serves per-range 304s that the SDK cycles and aggregates.",
+      "class_rationale": "Was (a). Moved by the in-memory session: a change feed from Beginning fails on page 1 with \"Stale cache for rid\" at the host pin. Previously: Needs a whole-container scope spanning several physical ranges with an explicit 304; the host can split the container to two ranges and serves per-range 304s that the SDK cycles and aggregates.",
       "behavior_to_assert": "For ChangeFeedStartFrom.Beginning() over a container with >=2 physical ranges, the drain ends with an explicit 304 whose ContinuationToken is non-empty and encodes every range, and a fresh iterator from that token returns 304 with no items.",
       "existing_tests": [
         {
@@ -945,28 +1014,32 @@
         "ci_manifest_group": "Items"
       },
       "required_host_capabilities": [
+        "Gateway V1 item create",
+        "RID-addressed collection and pkranges reads",
         "changeFeed (LatestVersion, A-IM Incremental) with 304 + etag continuation",
         "multi-range container via manual or automatic partition split (midpoint)",
-        "Gateway V1 item create",
         "partition split (automatic or manual progression) to make the container multi-range"
       ],
-      "blocked_by": null,
+      "blocked_by": "EMU-RID-METADATA-404: the pinned in-memory host returns 404 for RID-addressed collection and pkranges reads, so the SDK cannot resolve change-feed ranges or session tokens. Close it in the in-memory emulator once the host supports those reads, or with the Windows emulator.",
       "alternatives": "Could be merged with the G-CF-008-1 in-memory test (same setup).",
       "concept_refs": [
         "cosmosdb-design-docs:src/content/docs/12-change-feed.mdx#no-change-rotation-and-operational-questions",
         "cosmosdb-design-docs:src/content/docs/12-change-feed.mdx#scenario-4-breadth-first-304-cycling"
       ],
-      "notes": "Asserting the token's internal shape is SDK-internal; if reviewers prefer opaque tokens, keep only the status/zero-items asserts."
+      "notes": "Asserting the token's internal shape is SDK-internal; if reviewers prefer opaque tokens, keep only the status/zero-items asserts.",
+      "emulator_limitations": [
+        "EMU-RID-METADATA-404"
+      ]
     },
     {
       "gap_id": "G-B003-01",
       "behavior_id": "B-003",
       "original_severity": "low",
-      "status": "partially-covered",
+      "status": "closed-on-branch",
       "closure_class": "inmemory",
-      "rank_in_class": 10,
+      "rank_in_class": null,
       "risk_score": 3,
-      "routed_to": "session 8352f34d",
+      "routed_to": null,
       "suspected_product_bug": false,
       "class_rationale": "The gap is the absence of a Gateway-mode, on-wire witness; the in-memory host speaks Gateway V1 and its HTTP handler sees the actual outgoing request, which witnesses real wire mapping better than a mock.",
       "behavior_to_assert": "A Gateway-mode client with client-level ReadConsistencyStrategy=Eventual reading an item with request-level ReadConsistencyStrategy=Session sends HTTP header x-ms-cosmos-read-consistency-strategy: Session; with request-level LastCommittedSingleWriteRegion it sends LatestCommitted plus the hub-region header; the read succeeds.",
@@ -1067,7 +1140,36 @@
         "cosmosdb-design-docs:src/content/docs/05-replication-consistency.mdx#consistency-levels--detailed-breakdown",
         "cosmosdb-design-docs:src/content/docs/02-gateway-layer.mdx#data-route-and-discovery-are-different"
       ],
-      "notes": "Uncertain whether the host honors x-ms-cosmos-read-consistency-strategy; the test only asserts the outbound header and success, so it does not depend on that. Requires extending ObservingHttpHandler (currently records endpoint/status/substatus/session token only) and adding the test to ci-scenarios.json."
+      "notes": "Uncertain whether the host honors x-ms-cosmos-read-consistency-strategy; the test only asserts the outbound header and success, so it does not depend on that. Requires extending ObservingHttpHandler (currently records endpoint/status/substatus/session token only) and adding the test to ci-scenarios.json.",
+      "branch_evidence": {
+        "repository": "Azure/azure-cosmos-dotnet-v3",
+        "branch": "kushagrathapar-in-memory-emulator-gap-tests",
+        "commit": "8642d9ee4f75ae744e31696dbf2637d584a12e29",
+        "merged": false,
+        "coverage": "full",
+        "run_evidence": "E1 (reported): 10 local runs in Debug and 10 in Release passed; no CI receipt. The tests are listed in the branch's InMemoryEmulatorTests/ci-scenarios.json.",
+        "reported_by": "SDK session 8352f34d (In-memory emulator gap tests); assertions re-read for this map at the branch commit",
+        "tests": [
+          {
+            "test_id": "Microsoft.Azure.Cosmos.InMemoryEmulatorTests::Microsoft.Azure.Cosmos.InMemoryEmulatorTests.ReadConsistencyStrategyWireTests.RequestReadConsistencyStrategyOverridesClientOnGatewayWire",
+            "file": "Microsoft.Azure.Cosmos/tests/Microsoft.Azure.Cosmos.InMemoryEmulatorTests/ReadConsistencyStrategyWireTests.cs",
+            "line": 40,
+            "end_line": 79,
+            "kind": "inmemory-emulator",
+            "categories": [
+              "InMemoryEmulator"
+            ],
+            "evidence_level": "V2",
+            "assertion_lines": [
+              70,
+              71,
+              73,
+              74
+            ],
+            "assertion_summary": "Client ReadConsistencyStrategy=Eventual. Request Session -> wire header Session and no hub-region header; request LastCommittedSingleWriteRegion -> LatestCommitted plus x-ms-cosmos-hub-region-processing-only True; no request override -> Eventual. Each read returns 200 with the item."
+          }
+        ]
+      }
     },
     {
       "gap_id": "GAP-AVAIL-002-a",
@@ -1075,8 +1177,8 @@
       "original_severity": "high",
       "status": "open",
       "closure_class": "unit",
-      "rank_in_class": 1,
-      "risk_score": 9,
+      "rank_in_class": 7,
+      "risk_score": 6,
       "routed_to": null,
       "suspected_product_bug": false,
       "class_rationale": "ShouldHedge and the ExecuteAvailabilityStrategyAsync short-circuit are directly testable with MockCosmosUtil clients; a negative assertion (exactly one send) is deterministic only with a fake sender.",
@@ -1144,7 +1246,38 @@
         "cosmosdb-design-docs:src/content/docs/09-global-distribution.mdx#scoped-multi-write-eligibility",
         "cosmosdb-design-docs:src/content/docs/16-session-tokens.mdx#multi-master-write-path"
       ],
-      "notes": "A regression would send non-idempotent writes to multiple regions (duplicate creates / conflicting writes). Highest risk in this lane."
+      "notes": "A regression would send non-idempotent writes to multiple regions (duplicate creates / conflicting writes). Highest risk in this lane. Risk lowered from 9: the duplicate-write case on single-write accounts is witnessed on the wire on the branch.",
+      "branch_evidence": {
+        "repository": "Azure/azure-cosmos-dotnet-v3",
+        "branch": "kushagrathapar-in-memory-emulator-gap-tests",
+        "commit": "8642d9ee4f75ae744e31696dbf2637d584a12e29",
+        "merged": false,
+        "coverage": "partial",
+        "run_evidence": "E1 (reported): 10 local runs in Debug and 10 in Release passed; no CI receipt. The tests are listed in the branch's InMemoryEmulatorTests/ci-scenarios.json.",
+        "reported_by": "SDK session 8352f34d (In-memory emulator gap tests); assertions re-read for this map at the branch commit",
+        "tests": [
+          {
+            "test_id": "Microsoft.Azure.Cosmos.InMemoryEmulatorTests::Microsoft.Azure.Cosmos.InMemoryEmulatorTests.RegionalWriteRoutingTests.SingleMasterWritesAreNotHedged",
+            "file": "Microsoft.Azure.Cosmos/tests/Microsoft.Azure.Cosmos.InMemoryEmulatorTests/RegionalWriteRoutingTests.cs",
+            "line": 90,
+            "end_line": 155,
+            "kind": "inmemory-emulator",
+            "categories": [
+              "InMemoryEmulator"
+            ],
+            "evidence_level": "V2",
+            "assertion_lines": [
+              118,
+              120,
+              121,
+              149,
+              152
+            ],
+            "assertion_summary": "Single-write account with CrossRegionHedgingStrategy(1 tick, 1 tick, enableMultiWriteRegionHedge: true). Create/Upsert/Replace/Patch/Delete each reach the wire exactly once, all in East (POST, POST, PUT, PATCH, DELETE). A control read with the same strategy hedges to both East and West."
+          }
+        ],
+        "remaining": "Multi-write account with enableMultiWriteRegionHedge=false (writes sent once); non-Document resource types never hedge."
+      }
     },
     {
       "gap_id": "B-SESSION-004-G1",
@@ -1152,7 +1285,7 @@
       "original_severity": "high",
       "status": "open",
       "closure_class": "unit",
-      "rank_in_class": 2,
+      "rank_in_class": 1,
       "risk_score": 8,
       "routed_to": null,
       "suspected_product_bug": false,
@@ -1202,7 +1335,10 @@
         "cosmosdb-design-docs:src/content/docs/16-session-tokens.mdx#partition-splits",
         "cosmosdb-design-docs:src/content/docs/16-session-tokens.mdx#direct-mode"
       ],
-      "notes": "A regression would cause read-your-writes violations after splits only in Direct mode."
+      "notes": "A regression would cause read-your-writes violations after splits only in Direct mode. The in-memory host is Gateway-only and cannot exercise this Direct-path behavior.",
+      "emulator_limitations": [
+        "EMU-GATEWAY-ONLY"
+      ]
     },
     {
       "gap_id": "B-SESSION-006-G1",
@@ -1210,7 +1346,7 @@
       "original_severity": "high",
       "status": "partially-covered",
       "closure_class": "unit",
-      "rank_in_class": 3,
+      "rank_in_class": 2,
       "risk_score": 8,
       "routed_to": null,
       "suspected_product_bug": false,
@@ -1272,8 +1408,8 @@
       "original_severity": "high",
       "status": "open",
       "closure_class": "unit",
-      "rank_in_class": 4,
-      "risk_score": 7,
+      "rank_in_class": 14,
+      "risk_score": 5,
       "routed_to": null,
       "suspected_product_bug": false,
       "class_rationale": "RequestInvokerHandler.ValidateAndSetConsistencyLevelAsync is client-side; MockCosmosUtil already supports accountConsistencyLevel.",
@@ -1338,7 +1474,38 @@
       "concept_refs": [
         "cosmosdb-design-docs:src/content/docs/05-replication-consistency.mdx#consistency-levels--detailed-breakdown"
       ],
-      "notes": "Emulator/in-memory could witness too, but the check is client-only."
+      "notes": "Emulator/in-memory could witness too, but the check is client-only. Risk lowered from 7: the request-Strong and client-Strong rejections are witnessed on the branch.",
+      "branch_evidence": {
+        "repository": "Azure/azure-cosmos-dotnet-v3",
+        "branch": "kushagrathapar-in-memory-emulator-gap-tests",
+        "commit": "8642d9ee4f75ae744e31696dbf2637d584a12e29",
+        "merged": false,
+        "coverage": "partial",
+        "run_evidence": "E1 (reported): 10 local runs in Debug and 10 in Release passed; no CI receipt. The tests are listed in the branch's InMemoryEmulatorTests/ci-scenarios.json.",
+        "reported_by": "SDK session 8352f34d (In-memory emulator gap tests); assertions re-read for this map at the branch commit",
+        "tests": [
+          {
+            "test_id": "Microsoft.Azure.Cosmos.InMemoryEmulatorTests::Microsoft.Azure.Cosmos.InMemoryEmulatorTests.ConsistencyOverrideTests.ConsistencyOverrideIsValidatedAgainstAccount",
+            "file": "Microsoft.Azure.Cosmos/tests/Microsoft.Azure.Cosmos.InMemoryEmulatorTests/ConsistencyOverrideTests.cs",
+            "line": 37,
+            "end_line": 74,
+            "kind": "inmemory-emulator",
+            "categories": [
+              "InMemoryEmulator"
+            ],
+            "evidence_level": "V2",
+            "assertion_lines": [
+              61,
+              63,
+              67,
+              69,
+              70
+            ],
+            "assertion_summary": "Session account rows: request Strong and BoundedStaleness and client Strong -> ArgumentException naming the level, with no item read on the wire. Request Session/ConsistentPrefix/Eventual and client Eventual -> 200, with the level on the wire."
+          }
+        ],
+        "remaining": "Client-level BoundedStaleness on a Session account, and EnableUpgradeConsistencyToLocalQuorum=true allowing a Strong document read."
+      }
     },
     {
       "gap_id": "B-SESSION-009-G1",
@@ -1346,7 +1513,7 @@
       "original_severity": "high",
       "status": "partially-covered",
       "closure_class": "unit",
-      "rank_in_class": 5,
+      "rank_in_class": 3,
       "risk_score": 7,
       "routed_to": null,
       "suspected_product_bug": false,
@@ -1435,7 +1602,7 @@
       "original_severity": "high",
       "status": "open",
       "closure_class": "unit",
-      "rank_in_class": 6,
+      "rank_in_class": 4,
       "risk_score": 7,
       "routed_to": null,
       "suspected_product_bug": false,
@@ -1493,7 +1660,7 @@
       "original_severity": "medium",
       "status": "partially-covered",
       "closure_class": "unit",
-      "rank_in_class": 7,
+      "rank_in_class": 5,
       "risk_score": 7,
       "routed_to": null,
       "suspected_product_bug": false,
@@ -1554,7 +1721,7 @@
       "original_severity": "medium",
       "status": "partially-covered",
       "closure_class": "unit",
-      "rank_in_class": 8,
+      "rank_in_class": 6,
       "risk_score": 7,
       "routed_to": null,
       "suspected_product_bug": false,
@@ -1634,7 +1801,10 @@
         "cosmosdb-design-docs:src/content/docs/09-global-distribution.mdx#scoped-multi-write-eligibility",
         "cosmosdb-design-docs:src/content/docs/09-global-distribution.mdx#evidence-limits-and-historical-chapter"
       ],
-      "notes": "Also fix RetryHandlerNoRetryOnWriteForbidden (shared vacuous helper with GAP-RETRY-005-a)."
+      "notes": "Also fix RetryHandlerNoRetryOnWriteForbidden (shared vacuous helper with GAP-RETRY-005-a). The in-memory host has no region offline or failover routes, so this stays a unit test.",
+      "emulator_limitations": [
+        "EMU-NO-FAILOVER"
+      ]
     },
     {
       "gap_id": "B-014-G1",
@@ -1642,7 +1812,7 @@
       "original_severity": "medium",
       "status": "partially-covered",
       "closure_class": "unit",
-      "rank_in_class": 9,
+      "rank_in_class": 8,
       "risk_score": 6,
       "routed_to": null,
       "suspected_product_bug": false,
@@ -1703,7 +1873,7 @@
       "original_severity": "medium",
       "status": "open",
       "closure_class": "unit",
-      "rank_in_class": 10,
+      "rank_in_class": 9,
       "risk_score": 6,
       "routed_to": null,
       "suspected_product_bug": false,
@@ -1753,7 +1923,10 @@
         "cosmosdb-design-docs:src/content/docs/16-session-tokens.mdx#direct-mode",
         "cosmosdb-design-docs:src/content/docs/16-session-tokens.mdx#partition-splits"
       ],
-      "notes": "grep found no test referencing SetPartitionLocalSessionToken or GetLocalSessionToken."
+      "notes": "grep found no test referencing SetPartitionLocalSessionToken or GetLocalSessionToken. The in-memory host is Gateway-only and cannot exercise this Direct-path behavior.",
+      "emulator_limitations": [
+        "EMU-GATEWAY-ONLY"
+      ]
     },
     {
       "gap_id": "B-SESSION-010-G2",
@@ -1761,7 +1934,7 @@
       "original_severity": "medium",
       "status": "partially-covered",
       "closure_class": "unit",
-      "rank_in_class": 11,
+      "rank_in_class": 10,
       "risk_score": 6,
       "routed_to": null,
       "suspected_product_bug": false,
@@ -1856,7 +2029,7 @@
       "original_severity": "medium",
       "status": "open",
       "closure_class": "unit",
-      "rank_in_class": 12,
+      "rank_in_class": 11,
       "risk_score": 6,
       "routed_to": null,
       "suspected_product_bug": false,
@@ -1924,7 +2097,7 @@
       "original_severity": "medium",
       "status": "partially-covered",
       "closure_class": "unit",
-      "rank_in_class": 13,
+      "rank_in_class": 12,
       "risk_score": 6,
       "routed_to": null,
       "suspected_product_bug": false,
@@ -2021,9 +2194,9 @@
       "gap_id": "G-OPTIONS-006-02",
       "behavior_id": "B-OPTIONS-006",
       "original_severity": "medium",
-      "status": "partially-covered",
+      "status": "closed-on-branch",
       "closure_class": "unit",
-      "rank_in_class": 14,
+      "rank_in_class": null,
       "risk_score": 6,
       "routed_to": null,
       "suspected_product_bug": false,
@@ -2072,7 +2245,37 @@
       "concept_refs": [
         "cosmosdb-design-docs:src/content/docs/05-replication-consistency.mdx#consistency-levels--detailed-breakdown"
       ],
-      "notes": "Strong on a Session account is allowed only for document reads when EnableUpgradeConsistencyToLocalQuorum is true; add a row pinning that exception. HandlerTests has an ArgumentException test for LastCommittedSingleWriteRegion on multi-master (around line 1350) but none for ConsistencyLevel."
+      "notes": "Strong on a Session account is allowed only for document reads when EnableUpgradeConsistencyToLocalQuorum is true; add a row pinning that exception. HandlerTests has an ArgumentException test for LastCommittedSingleWriteRegion on multi-master (around line 1350) but none for ConsistencyLevel. Branch test checks the message names Strong but not Session; add that if the exact InvalidConsistencyLevel text matters.",
+      "branch_evidence": {
+        "repository": "Azure/azure-cosmos-dotnet-v3",
+        "branch": "kushagrathapar-in-memory-emulator-gap-tests",
+        "commit": "8642d9ee4f75ae744e31696dbf2637d584a12e29",
+        "merged": false,
+        "coverage": "full",
+        "run_evidence": "E1 (reported): 10 local runs in Debug and 10 in Release passed; no CI receipt. The tests are listed in the branch's InMemoryEmulatorTests/ci-scenarios.json.",
+        "reported_by": "SDK session 8352f34d (In-memory emulator gap tests); assertions re-read for this map at the branch commit",
+        "tests": [
+          {
+            "test_id": "Microsoft.Azure.Cosmos.InMemoryEmulatorTests::Microsoft.Azure.Cosmos.InMemoryEmulatorTests.ConsistencyOverrideTests.ConsistencyOverrideIsValidatedAgainstAccount",
+            "file": "Microsoft.Azure.Cosmos/tests/Microsoft.Azure.Cosmos.InMemoryEmulatorTests/ConsistencyOverrideTests.cs",
+            "line": 37,
+            "end_line": 74,
+            "kind": "inmemory-emulator",
+            "categories": [
+              "InMemoryEmulator"
+            ],
+            "evidence_level": "V2",
+            "assertion_lines": [
+              61,
+              63,
+              67,
+              69,
+              70
+            ],
+            "assertion_summary": "Session account. Request Strong -> ArgumentException whose message contains Strong, and zero item reads on the wire (the request is never sent). Request Eventual -> 200, with Eventual on the wire."
+          }
+        ]
+      }
     },
     {
       "gap_id": "GAP-RETRY-001-a",
@@ -2080,8 +2283,8 @@
       "original_severity": "medium",
       "status": "partially-covered",
       "closure_class": "unit",
-      "rank_in_class": 15,
-      "risk_score": 6,
+      "rank_in_class": 24,
+      "risk_score": 4,
       "routed_to": null,
       "suspected_product_bug": false,
       "class_rationale": "Exact send counts under sustained 429 require a deterministic fake transport; a CosmosClient with a Gateway-mode HttpClientFactory/handler fake drives RetryHandler->ClientRetryPolicy->ResourceThrottleRetryPolicy end to end from CosmosClientOptions.",
@@ -2212,7 +2415,59 @@
         "cosmosdb-design-docs:src/content/docs/17-status-codes-and-sdk-retries.mdx#429-evaluate-the-wait-budget",
         "cosmosdb-design-docs:src/content/docs/11-request-units-throttling.mdx#diagnose-demand-allocation-and-outcomes-separately"
       ],
-      "notes": "DocumentClientUnitTests lives in the EmulatorTests project but is a mock-only test. Line numbers for helper asserts read from the file at the pinned SHA."
+      "notes": "DocumentClientUnitTests lives in the EmulatorTests project but is a mock-only test. Line numbers for helper asserts read from the file at the pinned SHA. Risk lowered from 6: N=0, zero-wait and one-retry-per-429 are witnessed on the wire on the branch.",
+      "branch_evidence": {
+        "repository": "Azure/azure-cosmos-dotnet-v3",
+        "branch": "kushagrathapar-in-memory-emulator-gap-tests",
+        "commit": "8642d9ee4f75ae744e31696dbf2637d584a12e29",
+        "merged": false,
+        "coverage": "partial",
+        "run_evidence": "E1 (reported): 10 local runs in Debug and 10 in Release passed; no CI receipt. The tests are listed in the branch's InMemoryEmulatorTests/ci-scenarios.json.",
+        "reported_by": "SDK session 8352f34d (In-memory emulator gap tests); assertions re-read for this map at the branch commit",
+        "tests": [
+          {
+            "test_id": "Microsoft.Azure.Cosmos.InMemoryEmulatorTests::Microsoft.Azure.Cosmos.InMemoryEmulatorTests.ThrottlingRetryTests.RateLimitedWriteSurfacesWhenRetriesAreDisabled",
+            "file": "Microsoft.Azure.Cosmos/tests/Microsoft.Azure.Cosmos.InMemoryEmulatorTests/ThrottlingRetryTests.cs",
+            "line": 39,
+            "end_line": 77,
+            "kind": "inmemory-emulator",
+            "categories": [
+              "InMemoryEmulator"
+            ],
+            "evidence_level": "V2",
+            "assertion_lines": [
+              67,
+              68,
+              69,
+              70,
+              73,
+              74,
+              75
+            ],
+            "assertion_summary": "Host 429/3200 budget. MaxRetryAttempts=0, or MaxRetryWaitTime=0 with 9 attempts -> the first 429 surfaces as CosmosException 429/3200 with RetryAfter > 0, and wire POSTs equal SDK calls (no retry)."
+          },
+          {
+            "test_id": "Microsoft.Azure.Cosmos.InMemoryEmulatorTests::Microsoft.Azure.Cosmos.InMemoryEmulatorTests.ThrottlingRetryTests.RateLimitedWritesAreRetriedAfterHostDelay",
+            "file": "Microsoft.Azure.Cosmos/tests/Microsoft.Azure.Cosmos.InMemoryEmulatorTests/ThrottlingRetryTests.cs",
+            "line": 79,
+            "end_line": 109,
+            "kind": "inmemory-emulator",
+            "categories": [
+              "InMemoryEmulator"
+            ],
+            "evidence_level": "V2",
+            "assertion_lines": [
+              96,
+              103,
+              104,
+              105,
+              106
+            ],
+            "assertion_summary": "MaxRetryAttempts=9, MaxRetryWaitTime=20s -> 120 creates all succeed; every wire 429 is 3200 and is followed by exactly one retry (POSTs = writes + 429s)."
+          }
+        ],
+        "remaining": "Exactly N+1 sends then 429 for N>0 under sustained throttling, and the cutoff once cumulative RetryAfter would exceed a non-zero MaxRetryWaitTime."
+      }
     },
     {
       "gap_id": "G-CF-010-1",
@@ -2220,7 +2475,7 @@
       "original_severity": "low",
       "status": "partially-covered",
       "closure_class": "unit",
-      "rank_in_class": 16,
+      "rank_in_class": 13,
       "risk_score": 6,
       "routed_to": null,
       "suspected_product_bug": false,
@@ -2338,7 +2593,7 @@
       "original_severity": "medium",
       "status": "open",
       "closure_class": "unit",
-      "rank_in_class": 17,
+      "rank_in_class": 15,
       "risk_score": 5,
       "routed_to": null,
       "suspected_product_bug": false,
@@ -2373,7 +2628,7 @@
       "original_severity": "medium",
       "status": "partially-covered",
       "closure_class": "unit",
-      "rank_in_class": 18,
+      "rank_in_class": 16,
       "risk_score": 5,
       "routed_to": null,
       "suspected_product_bug": false,
@@ -2435,7 +2690,7 @@
       "original_severity": "medium",
       "status": "partially-covered",
       "closure_class": "unit",
-      "rank_in_class": 19,
+      "rank_in_class": 17,
       "risk_score": 5,
       "routed_to": null,
       "suspected_product_bug": false,
@@ -2516,7 +2771,7 @@
       "original_severity": "medium",
       "status": "partially-covered",
       "closure_class": "unit",
-      "rank_in_class": 20,
+      "rank_in_class": 18,
       "risk_score": 5,
       "routed_to": null,
       "suspected_product_bug": false,
@@ -2595,7 +2850,7 @@
       "original_severity": "medium",
       "status": "partially-covered",
       "closure_class": "unit",
-      "rank_in_class": 21,
+      "rank_in_class": 19,
       "risk_score": 5,
       "routed_to": null,
       "suspected_product_bug": false,
@@ -2673,7 +2928,7 @@
       "original_severity": "medium",
       "status": "partially-covered",
       "closure_class": "unit",
-      "rank_in_class": 22,
+      "rank_in_class": 20,
       "risk_score": 5,
       "routed_to": null,
       "suspected_product_bug": false,
@@ -2748,7 +3003,7 @@
       "original_severity": "medium",
       "status": "partially-covered",
       "closure_class": "unit",
-      "rank_in_class": 23,
+      "rank_in_class": 21,
       "risk_score": 5,
       "routed_to": null,
       "suspected_product_bug": false,
@@ -2810,7 +3065,10 @@
       "concept_refs": [
         "cosmosdb-design-docs:src/content/docs/09-global-distribution.mdx#scoped-multi-write-eligibility"
       ],
-      "notes": "LocationCache uses DateTime.UtcNow directly (no clock injection), so a deterministic test needs either a small real expiry with polling or a product seam for time."
+      "notes": "LocationCache uses DateTime.UtcNow directly (no clock injection), so a deterministic test needs either a small real expiry with polling or a product seam for time. The in-memory host has no region offline or failover routes, so this stays a unit test.",
+      "emulator_limitations": [
+        "EMU-NO-FAILOVER"
+      ]
     },
     {
       "gap_id": "GAP-RETRY-002-a",
@@ -2818,7 +3076,7 @@
       "original_severity": "medium",
       "status": "partially-covered",
       "closure_class": "unit",
-      "rank_in_class": 24,
+      "rank_in_class": 22,
       "risk_score": 5,
       "routed_to": null,
       "suspected_product_bug": false,
@@ -2915,7 +3173,10 @@
         "cosmosdb-design-docs:src/content/docs/17-status-codes-and-sdk-retries.mdx#410-identify-the-policy-layer",
         "cosmosdb-design-docs:src/content/docs/09-global-distribution.mdx#scoped-multi-write-eligibility"
       ],
-      "notes": "Assertion lines for the emulator metadata test approximate (Assert.AreEqual OK in loop, hit-count assert in finally)."
+      "notes": "Assertion lines for the emulator metadata test approximate (Assert.AreEqual OK in loop, hit-count assert in finally). The in-memory host has no region offline or failover routes, so this stays a unit test.",
+      "emulator_limitations": [
+        "EMU-NO-FAILOVER"
+      ]
     },
     {
       "gap_id": "GAP-RETRY-006-a",
@@ -2923,7 +3184,7 @@
       "original_severity": "medium",
       "status": "partially-covered",
       "closure_class": "unit",
-      "rank_in_class": 25,
+      "rank_in_class": 23,
       "risk_score": 5,
       "routed_to": null,
       "suspected_product_bug": false,
@@ -2986,8 +3247,8 @@
       "original_severity": "medium",
       "status": "partially-covered",
       "closure_class": "unit",
-      "rank_in_class": 26,
-      "risk_score": 4,
+      "rank_in_class": 27,
+      "risk_score": 3,
       "routed_to": null,
       "suspected_product_bug": false,
       "class_rationale": "Pure function ValidationHelpers.IsValidConsistencyLevelOverwrite; table-driven test.",
@@ -3037,7 +3298,38 @@
       "concept_refs": [
         "cosmosdb-design-docs:src/content/docs/05-replication-consistency.mdx#consistency-levels--detailed-breakdown"
       ],
-      "notes": "Note: current source allows Session desired on Eventual/ConsistentPrefix accounts (stronger than account); the table must lock in that existing behavior and flag it for review."
+      "notes": "Note: current source allows Session desired on Eventual/ConsistentPrefix accounts (stronger than account); the table must lock in that existing behavior and flag it for review.",
+      "branch_evidence": {
+        "repository": "Azure/azure-cosmos-dotnet-v3",
+        "branch": "kushagrathapar-in-memory-emulator-gap-tests",
+        "commit": "8642d9ee4f75ae744e31696dbf2637d584a12e29",
+        "merged": false,
+        "coverage": "partial",
+        "run_evidence": "E1 (reported): 10 local runs in Debug and 10 in Release passed; no CI receipt. The tests are listed in the branch's InMemoryEmulatorTests/ci-scenarios.json.",
+        "reported_by": "SDK session 8352f34d (In-memory emulator gap tests); assertions re-read for this map at the branch commit",
+        "tests": [
+          {
+            "test_id": "Microsoft.Azure.Cosmos.InMemoryEmulatorTests::Microsoft.Azure.Cosmos.InMemoryEmulatorTests.ConsistencyOverrideTests.ConsistencyOverrideIsValidatedAgainstAccount",
+            "file": "Microsoft.Azure.Cosmos/tests/Microsoft.Azure.Cosmos.InMemoryEmulatorTests/ConsistencyOverrideTests.cs",
+            "line": 37,
+            "end_line": 74,
+            "kind": "inmemory-emulator",
+            "categories": [
+              "InMemoryEmulator"
+            ],
+            "evidence_level": "V2",
+            "assertion_lines": [
+              61,
+              63,
+              67,
+              69,
+              70
+            ],
+            "assertion_summary": "Session account rows: request Strong and BoundedStaleness and client Strong -> ArgumentException naming the level, with no item read on the wire. Request Session/ConsistentPrefix/Eventual and client Eventual -> 200, with the level on the wire."
+          }
+        ],
+        "remaining": "Rows for Strong, BoundedStaleness, ConsistentPrefix and Eventual accounts. The in-memory host fixture is a Session account, so those rows remain unit-test work."
+      }
     },
     {
       "gap_id": "GAP-AVAIL-001-a",
@@ -3045,7 +3337,7 @@
       "original_severity": "medium",
       "status": "partially-covered",
       "closure_class": "unit",
-      "rank_in_class": 27,
+      "rank_in_class": 25,
       "risk_score": 4,
       "routed_to": null,
       "suspected_product_bug": false,
@@ -3121,7 +3413,7 @@
       "original_severity": "low",
       "status": "partially-covered",
       "closure_class": "unit",
-      "rank_in_class": 28,
+      "rank_in_class": 26,
       "risk_score": 4,
       "routed_to": null,
       "suspected_product_bug": false,
@@ -3190,7 +3482,7 @@
       "original_severity": "low",
       "status": "partially-covered",
       "closure_class": "unit",
-      "rank_in_class": 29,
+      "rank_in_class": 28,
       "risk_score": 3,
       "routed_to": null,
       "suspected_product_bug": false,
@@ -3242,7 +3534,10 @@
       "concept_refs": [
         "cosmosdb-design-docs:src/content/docs/16-session-tokens.mdx#merge-depends-on-version-and-configuration"
       ],
-      "notes": "Static readonly field caching makes in-process testing impossible after first type use; existing reflection tests would interfere unless isolated."
+      "notes": "Static readonly field caching makes in-process testing impossible after first type use; existing reflection tests would interfere unless isolated. The in-memory host is Gateway-only and cannot exercise this Direct-path behavior.",
+      "emulator_limitations": [
+        "EMU-GATEWAY-ONLY"
+      ]
     },
     {
       "gap_id": "G-CF-004-1",
@@ -3250,7 +3545,7 @@
       "original_severity": "low",
       "status": "open",
       "closure_class": "unit",
-      "rank_in_class": 30,
+      "rank_in_class": 29,
       "risk_score": 3,
       "routed_to": null,
       "suspected_product_bug": false,
@@ -3335,7 +3630,7 @@
       "original_severity": "low",
       "status": "partially-covered",
       "closure_class": "unit",
-      "rank_in_class": 31,
+      "rank_in_class": 30,
       "risk_score": 3,
       "routed_to": null,
       "suspected_product_bug": false,
@@ -3383,7 +3678,7 @@
       "original_severity": "low",
       "status": "partially-covered",
       "closure_class": "unit",
-      "rank_in_class": 32,
+      "rank_in_class": 31,
       "risk_score": 3,
       "routed_to": null,
       "suspected_product_bug": false,
@@ -3459,7 +3754,7 @@
       "original_severity": "low",
       "status": "partially-covered",
       "closure_class": "unit",
-      "rank_in_class": 33,
+      "rank_in_class": 32,
       "risk_score": 3,
       "routed_to": null,
       "suspected_product_bug": false,
@@ -3527,7 +3822,7 @@
       "original_severity": "low",
       "status": "partially-covered",
       "closure_class": "unit",
-      "rank_in_class": 34,
+      "rank_in_class": 33,
       "risk_score": 3,
       "routed_to": null,
       "suspected_product_bug": false,
@@ -3630,7 +3925,7 @@
       "original_severity": "low",
       "status": "open",
       "closure_class": "unit",
-      "rank_in_class": 35,
+      "rank_in_class": 34,
       "risk_score": 3,
       "routed_to": null,
       "suspected_product_bug": false,
@@ -3682,7 +3977,7 @@
       "original_severity": "low",
       "status": "partially-covered",
       "closure_class": "unit",
-      "rank_in_class": 36,
+      "rank_in_class": 35,
       "risk_score": 3,
       "routed_to": null,
       "suspected_product_bug": false,
@@ -3732,7 +4027,10 @@
         "cosmosdb-design-docs:src/content/docs/16-session-tokens.mdx#multi-master-write-path",
         "cosmosdb-design-docs:src/content/docs/16-session-tokens.mdx#the-cross-region-replication-problem-and-region-scoped-session-capturing"
       ],
-      "notes": "Same helper makes RetryHandlerNoRetryOnAuthError, ...OnWriteForbidden and ...OnDatabaseAccountNotFound vacuous."
+      "notes": "Same helper makes RetryHandlerNoRetryOnAuthError, ...OnWriteForbidden and ...OnDatabaseAccountNotFound vacuous. The in-memory host is Gateway-only and cannot exercise this Direct-path behavior.",
+      "emulator_limitations": [
+        "EMU-GATEWAY-ONLY"
+      ]
     },
     {
       "gap_id": "G-B001-01",
@@ -3740,7 +4038,7 @@
       "original_severity": "low",
       "status": "partially-covered",
       "closure_class": "unit",
-      "rank_in_class": 37,
+      "rank_in_class": 36,
       "risk_score": 2,
       "routed_to": null,
       "suspected_product_bug": false,
@@ -3826,7 +4124,7 @@
       "original_severity": "low",
       "status": "open",
       "closure_class": "unit",
-      "rank_in_class": 38,
+      "rank_in_class": 37,
       "risk_score": 2,
       "routed_to": null,
       "suspected_product_bug": false,
@@ -3917,7 +4215,7 @@
       "original_severity": "low",
       "status": "open",
       "closure_class": "unit",
-      "rank_in_class": 39,
+      "rank_in_class": 38,
       "risk_score": 2,
       "routed_to": null,
       "suspected_product_bug": false,
@@ -3963,7 +4261,7 @@
       "original_severity": "low",
       "status": "partially-covered",
       "closure_class": "unit",
-      "rank_in_class": 40,
+      "rank_in_class": 39,
       "risk_score": 2,
       "routed_to": null,
       "suspected_product_bug": false,
@@ -4025,7 +4323,7 @@
       "original_severity": "low",
       "status": "partially-covered",
       "closure_class": "unit",
-      "rank_in_class": 41,
+      "rank_in_class": 40,
       "risk_score": 2,
       "routed_to": null,
       "suspected_product_bug": false,
@@ -4098,7 +4396,7 @@
       "original_severity": "low",
       "status": "partially-covered",
       "closure_class": "unit",
-      "rank_in_class": 42,
+      "rank_in_class": 41,
       "risk_score": 2,
       "routed_to": null,
       "suspected_product_bug": false,
@@ -4171,7 +4469,7 @@
       "original_severity": "low",
       "status": "partially-covered",
       "closure_class": "unit",
-      "rank_in_class": 43,
+      "rank_in_class": 42,
       "risk_score": 2,
       "routed_to": null,
       "suspected_product_bug": false,
@@ -4250,7 +4548,7 @@
       "original_severity": "low",
       "status": "partially-covered",
       "closure_class": "unit",
-      "rank_in_class": 44,
+      "rank_in_class": 43,
       "risk_score": 2,
       "routed_to": null,
       "suspected_product_bug": false,
@@ -4314,7 +4612,7 @@
       "original_severity": "low",
       "status": "partially-covered",
       "closure_class": "unit",
-      "rank_in_class": 45,
+      "rank_in_class": 44,
       "risk_score": 2,
       "routed_to": null,
       "suspected_product_bug": false,
@@ -4360,7 +4658,7 @@
       "original_severity": "low",
       "status": "open",
       "closure_class": "unit",
-      "rank_in_class": 46,
+      "rank_in_class": 45,
       "risk_score": 2,
       "routed_to": null,
       "suspected_product_bug": false,
@@ -4406,7 +4704,7 @@
       "original_severity": "low",
       "status": "partially-covered",
       "closure_class": "unit",
-      "rank_in_class": 47,
+      "rank_in_class": 46,
       "risk_score": 1,
       "routed_to": null,
       "suspected_product_bug": false,
@@ -4475,7 +4773,10 @@
       "concept_refs": [
         "cosmosdb-design-docs:src/content/docs/17-status-codes-and-sdk-retries.mdx#410-identify-the-policy-layer"
       ],
-      "notes": "Helper asserts live inside a lambda in the helper (assert lines 1896, 1915, 1919); considered V2 because the helper directly checks endpoint and attempt count for each cell."
+      "notes": "Helper asserts live inside a lambda in the helper (assert lines 1896, 1915, 1919); considered V2 because the helper directly checks endpoint and attempt count for each cell. The in-memory host is Gateway-only and cannot exercise this Direct-path behavior.",
+      "emulator_limitations": [
+        "EMU-GATEWAY-ONLY"
+      ]
     },
     {
       "gap_id": "B-SESSION-004-G2",
@@ -4850,7 +5151,49 @@
       "concept_refs": [
         "cosmosdb-design-docs:src/content/docs/09-global-distribution.mdx#evidence-limits-and-historical-chapter"
       ],
-      "notes": "No evidence the exclusion is a bug; it looks deliberate (abstract member itself is #if !INTERNAL)."
+      "notes": "No evidence the exclusion is a bug; it looks deliberate (abstract member itself is #if !INTERNAL). The in-memory host is Gateway-only and cannot exercise this Direct-path behavior.",
+      "emulator_limitations": [
+        "EMU-GATEWAY-ONLY"
+      ]
+    }
+  ],
+  "emulator_limitations": [
+    {
+      "id": "EMU-RID-METADATA-404",
+      "host_commit": "13b9707",
+      "kind": "missing-capability",
+      "description": "The pinned host returns 404 for RID-addressed metadata reads, including /dbs/{rid}/colls/{rid}/pkranges and collection reads by RID.",
+      "impact": "The SDK's Gateway routing map can't resolve EPK-scoped ranges or session tokens. A plain change feed from Beginning fails on page 1 with 'Stale cache for rid', and Gateway requests never carry a session token. In-memory change-feed and session-token assertions are therefore not faithful: a session-token test would pass without testing anything.",
+      "unblock": "Add RID-addressed reads for collections and pkranges to the emulator host, then re-pin the host.",
+      "source": "Reported by SDK session 8352f34d. Corroborated by the InMemoryEmulatorTests README at SDK 8642d9ee ('This pin returns 404 for RID-addressed pkranges'). Host source not inspected by this map."
+    },
+    {
+      "id": "EMU-NO-FAILOVER",
+      "host_commit": "13b9707",
+      "kind": "missing-capability",
+      "description": "The host has no control routes to take a region offline or fail over the write region.",
+      "impact": "Region-outage retries, failover and preferred-region fallback can't be exercised in memory.",
+      "unblock": "Add region offline/online and write-region failover control routes to the host.",
+      "source": "Reported by SDK session 8352f34d."
+    },
+    {
+      "id": "EMU-GATEWAY-ONLY",
+      "host_commit": "13b9707",
+      "kind": "missing-capability",
+      "description": "The host serves Gateway (HTTP) mode only; there is no Direct (RNTBD/TCP) endpoint.",
+      "impact": "Behavior on the Direct path (TransportClient, replica session-token handling, Direct-only retry and hub-region caching) can't be tested in memory.",
+      "unblock": "None planned; use unit tests with a mock TransportClient or the Windows emulator in Direct mode.",
+      "source": "Reported by SDK session 8352f34d; consistent with closure_classes.inmemory ('No Direct TCP')."
+    },
+    {
+      "id": "EMU-SM-SESSION-REGION-ID",
+      "host_commit": "13b9707",
+      "kind": "fidelity",
+      "description": "On single-write accounts the host stamps the serving region's id into the session token, so a read-region token differs from the write-region token at the same version.",
+      "impact": "A client that writes in East and reads in West merges the two tokens, and VectorSessionToken.Merge throws. Cross-region read-your-writes on one client can't be tested faithfully on a single-write account.",
+      "unblock": "Make the host's single-write session tokens region-consistent with the service, then re-pin the host.",
+      "workaround": "Read from the second region with a separate client (RegionalWriteRoutingTests.SingleMasterWriteIgnoresExcludeRegions).",
+      "source": "Reported by SDK session 8352f34d. Corroborated by the InMemoryEmulatorTests README and the test comment at SDK 8642d9ee. Host source not inspected by this map."
     }
   ]
 }

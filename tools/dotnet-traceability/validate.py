@@ -131,12 +131,30 @@ def check_gap_classification(m: dict, r: Report, inv: dict | None = None) -> Non
                 for b in lane["behaviors"] for g in b.get("gaps", [])}
     seen: set[str] = set()
     ranks: dict[str, list[int]] = {}
+    limitations = {e["id"] for e in gc.get("emulator_limitations", [])}
     for g in gc.get("gaps", []):
         gid = g.get("gap_id", "?")
         if gid in seen:
             r.error(f"{gid}: classified twice")
         seen.add(gid)
         cls, status = g.get("closure_class"), g.get("status")
+        be = g.get("branch_evidence")
+        if be:
+            if be.get("commit") == pin:
+                r.error(f"{gid}: branch_evidence commit equals the pin; record pin tests in existing_tests")
+            if be.get("coverage") == "partial" and not be.get("remaining"):
+                r.error(f"{gid}: partial branch_evidence needs remaining")
+            if be.get("coverage") in {"full", "corroborating"} and not any(
+                    t.get("evidence_level") == "V2" for t in be.get("tests", [])):
+                r.error(f"{gid}: {be.get('coverage')} branch_evidence needs a V2 test")
+        if status == "closed-on-branch":
+            if not be or be.get("coverage") != "full" or be.get("merged"):
+                r.error(f"{gid}: closed-on-branch needs unmerged branch_evidence with coverage full")
+            if g.get("rank_in_class") is not None:
+                r.error(f"{gid}: closed-on-branch gaps have rank_in_class null")
+        for lid in g.get("emulator_limitations", []):
+            if lid not in limitations:
+                r.error(f"{gid}: unknown emulator limitation {lid}")
         if status == "closed":
             if gid in recorded:
                 r.error(f"{gid}: closed gap must be removed from behaviors/*.json gaps")
@@ -161,13 +179,15 @@ def check_gap_classification(m: dict, r: Report, inv: dict | None = None) -> Non
                 r.error(f"{gid}: open {cls} gap needs proposed_test")
             if status == "partially-covered" and not g.get("existing_tests"):
                 r.error(f"{gid}: partially-covered needs existing_tests")
-        if cls in {"inmemory", "unit"}:
+        if cls in {"inmemory", "unit"} and status != "closed-on-branch":
             if not isinstance(g.get("rank_in_class"), int):
                 r.error(f"{gid}: {cls} gap needs rank_in_class")
             else:
                 ranks.setdefault(cls, []).append(g["rank_in_class"])
         elif g.get("rank_in_class") is not None:
             r.error(f"{gid}: rank_in_class only applies to inmemory/unit")
+        if cls == "inmemory" and g.get("emulator_limitations"):
+            r.error(f"{gid}: inmemory gap is blocked by {g['emulator_limitations']}; reclassify it")
         if cls == "inmemory" and not g.get("required_host_capabilities"):
             r.error(f"{gid}: inmemory gap needs required_host_capabilities")
         if cls == "real-emulator-or-live" and not g.get("blocked_by"):
