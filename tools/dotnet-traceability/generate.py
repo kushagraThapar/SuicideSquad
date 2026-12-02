@@ -189,10 +189,12 @@ def gap_summary(gcls: dict, limitations: list | None = None) -> list[str]:
             out.append(f"| {g['gap_id']} | {g['status']} | {be['coverage']} | {tests} | {be.get('remaining') or '-'} |")
     if limitations:
         out += ["", "### In-memory emulator limitations", "",
-                "| Id | Host | Kind | Limitation | Gaps |", "|---|---|---|---|---|"]
+                "| Id | Host | Kind | Limitation | Fixed on branch | Gaps |", "|---|---|---|---|---|---|"]
         for e in limitations:
             ids = sorted(g["gap_id"] for g in gcls.values() if e["id"] in g.get("emulator_limitations", []))
-            out.append(f"| {e['id']} | {e['host_commit']} | {e['kind']} | {e['description']} | {', '.join(ids) or '-'} |")
+            fx = e.get("fixed_on_branch")
+            fixed = f"{fx['commit'][:8]} ({'merged' if fx['merged'] else 'unmerged'})" if fx else "-"
+            out.append(f"| {e['id']} | {e['host_commit']} | {e['kind']} | {e['description']} | {fixed} | {', '.join(ids) or '-'} |")
     return out
 
 

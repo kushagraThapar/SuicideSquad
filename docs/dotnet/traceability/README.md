@@ -202,9 +202,10 @@ They are at the current pin, after the two gap closures below.
 
 ## Gap classification
 
-[gaps/gap-classification.json](gaps/gap-classification.json) records all 143
-gaps at the pin: 64 from the first slice and 79 from the five-lane extension
-(query 17, batch/bulk 18, Direct 16, partitioning/caches 12, diagnostics 16). For each gap, lane agents searched the whole SDK
+[gaps/gap-classification.json](gaps/gap-classification.json) records all 145
+gaps at the pin: 64 from the first slice, 79 from the five-lane extension
+(query 17, batch/bulk 18, Direct 16, partitioning/caches 12, diagnostics 16)
+and 2 later product-decision gaps (G-QUERY-001-3, G-CF-002-3). For each gap, lane agents searched the whole SDK
 test tree, including the in-memory emulator tests, and recorded existing tests
 with the same evidence ladder. Test ids and locations were then normalised to
 the inventory, and 47 off-by-one assertion lines were snapped to the adjacent
@@ -213,17 +214,17 @@ assert. Each open gap gets the cheapest closure class that can fully close it:
 | Class | Meaning | Open gaps |
 |---|---|---|
 | (a) `inmemory` | Test in `Microsoft.Azure.Cosmos.InMemoryEmulatorTests` using only host capabilities at the pin (Gateway mode, split/merge, multi-region, replication pause/resume, throttling, consistency) | 5 (4 partially covered) |
-| (b) `unit` | Unit test with mocks or fakes in `Microsoft.Azure.Cosmos.Tests` | 103 (68 partially covered) |
-| (c) `real-emulator-or-live` | Windows emulator, Direct mode, live or multi-region account; also gaps the in-memory host cannot reach yet | 20 (14 partially covered) |
-| (d) `product-decision` | Expected behavior undecided, or a suspected product bug | 11 (2 suspected bugs) |
+| (b) `unit` | Unit test with mocks or fakes in `Microsoft.Azure.Cosmos.Tests` | 87 (59 partially covered) |
+| (c) `real-emulator-or-live` | Windows emulator, Direct mode, live or multi-region account; also gaps the in-memory host cannot reach yet | 14 (10 partially covered) |
+| (d) `product-decision` | Expected behavior undecided, or a suspected product bug | 13 (3 suspected bugs) |
 
 Two gaps were closed by existing tests, spot-checked against the source:
 GAP-REGION-001-a (`LocationCacheTests.VerifyRegionExcludedTest`, single-master
 write rows) and G-CF-007E-1
 (`ChangeFeedIteratorCore_OnRetriableCosmosException_HasMoreResults`).
 
-Two more gaps are `closed-on-branch` (see below), so
-2 + 2 + 5 + 103 + 20 + 11 = 143.
+24 more gaps are `closed-on-branch` (see below), so
+2 + 24 + 5 + 87 + 14 + 13 = 145.
 
 `inmemory` and `unit` gaps that still need work carry `rank_in_class` (risk
 score, then severity, then id) across all lanes. The extension re-ranked the
@@ -253,7 +254,35 @@ the branch commit:
   GAP-RETRY-001-a, B-SESSION-008-G1, B-SESSION-008-G2.
 - Corroborating only: GAP-REGION-001-a was already closed at the pin.
 
-When the branch merges, re-pin, move these tests into `behaviors/*.json`, and
+Later evidence, also re-read at assertion level (a coordinator's relayed
+closure claim never overrides that re-read):
+
+- Emulator-test branch head `327a3c7e7e1ec59030ea0a1ffa43151124c68796`
+  (host pinned to emulator fork 74ce3c84): full coverage, `closed-on-branch`
+  as class `inmemory`, for G-CF-002-1, G-CF-001-2 (`ChangeFeedSplitTests`),
+  G-CF-007-1, G-CF-007-2, G-CF-008-1 (`ChangeFeedContinuationTests`) and
+  B-SESSION-005-G1 (`SessionIsolationTests`, with negative controls proving
+  tokens are sent). These depend on the fork host until its fixes land upstream.
+- Unit branch `kushagrathapar-dotnet-unit-gap-tests` at
+  `4540869a9a1b2c4806ab8064ab0baf79a3bc6e2a`: full coverage for 16 gaps
+  (G-DIRECT-001-1, G-DIRECT-005-1, G-DIRECT-011-1, G-QUERY-003-1,
+  G-QUERY-004-1, G-PART-013-1, G-BATCH-009-1, G-DIAG-009-1, B-SESSION-004-G1,
+  B-SESSION-006-G1, B-SESSION-008-G2, B-SESSION-009-G1, B-SESSION-010-G1,
+  G-OPTIONS-006-01, GAP-AVAIL-002-a, GAP-RETRY-001-a). Where earlier emulator
+  evidence existed, it is kept in notes. Partial: B-SESSION-008-G1 (request-level
+  Strong rejection is only on the emulator branch), GAP-RETRY-004-a (asserts
+  `>= 1` account refresh, not exactly one), G-PART-013-2 (one copy-paste test
+  still defective). Not covered: B-SESSION-010-G2; B-SESSION-004-G2 stays a
+  product decision (the branch locks in the current merged token only).
+- Caveat: the query drain tests use an unseeded `new Random()`.
+- `observations` in the JSON records behaviors the tests lock in that are not
+  bugs: request `QueryTextMode` overrides the client setting (non-nullable);
+  `StoreReader` with `requiresValidLsn=false` counts Gone toward quorum; bulk
+  congestion drops by min(5, degree/2); Session, Eventual and ConsistentPrefix
+  accept each other's levels. `branch_test_fixes` records test-defect fixes on
+  the unit branch.
+
+When a branch merges, re-pin, move its tests into `behaviors/*.json`, and
 recheck each gap's status.
 
 ### In-memory emulator limitations
@@ -274,6 +303,29 @@ reference by id; `validate.py` rejects an `inmemory` gap that references one.
   serving region's id, so merging East and West tokens throws in
   `VectorSessionToken.Merge`.
 
+Host fixes on the emulator fork (kushagraThapar/azure-sdk-for-rust, branch
+`kushagrathapar-emulator-rid-metadata`, unmerged, read via `gh` and not run)
+are recorded as `fixed_on_branch` on the limitation. They close no gap on their
+own; gaps close only on passing .NET test evidence.
+
+- 8be02171: EMU-RID-METADATA-404 and EMU-SM-SESSION-REGION-ID.
+- 74ce3c84: EMU-CF-304-NO-ITEM-COUNT (change feed and pkranges 304s lacked
+  `x-ms-item-count`; tagged on the 8 change feed gaps).
+- a7b9c266: EMU-EMPTY-QUERY-ENGINE-CONFIG (the account read returned
+  `queryEngineConfiguration: "{}"`, so every SQL query failed in the .NET SDK).
+  G-CF-011-1, G-CF-008L-1, G-DIAG-011-1 and G-QUERY-011-1 are unblocked by
+  this but stay (c) until tests pass; G-QUERY-011-1 is also blocked by
+  EMU-QUERY-OFFSET-CONTINUATION.
+- Still open: EMU-SPLIT-1007-SURFACED (fidelity, host 74ce3c84). During a
+  manual split the host returns 410/1007 to Gateway-mode clients, while the
+  real Gateway retries 1007 internally with a range refresh
+  (cosmosdb-design-docs `02-gateway-layer.mdx#410-gone-handling-in-the-gateway`).
+  It blocks G-CF-002-2.
+
+With RID metadata fixed, G-PART-007-1 moved to (a); the batch and partitioning
+gaps lost their RID-404 tag but stay in their class for their other reasons.
+G-DIAG-011-1 moved from (a) to (c) under EMU-EMPTY-QUERY-ENGINE-CONFIG.
+
 The extension inspected the host source at 13b9707 for query and batch/bulk
 and added nine limitations:
 
@@ -292,9 +344,9 @@ and added nine limitations:
 
 The five new (a) gaps, in rank order, are G-BATCH-012-1 (point patch with a
 stale If-Match returns 412; the host checks If-Match on patch), G-DIAG-002-1,
-G-DIAG-005-1, G-DIAG-011-1 and G-DIAG-001-2. G-DIAG-011-1 uses a PK-scoped SQL
-query; if the host fails it on RID metadata, move it to (c) under
-EMU-RID-METADATA-404.
+G-DIAG-005-1, G-DIAG-011-1 and G-DIAG-001-2. G-DIAG-011-1 later moved to (c) (see
+above); the current (a) order is G-PART-007-1, G-BATCH-012-1, G-DIAG-002-1,
+G-DIAG-005-1, G-DIAG-001-2.
 
 Other findings from the search:
 
@@ -316,6 +368,20 @@ Other findings from the search:
   G-DIRECT-008-2, G-DIAG-006-2 (RequestCharge after retries: final attempt or
   sum). G-DIAG-004-1 is a suspected bug: in Gateway mode
   `GetFailedRequestCount` is always 0.
+- G-QUERY-001-3 is a suspected bug (risk 7): the `QueryPartitionProvider`
+  constructor (`QueryPartitionProvider.cs:50-68`) can throw before
+  `serviceProviderStateLock` is assigned; the finalizer's `Dispose(false)` then
+  runs `lock(null)` (line 439) and crashes the process. It was observed on the
+  in-memory emulator test host. Candidate fix: assign the lock first or
+  null-guard `Dispose`.
+- G-CF-002-3 is a product decision (risk 5): the pull-model change feed
+  iterator treats 410/1007 as terminal. `FeedIteratorInternal.IsRetriableException`
+  covers 429/408/503 only, `IsSplitException` covers 1002 only, and
+  `ChangeFeedIteratorCore` sets `hasMoreResults=false`; legacy
+  `StandByFeedIteratorCore`, `FeedRangeCompositeContinuation` and the processor's
+  `ExceptionClassifier` handle 1007. The real Gateway and the Direct retry
+  policies normally absorb 1007, so this matters only after their budgets run
+  out or on a host that surfaces it.
 
 ### Test defects found in the extension
 

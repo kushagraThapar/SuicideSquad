@@ -245,6 +245,12 @@
           "severity": "low",
           "summary": "No test identified for the Linux default (LinuxQueryPlanInterop: bypass unless UseQueryInterop is set and the native library loads).",
           "suggested_test": "Unit: with UseQueryInterop unset, assert the plan is requested via ExecuteQueryPlanRequestAsync on non-Windows; with it set but the library missing, assert fallback to gateway."
+        },
+        {
+          "gap_id": "G-QUERY-001-3",
+          "severity": "high",
+          "summary": "Suspected bug: QueryPartitionProvider's constructor can throw before serviceProviderStateLock is assigned; the finalizer's Dispose(false) then does lock(null) and crashes the process (observed on the in-memory emulator test host).",
+          "suggested_test": "Unit: construct QueryPartitionProvider with an invalid configuration, force GC and finalizers, assert no unhandled exception (after the product fix: initialize the lock first or null-guard Dispose)."
         }
       ],
       "peer_sdk_refs": []

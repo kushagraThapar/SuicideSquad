@@ -529,6 +529,12 @@
           "severity": "medium",
           "summary": "No emulator/live test splits a container while a pull iterator is draining.",
           "suggested_test": "Emulator (where split is supported) or fault-injection: inject 410/1002 mid-drain and assert no lost or duplicated ids."
+        },
+        {
+          "gap_id": "G-CF-002-3",
+          "severity": "medium",
+          "summary": "Product decision: the pull-model change feed iterator treats 410/1007 (CompletingSplit) as terminal (HasMoreResults=false), while legacy change feed paths treat it as a split and the design docs call it transient.",
+          "suggested_test": "Unit: fake container fails once with 410/1007 then succeeds; assert the decided contract (HasMoreResults stays true and no items are lost)."
         }
       ],
       "peer_sdk_refs": []

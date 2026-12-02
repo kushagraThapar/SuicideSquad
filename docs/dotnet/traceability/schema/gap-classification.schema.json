@@ -25,7 +25,19 @@
           "impact": {"type": "string"},
           "unblock": {"type": "string"},
           "workaround": {"type": "string"},
-          "source": {"type": "string"}
+          "source": {"type": "string"},
+          "fixed_on_branch": {
+            "type": "object",
+            "description": "A host fix on an unmerged branch. Records the fix only; gaps close only on passing .NET test evidence.",
+            "required": ["repository", "branch", "commit", "merged"],
+            "properties": {
+              "repository": {"type": "string"},
+              "branch": {"type": "string"},
+              "commit": {"type": "string"},
+              "merged": {"type": "boolean"},
+              "note": {"type": "string"}
+            }
+          }
         }
       }
     },
