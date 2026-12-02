@@ -68,6 +68,15 @@
       "raise_to": "medium",
       "condition": "The PR base commit differs from pin.json sdk.commit and a touched behavior's test file changed since the pin.",
       "reason": "Mapped test locations or assertions may be stale."
+    },
+    {
+      "rule_id": "R-BASELINE-CHANGED",
+      "raise_to": "medium",
+      "condition": "A changed path matches path_globs: an expected-output baseline under BaselineTest/TestBaseline (LINQ/SQL translation, query plan, trace and diagnostics baselines).",
+      "reason": "Baseline tests compare output to these files in a helper (BaselineTests.cs), so editing a baseline changes the asserted contract without touching any Assert line; R-TEST-WEAKENED cannot see it.",
+      "path_globs": [
+        "Microsoft.Azure.Cosmos/tests/*/BaselineTest/TestBaseline/**"
+      ]
     }
   ],
   "notes": [

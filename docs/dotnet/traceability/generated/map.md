@@ -21,28 +21,28 @@ passed or is required.
 | `core.client-options` | F-01, F-02 | high | 31 | 13 |
 | `core.request-options` | F-02 | medium | 12 | 6 |
 | `core.session` | F-09 | high | 11 | 11 |
-| `core.direct-consistency` | F-09, F-10, F-13 | high | 26 | 5 |
+| `core.direct-consistency` | F-09, F-10, F-13 | high | 26 | 13 |
 | `core.retry-policies` | F-10 | high | 16 | 10 |
 | `core.regional-routing` | F-11 | high | 15 | 10 |
 | `core.availability-strategy` | F-12 | high | 5 | 3 |
-| `core.metadata-caches` | F-08 | high | 15 | 1 |
-| `core.partitioning` | F-07 | high | 67 | 3 |
+| `core.metadata-caches` | F-08 | high | 15 | 10 |
+| `core.partitioning` | F-07 | high | 67 | 9 |
 | `core.handler-pipeline` | F-10, F-28, F-29 | high | 11 | 2 |
 | `core.thin-client` | F-15 | high | 5 | 2 |
 | `core.gateway-transport` | F-14 | high | 19 | 8 |
 | `core.auth` | F-03 | high | 20 | 0 |
-| `core.direct-transport` | F-13 | high | 300 | 1 |
+| `core.direct-transport` | F-13 | high | 300 | 6 |
 | `core.changefeed-processor` | F-23 | high | 88 | 7 |
 | `core.changefeed-pull` | F-22 | high | 48 | 9 |
-| `core.pagination-readfeed` | F-18 | medium | 56 | 1 |
-| `core.query` | F-16, F-17 | high | 257 | 0 |
-| `core.linq` | N-01 | medium | 37 | 0 |
-| `core.sqlobjects` | F-16 | medium | 85 | 0 |
+| `core.pagination-readfeed` | F-18 | medium | 56 | 4 |
+| `core.query` | F-16, F-17 | high | 257 | 12 |
+| `core.linq` | N-01 | medium | 37 | 1 |
+| `core.sqlobjects` | F-16 | medium | 85 | 1 |
 | `core.json-elements` | F-06 | high | 111 | 0 |
 | `core.serializer` | F-06 | high | 23 | 1 |
 | `core.spatial` | F-25 | medium | 37 | 0 |
-| `core.batch-bulk` | F-19, F-20 | high | 24 | 1 |
-| `core.patch` | F-21 | medium | 8 | 0 |
+| `core.batch-bulk` | F-19, F-20 | high | 24 | 13 |
+| `core.patch` | F-21 | medium | 8 | 2 |
 | `core.distributed-transaction` | N-02 | medium | 18 | 0 |
 | `core.inference` | N-03 | medium | 5 | 0 |
 | `core.resource-settings` | F-25, F-31 | medium | 67 | 0 |
@@ -51,7 +51,7 @@ passed or is required.
 | `core.exceptions` | F-10, F-28 | high | 6 | 0 |
 | `core.encryption-key-resources` | N-04 | medium | 6 | 0 |
 | `core.crud-resources` | F-04, F-05 | medium | 21 | 0 |
-| `core.diagnostics-telemetry` | F-28 | medium | 76 | 0 |
+| `core.diagnostics-telemetry` | F-28 | medium | 76 | 14 |
 | `core.fault-injection-hooks` | N-06 | medium | 2 | 0 |
 | `core.legacy-document-client` | F-01, F-05, F-30 | high | 21 | 0 |
 | `core.utilities` | F-29 | medium | 16 | 0 |
@@ -62,6 +62,226 @@ passed or is required.
 | `encryption-custom.crypto` | N-05 | high | 21 | 0 |
 | `encryption-custom.core` | N-05 | high | 83 | 0 |
 | `faultinjection.library` | N-06 | medium | 36 | 0 |
+
+## Transactional batch, bulk and patch (`behaviors/batch-bulk.json`)
+
+### B-BATCH-001: Transactional batch is sent as one HybridRow-encoded Batch request with atomic/ordered headers
+
+ExecuteAsync on a TransactionalBatch serializes all operations (type, id, PK, IfMatch/IfNoneMatch, resource body or PatchSpec) into a single HybridRow body and sends OperationType.Batch to the container with x-ms-cosmos-is-batch-request, x-ms-cosmos-batch-atomic and x-ms-cosmos-batch-ordered set to True, without x-ms-cosmos-batch-continue-on-error; the gateway HTTP method is POST and Batch is treated as a feed request.
+
+Components: `core.batch-bulk`. Best evidence: **V2**. Concepts: cosmosdb-design-docs:src/content/docs/04-partitioning.mdx#points-and-routing-intervals
+
+| Test | Level | Asserts | PR jobs (declared match) |
+|---|---|---|---|
+| `Microsoft.Azure.Cosmos.Tests.BatchSchemaTests.BatchRequestSerializationAsync` (BatchSchemaTests.cs:24) | V2 | Round-trips two operations (one with IfMatch) through SinglePartitionKeyServerBatchRequest HybridRow body and reader; asserts the body is non-empty and every parsed operation equals the original incl. request options. Does not check wire headers. | Microsoft.Azure.Cosmos.Tests, Microsoft.Azure.Cosmos.Tests Coverage, Preview Tests Release (PREVIEW Microsoft.Azure.Cosmos.Tests) |
+| `Microsoft.Azure.Cosmos.Tests.BatchUnitTests.BatchCrudRequestAsync` (BatchUnitTests.cs:117) | V2 | Mock handler captures the outgoing request for a 16-operation CRUD batch (data-driven: binary encoding on/off). Asserts PK header, IsBatchAtomic=True, IsBatchOrdered=True, no ContinueOnError header, 16 parsed operations and each operation's type/id/body. Does not observe HTTP method on a real gateway. | Microsoft.Azure.Cosmos.Tests, Microsoft.Azure.Cosmos.Tests Coverage, Preview Tests Release (PREVIEW Microsoft.Azure.Cosmos.Tests) |
+| `Microsoft.Azure.Cosmos.Tests.BatchUnitTests.BatchIsFeedRequest` (BatchUnitTests.cs:392) | V2 | Asserts GatewayStoreClient.IsFeedRequest(OperationType.Batch) is true. Does not check the HTTP verb. | Microsoft.Azure.Cosmos.Tests, Microsoft.Azure.Cosmos.Tests Coverage, Preview Tests Release (PREVIEW Microsoft.Azure.Cosmos.Tests) |
+
+Gaps:
+- **G-BATCH-001-1** (low; unit #85; risk 2; in-memory blocked by EMU-BATCH-JSON-ONLY): No test asserts RequestInvokerHandler.GetHttpMethod maps OperationType.Batch to POST (and Patch to PATCH with the JsonPatch content type); a regression would only surface against a real gateway.
+
+### B-BATCH-002: Batch response parsing yields per-operation status, ETag, RU, session token and fails closed on malformed responses
+
+TransactionalBatchResponse.FromResponseMessageAsync parses a HybridRow response into one TransactionalBatchOperationResult per request operation (status, substatus, ETag, request charge, retry-after, resource body), stamps each with the response session token, activity id and PK range id; a non-HybridRow body keeps the envelope status; a deserialization failure or a result count different from the operation count is converted into 500 InvalidServerResponse.
+
+Components: `core.batch-bulk`. Best evidence: **V2**. Concepts: cosmosdb-design-docs:src/content/docs/17-status-codes-and-sdk-retries.mdx#410-identify-the-policy-layer
+
+| Test | Level | Asserts | PR jobs (declared match) |
+|---|---|---|---|
+| `Microsoft.Azure.Cosmos.Tests.BatchSchemaTests.BatchResponseDeserializationAsync` (BatchSchemaTests.cs:121) | V2 | Builds a HybridRow 207 response with two results; asserts envelope promoted to Conflict, count 2, per-operation session token and activity id, and per-operation status/ETag/RU/RetryAfter equality via comparer. | Microsoft.Azure.Cosmos.Tests, Microsoft.Azure.Cosmos.Tests Coverage, Preview Tests Release (PREVIEW Microsoft.Azure.Cosmos.Tests) |
+| `Microsoft.Azure.Cosmos.Tests.BatchUnitTests.BatchSingleServerResponseAsync` (BatchUnitTests.cs:302) | V2 | Mock handler returns a HybridRow response; asserts per-operation status, substatus, ETag, resource and the aggregate RequestCharge. Mock transport. | Microsoft.Azure.Cosmos.Tests, Microsoft.Azure.Cosmos.Tests Coverage, Preview Tests Release (PREVIEW Microsoft.Azure.Cosmos.Tests) |
+| `Microsoft.Azure.Cosmos.Tests.BatchUnitTests.BatchJsonServerResponseAsync` (BatchUnitTests.cs:362) | V1 | Mock returns 410 with a JSON (non-HybridRow) body; asserts only that the envelope status is Gone. Does not check operation results or diagnostics. | Microsoft.Azure.Cosmos.Tests, Microsoft.Azure.Cosmos.Tests Coverage, Preview Tests Release (PREVIEW Microsoft.Azure.Cosmos.Tests) |
+| `Microsoft.Azure.Cosmos.Tests.BatchOperationResultTests.ToResponseMessageHasPropertiesMapped` (BatchOperationResultTests.cs:68) | V2 | Asserts an operation result maps status, substatus, ETag, RU, RetryAfter, session, activity id and content onto ResponseMessage. | Microsoft.Azure.Cosmos.Tests, Microsoft.Azure.Cosmos.Tests Coverage, Preview Tests Release (PREVIEW Microsoft.Azure.Cosmos.Tests) |
+
+Gaps:
+- **G-BATCH-002-1** (medium; unit #22; risk 6): The result-count-mismatch path (fewer/more HybridRow results than operations -> 500 InvalidServerResponse, TransactionalBatchResponse.cs:268-282) has no transactional-batch test; only DistributedTransaction tests reference InvalidServerResponse.
+- **G-BATCH-002-2** (medium; unit #38; risk 5): The corrupt-HybridRow path (deserialization failure -> 500, TransactionalBatchResponse.cs:241-252) is untested.
+
+### B-019: Failed same-PK transactional batch does not persist earlier operations and reports dependent operations as 424
+
+When one operation in a transactional batch fails, the service rolls back all operations; the SDK surfaces the failing operation's status as the envelope status (promoting the first non-424 result and its error message from a 207), reports the other operations as 424 FailedDependency, and items created by earlier operations are not readable afterwards.
+
+Components: `core.batch-bulk`. Best evidence: **V2**. Concepts: cosmosdb-design-docs:src/content/docs/04-partitioning.mdx#points-and-routing-intervals
+
+| Test | Level | Asserts | PR jobs (declared match) |
+|---|---|---|---|
+| `Microsoft.Azure.Cosmos.SDK.EmulatorTests.CosmosAadLiveDataPlaneTests.AadTransactionalBatchRollsBackAsync` (CosmosAadLiveDataPlaneTests.cs:479) | V2 | Live AAD account: batch of create + read-missing; asserts envelope 404, op[0] 424, op[1] 404, and a follow-up read of the created id is 404 (not persisted). | EmulatorTests Release - MultiRegionAad |
+| `Microsoft.Azure.Cosmos.SDK.EmulatorTests.BatchSinglePartitionKeyTests.BatchServerResponseTooLargeAsync` (BatchSinglePartitionKeyTests.cs:597) | V2 | Emulator: batch whose response would exceed the limit; asserts op[0] 424 and last op 413. Does not check persistence. | EmulatorTests Release - Client Telemetry, Query, ChangeFeed, ReadFeed, Batch |
+| `Microsoft.Azure.Cosmos.Tests.BatchSchemaTests.BatchResponseDeserializationPromotesErrorMessageAsync` (BatchSchemaTests.cs:180) | V2 | 207 response with 424 and Conflict results; asserts envelope status is Conflict (first non-424) and its ErrorMessage is promoted. | Microsoft.Azure.Cosmos.Tests, Microsoft.Azure.Cosmos.Tests Coverage, Preview Tests Release (PREVIEW Microsoft.Azure.Cosmos.Tests) |
+| `Microsoft.Azure.Cosmos.SDK.EmulatorTests.BatchSinglePartitionKeyTests.BatchWithCreateConflictAsync` (BatchSinglePartitionKeyTests.cs:884) | V1 | Delegates to helpers RunBatchWithCreateConflictAsync/RunWithErrorAsync (BatchSinglePartitionKeyTests.cs:1009-1011 assert op 424/409/424) outside the test span; helper also verifies items not persisted. | EmulatorTests Release - Client Telemetry, Query, ChangeFeed, ReadFeed, Batch |
+
+Gaps:
+- **G-BATCH-019-1** (low; real-emulator-or-live; risk 3; in-memory blocked by EMU-BATCH-JSON-ONLY): Rollback is only witnessed on the real emulator and the live AAD job; no in-memory or gateway-mode witness, because the in-memory emulator only accepts JSON batch bodies (EMU-BATCH-JSON-ONLY).
+
+### B-BATCH-003: Transactional batch client-side validation, with operation-count and size limits enforced only by the server
+
+Before sending, the SDK rejects a batch with no operations, batch-level IfMatch/IfNoneMatch request options, and operations whose PK/EPK options are inconsistent, throwing ArgumentException. It does not enforce the 100-operation or 2 MB limits client-side (limits are int.MaxValue); the server returns 400 for >100 operations and 413 for an oversized request.
+
+Components: `core.batch-bulk`. Best evidence: **V2**. Concepts: cosmosdb-design-docs:src/content/docs/11-request-units-throttling.mdx#match-the-mitigation-to-the-constraint
+
+| Test | Level | Asserts | PR jobs (declared match) |
+|---|---|---|---|
+| `Microsoft.Azure.Cosmos.Tests.BatchUnitTests.BatchInvalidOptionsAsync` (BatchUnitTests.cs:29) | V1 | Calls helper VerifyExceptionThrownOnExecuteAsync for batch-level IfMatch/IfNoneMatch; the ArgumentException assertion lives in the helper outside the span. | Microsoft.Azure.Cosmos.Tests, Microsoft.Azure.Cosmos.Tests Coverage, Preview Tests Release (PREVIEW Microsoft.Azure.Cosmos.Tests) |
+| `Microsoft.Azure.Cosmos.Tests.BatchUnitTests.BatchInvalidItemOptionsAsync` (BatchUnitTests.cs:60) | V1 | Same helper for item-level invalid options (EPK/PK pairing); asserts in the helper. | Microsoft.Azure.Cosmos.Tests, Microsoft.Azure.Cosmos.Tests Coverage, Preview Tests Release (PREVIEW Microsoft.Azure.Cosmos.Tests) |
+| `Microsoft.Azure.Cosmos.Tests.BatchUnitTests.BatchNoOperationsAsync` (BatchUnitTests.cs:105) | V1 | Same helper for an empty batch; asserts in the helper. | Microsoft.Azure.Cosmos.Tests, Microsoft.Azure.Cosmos.Tests Coverage, Preview Tests Release (PREVIEW Microsoft.Azure.Cosmos.Tests) |
+| `Microsoft.Azure.Cosmos.SDK.EmulatorTests.BatchSinglePartitionKeyTests.BatchWithTooManyOperationsAsync` (BatchSinglePartitionKeyTests.cs:580) | V2 | Emulator: 101 operations; asserts BadRequest from the server (proves the limit is server-side). | EmulatorTests Release - Client Telemetry, Query, ChangeFeed, ReadFeed, Batch |
+| `Microsoft.Azure.Cosmos.SDK.EmulatorTests.BatchSinglePartitionKeyTests.BatchLargerThanServerRequestAsync` (BatchSinglePartitionKeyTests.cs:558) | V2 | Emulator: request body over the server limit; asserts 413 RequestEntityTooLarge. | EmulatorTests Release - Client Telemetry, Query, ChangeFeed, ReadFeed, Batch |
+
+Gaps:
+- **G-BATCH-003-1** (low; product-decision; risk 2): Product decision: no client-side 100-op/2 MB pre-validation for transactional batch (limits are int.MaxValue), so over-limit batches cost a round trip; no test pins either choice at unit level.
+
+### B-BATCH-004: Throttled (429) transactional batch copies retry-after to every operation and is retried by the throttling policy
+
+When the batch envelope is 429, the SDK copies the envelope retry-after to every operation result; the batch request itself flows through the standard handler pipeline so ResourceThrottleRetryPolicy retries it up to the configured attempts before surfacing 429.
+
+Components: `core.batch-bulk`. Best evidence: **I1**. Concepts: cosmosdb-design-docs:src/content/docs/17-status-codes-and-sdk-retries.mdx#429-evaluate-the-wait-budget, cosmosdb-design-docs:src/content/docs/11-request-units-throttling.mdx#match-the-mitigation-to-the-constraint
+
+| Test | Level | Asserts | PR jobs (declared match) |
+|---|---|---|---|
+| `Microsoft.Azure.Cosmos.SDK.EmulatorTests.BatchSinglePartitionKeyTests.BatchRateLimitingAsync` (BatchSinglePartitionKeyTests.cs:827) | I1 | [Ignore]d emulator test intended to drive a throttled batch; not executed. NOT run in any PR CI job (ci_jobs empty). | none |
+
+Gaps:
+- **G-BATCH-004-1** (medium; unit #23; risk 6): Throttled transactional batch has no runnable test: the only witness is [Ignore]d, and the per-operation retry-after propagation (TransactionalBatchResponse.cs:284-297) is not unit-tested.
+
+### B-BATCH-005: Bulk mode is opt-in and rejects request options it cannot carry per item
+
+Point operations (create, upsert, read, delete, replace, patch) are routed through the bulk executor only when AllowBulkExecution is true (otherwise the container has no executor); in bulk, items with consistency, read-consistency strategy, triggers, session token, Properties, throughput bucket or MaxIntegratedCacheStaleness options fail with InvalidOperationException.
+
+Components: `core.batch-bulk`. Best evidence: **V2**. Concepts: cosmosdb-design-docs:src/content/docs/11-request-units-throttling.mdx#match-the-mitigation-to-the-constraint
+
+| Test | Level | Asserts | PR jobs (declared match) |
+|---|---|---|---|
+| `Microsoft.Azure.Cosmos.SDK.EmulatorTests.BatchAsyncContainerExecutorTests.ValidateInvalidRequestOptionsAsync` (BatchAsyncContainerExecutorTests.cs:73) | V2 | Emulator: SessionToken, Properties, MaxIntegratedCacheStaleness and ThroughputBucket each make AddAsync throw InvalidOperationException. Does not cover consistency, ReadConsistencyStrategy or triggers. | EmulatorTests Release - Client Telemetry, Query, ChangeFeed, ReadFeed, Batch |
+| `Microsoft.Azure.Cosmos.Tests.BatchAsyncContainerExecutorTests.ValidateThroughputBucketRequestOptionThrows` (BatchAsyncContainerExecutorTests.cs:480) | V1 | Unit: ThroughputBucket option rejected in bulk (narrow cell). | Microsoft.Azure.Cosmos.Tests, Microsoft.Azure.Cosmos.Tests Coverage, Preview Tests Release (PREVIEW Microsoft.Azure.Cosmos.Tests) |
+| `Microsoft.Azure.Cosmos.SDK.EmulatorTests.CosmosItemBulkTests.ValidateRequestOptions` (CosmosItemBulkTests.cs:48) | V1 | Emulator: 100 creates with several invalid options at once; Assert.Fail if no InvalidOperationException. Cannot tell which option triggered it. | EmulatorTests Release - Client Telemetry, Query, ChangeFeed, ReadFeed, Batch |
+| `Microsoft.Azure.Cosmos.Tests.BatchAsyncContainerExecutorCacheTests.Null_When_OptionsOff` (BatchAsyncContainerExecutorCacheTests.cs:72) | V2 | Asserts container.BatchExecutor is null when AllowBulkExecution=false. | Microsoft.Azure.Cosmos.Tests, Microsoft.Azure.Cosmos.Tests Coverage, Preview Tests Release (PREVIEW Microsoft.Azure.Cosmos.Tests) |
+
+Gaps:
+- **G-BATCH-005-1** (low; unit #86; risk 2): Rejection of ConsistencyLevel, ReadConsistencyStrategy and pre/post triggers in bulk is not asserted individually.
+
+### B-BATCH-006: Bulk groups operations per partition key range into non-atomic batches dispatched by size, count or timer
+
+In bulk mode each operation is resolved to its partition key range and added to that range's batcher; a batch is dispatched when it reaches the max operation count (default 100, overridable by AZURE_COSMOS_MAX_OPERATIONS_IN_BATCH_REQUEST) or byte size, or when the 100 ms timer fires; operations that do not fit in the serialized request are re-queued; the request is sent with is-batch-request=True, batch-atomic=False and continue-on-error=True, and each item gets its own result and diagnostics.
+
+Components: `core.batch-bulk`. Best evidence: **V2**. Concepts: cosmosdb-design-docs:src/content/docs/04-partitioning.mdx#points-and-routing-intervals, cosmosdb-design-docs:src/content/docs/11-request-units-throttling.mdx#a-hot-partition-can-hide-behind-an-aggregate
+
+| Test | Level | Asserts | PR jobs (declared match) |
+|---|---|---|---|
+| `Microsoft.Azure.Cosmos.SDK.EmulatorTests.CosmosHandlersTests.TestBatchRequiredHeadersWithHandler` (CosmosHandlersTests.cs:64) | V2 | Emulator with a custom handler: a bulk create carries IsBatchAtomic=false, IsBatchRequest=true and ShouldBatchContinueOnError=true. | EmulatorTests Release - Others |
+| `Microsoft.Azure.Cosmos.Tests.PartitionKeyRangeServerBatchRequestTests.OverflowsBasedOnCount` (PartitionKeyRangeServerBatchRequestTests.cs:52) | V2 | Packing with a max count: asserts which operations are included and which overflow. | Microsoft.Azure.Cosmos.Tests, Microsoft.Azure.Cosmos.Tests Coverage, Preview Tests Release (PREVIEW Microsoft.Azure.Cosmos.Tests) |
+| `Microsoft.Azure.Cosmos.Tests.BatchAsyncBatcherTests.HasFixedSize` (BatchAsyncBatcherTests.cs:411) | V2 | TryAdd returns false once the max operation count is reached. | Microsoft.Azure.Cosmos.Tests, Microsoft.Azure.Cosmos.Tests Coverage, Preview Tests Release (PREVIEW Microsoft.Azure.Cosmos.Tests) |
+| `Microsoft.Azure.Cosmos.Tests.BatchAsyncBatcherTests.HasFixedByteSize` (BatchAsyncBatcherTests.cs:420) | V2 | TryAdd returns false once the max byte size is reached. | Microsoft.Azure.Cosmos.Tests, Microsoft.Azure.Cosmos.Tests Coverage, Preview Tests Release (PREVIEW Microsoft.Azure.Cosmos.Tests) |
+| `Microsoft.Azure.Cosmos.Tests.BatchAsyncStreamerTests.TimerDispatchesAsync` (BatchAsyncStreamerTests.cs:121) | V2 | A partially filled batch is dispatched by the timer. | Microsoft.Azure.Cosmos.Tests, Microsoft.Azure.Cosmos.Tests Coverage, Preview Tests Release (PREVIEW Microsoft.Azure.Cosmos.Tests) |
+| `Microsoft.Azure.Cosmos.Tests.BatchAsyncBatcherTests.RetrierGetsCalledOnOverFlow` (BatchAsyncBatcherTests.cs:724) | V2 | Operations that overflow the serialized request are handed back to the retrier (re-queued). | Microsoft.Azure.Cosmos.Tests, Microsoft.Azure.Cosmos.Tests Coverage, Preview Tests Release (PREVIEW Microsoft.Azure.Cosmos.Tests) |
+| `Microsoft.Azure.Cosmos.SDK.EmulatorTests.CosmosItemBulkTests.PatchItem_WithBulk` (CosmosItemBulkTests.cs:572) | V2 | Emulator bulk patch: per-item response has RU, session token, activity id, PK range id, diagnostics, 200 and the patched value. | EmulatorTests Release - Client Telemetry, Query, ChangeFeed, ReadFeed, Batch |
+
+Gaps:
+- **G-BATCH-006-1** (low; unit #87; risk 2): The AZURE_COSMOS_MAX_OPERATIONS_IN_BATCH_REQUEST override for the bulk max operation count is not tested.
+- **G-BATCH-006-2** (medium; real-emulator-or-live; risk 4; in-memory blocked by EMU-BATCH-JSON-ONLY, EMU-NO-BULK-NONATOMIC, EMU-RID-METADATA-404): No bulk test runs on the in-memory emulator: bulk resolves PK ranges by collection RID (EMU-RID-METADATA-404) and the emulator has no non-atomic batch handling (EMU-NO-BULK-NONATOMIC).
+
+### B-BATCH-007: Bulk retries throttled (429) items individually with their retry-after and stops at the configured limit
+
+Each 429 item in a bulk response is retried on its own after the per-item retry-after via ResourceThrottleRetryPolicy (MaxRetryAttemptsOnRateLimitedRequests / MaxRetryWaitTime); successful siblings complete immediately; after the limit the item completes with 429 and RetryAfter set.
+
+Components: `core.batch-bulk`. Best evidence: **V2**. Concepts: cosmosdb-design-docs:src/content/docs/17-status-codes-and-sdk-retries.mdx#429-evaluate-the-wait-budget, cosmosdb-design-docs:src/content/docs/11-request-units-throttling.mdx#match-the-mitigation-to-the-constraint
+
+| Test | Level | Asserts | PR jobs (declared match) |
+|---|---|---|---|
+| `Microsoft.Azure.Cosmos.Tests.BatchAsyncContainerExecutorTests.RetryOn429` (BatchAsyncContainerExecutorTests.cs:146) | V2 | Mock first response 429 with retry-after; asserts final OK and the second request delayed by at least the retry-after. | Microsoft.Azure.Cosmos.Tests, Microsoft.Azure.Cosmos.Tests Coverage, Preview Tests Release (PREVIEW Microsoft.Azure.Cosmos.Tests) |
+| `Microsoft.Azure.Cosmos.Tests.BatchAsyncContainerExecutorTests.RetryOn429StopsAfterConfiguredRetryAttempts` (BatchAsyncContainerExecutorTests.cs:220) | V2 | Always 429; asserts final 429, maxRetry+1 requests and RetryAfter set. | Microsoft.Azure.Cosmos.Tests, Microsoft.Azure.Cosmos.Tests Coverage, Preview Tests Release (PREVIEW Microsoft.Azure.Cosmos.Tests) |
+| `Microsoft.Azure.Cosmos.Tests.BulkPartitionKeyRangeGoneRetryPolicyTests.RetriesOn429` (BulkPartitionKeyRangeGoneRetryPolicyTests.cs:34) | V2 | Policy returns ShouldRetry for 429. | Microsoft.Azure.Cosmos.Tests, Microsoft.Azure.Cosmos.Tests Coverage, Preview Tests Release (PREVIEW Microsoft.Azure.Cosmos.Tests) |
+| `Microsoft.Azure.Cosmos.Tests.BatchAsyncBatcherTests.RetryDelayDoesNotBlockOtherOperationCompletion` (BatchAsyncBatcherTests.cs:562) | V2 | Throttled operation waits with the observed retry delay while the successful sibling completes. | Microsoft.Azure.Cosmos.Tests, Microsoft.Azure.Cosmos.Tests Coverage, Preview Tests Release (PREVIEW Microsoft.Azure.Cosmos.Tests) |
+
+Gaps:
+- **G-BATCH-007-1** (low; real-emulator-or-live; risk 4; in-memory blocked by EMU-NO-BULK-NONATOMIC, EMU-RID-METADATA-404): No end-to-end bulk-under-throttling test in PR CI against a real provisioned-throughput container (all 429 evidence is mocked).
+
+### B-BATCH-008: Bulk re-resolves and re-routes items on split/migration Gone, stale name cache and 413/3402, capped at 10 Gone retries
+
+A bulk item failing with 410/1002 (PartitionKeyRangeGone), 410/1007 (CompletingSplit) or 410/1008 (CompletingPartitionMigration) forces a partition key range cache refresh and is re-batched to the new range, up to 10 Gone retries; 410/1000 (NameCacheIsStale) and 413/3402 are retried with zero delay (413 without substatus is not retried); items in unaffected ranges do not recompute their range.
+
+Components: `core.batch-bulk`. Best evidence: **V2**. Concepts: cosmosdb-design-docs:src/content/docs/17-status-codes-and-sdk-retries.mdx#410-identify-the-policy-layer, cosmosdb-design-docs:src/content/docs/04-partitioning.mdx#topology-changes-the-serving-entries, cosmosdb-design-docs:src/content/docs/04-partitioning.mdx#split-semantics-in-these-terms
+
+| Test | Level | Asserts | PR jobs (declared match) |
+|---|---|---|---|
+| `Microsoft.Azure.Cosmos.Tests.BatchAsyncContainerExecutorTests.RetryOnSplit` (BatchAsyncContainerExecutorTests.cs:26) | V2 | Mock 410/1002 then OK; asserts routing map fetched twice (refresh), two sends and final OK. | Microsoft.Azure.Cosmos.Tests, Microsoft.Azure.Cosmos.Tests Coverage, Preview Tests Release (PREVIEW Microsoft.Azure.Cosmos.Tests) |
+| `Microsoft.Azure.Cosmos.Tests.BatchAsyncContainerExecutorTests.RetryOnNameStale` (BatchAsyncContainerExecutorTests.cs:88) | V2 | Mock 410/1000 then OK; asserts two routing lookups, two sends, OK and a trace. | Microsoft.Azure.Cosmos.Tests, Microsoft.Azure.Cosmos.Tests Coverage, Preview Tests Release (PREVIEW Microsoft.Azure.Cosmos.Tests) |
+| `Microsoft.Azure.Cosmos.Tests.BulkPartitionKeyRangeGoneRetryPolicyTests.RetriesOnSplits_UpToMax` (BulkPartitionKeyRangeGoneRetryPolicyTests.cs:86) | V2 | Ten 410/1002 retries allowed, the eleventh refused. | Microsoft.Azure.Cosmos.Tests, Microsoft.Azure.Cosmos.Tests Coverage, Preview Tests Release (PREVIEW Microsoft.Azure.Cosmos.Tests) |
+| `Microsoft.Azure.Cosmos.Tests.BulkPartitionKeyRangeGoneRetryPolicyTests.RetriesOnCompletingSplits` (BulkPartitionKeyRangeGoneRetryPolicyTests.cs:106) | V1 | Asserts ShouldRetry only; does not assert the forced PK range refresh. | Microsoft.Azure.Cosmos.Tests, Microsoft.Azure.Cosmos.Tests Coverage, Preview Tests Release (PREVIEW Microsoft.Azure.Cosmos.Tests) |
+| `Microsoft.Azure.Cosmos.Tests.BulkPartitionKeyRangeGoneRetryPolicyTests.RetriesOnCompletingPartitionMigrationSplits` (BulkPartitionKeyRangeGoneRetryPolicyTests.cs:119) | V1 | Asserts ShouldRetry only; does not assert the forced PK range refresh. | Microsoft.Azure.Cosmos.Tests, Microsoft.Azure.Cosmos.Tests Coverage, Preview Tests Release (PREVIEW Microsoft.Azure.Cosmos.Tests) |
+| `Microsoft.Azure.Cosmos.Tests.BulkPartitionKeyRangeGoneRetryPolicyTests.RetriesOn413_3204` (BulkPartitionKeyRangeGoneRetryPolicyTests.cs:47) | V2 | Despite the name (3204) the test uses substatus 3402; asserts ShouldRetry. | Microsoft.Azure.Cosmos.Tests, Microsoft.Azure.Cosmos.Tests Coverage, Preview Tests Release (PREVIEW Microsoft.Azure.Cosmos.Tests) |
+| `Microsoft.Azure.Cosmos.Tests.BulkPartitionKeyRangeGoneRetryPolicyTests.RetriesOn413_0` (BulkPartitionKeyRangeGoneRetryPolicyTests.cs:60) | V2 | 413 without substatus is not retried. | Microsoft.Azure.Cosmos.Tests, Microsoft.Azure.Cosmos.Tests Coverage, Preview Tests Release (PREVIEW Microsoft.Azure.Cosmos.Tests) |
+| `Microsoft.Azure.Cosmos.Tests.BatchAsyncBatcherTests.RetrierGetsCalledOnSplit` (BatchAsyncBatcherTests.cs:637) | V2 | Batcher hands 410/1002 items to the retrier. | Microsoft.Azure.Cosmos.Tests, Microsoft.Azure.Cosmos.Tests Coverage, Preview Tests Release (PREVIEW Microsoft.Azure.Cosmos.Tests) |
+| `Microsoft.Azure.Cosmos.Tests.BatchAsyncBatcherTests.RetrierGetsCalledOn413_3402` (BatchAsyncBatcherTests.cs:744) | V1 | Batcher hands 413/3402 items to the retrier; line 778 duplicates the operation2 check so operation3 is never verified. | Microsoft.Azure.Cosmos.Tests, Microsoft.Azure.Cosmos.Tests Coverage, Preview Tests Release (PREVIEW Microsoft.Azure.Cosmos.Tests) |
+| `Microsoft.Azure.Cosmos.Tests.BatchAsyncContainerExecutorTests.DoesNotRecalculatePartitionKeyRangeOnNoSplits` (BatchAsyncContainerExecutorTests.cs:424) | V2 | Without a split the PK range is resolved once per item (no extra routing lookups). | Microsoft.Azure.Cosmos.Tests, Microsoft.Azure.Cosmos.Tests Coverage, Preview Tests Release (PREVIEW Microsoft.Azure.Cosmos.Tests) |
+
+Gaps:
+- **G-BATCH-008-1** (medium; unit #24; risk 6): Policy tests for 1007/1008 (and RetriesOnSplits for 1002) assert only ShouldRetry, not that the PK range cache is force-refreshed (BulkExecutionRetryPolicy.cs:99-114); only RetryOnSplit (1002) checks the refresh indirectly.
+- **G-BATCH-008-2** (low; unit #88; risk 2): BatchAsyncBatcherTests.RetrierGetsCalledOn413_3402 line 778 re-checks operation2 instead of operation3 (test bug).
+- **G-BATCH-008-3** (medium; real-emulator-or-live; risk 6; in-memory blocked by EMU-NO-BULK-NONATOMIC, EMU-RID-METADATA-404): No real split during a bulk run is exercised in PR CI (all split evidence is mocked); in-memory emulator cannot host bulk (EMU-RID-METADATA-404) nor inject 410/1002.
+
+### B-BATCH-009: Bulk congestion control adjusts per-range concurrency additively up and multiplicatively down on throttling
+
+Each partition key range streamer starts at degree of concurrency 1 and every 1000 ms adjusts it from BatchPartitionMetric: when no throttles were seen it increases by 1 (up to the limiter maximum, 50); when throttles were seen it decreases by 5 (minimum 1).
+
+Components: `core.batch-bulk`. Best evidence: **V1**. Concepts: cosmosdb-design-docs:src/content/docs/11-request-units-throttling.mdx#a-hot-partition-can-hide-behind-an-aggregate, cosmosdb-design-docs:src/content/docs/11-request-units-throttling.mdx#match-the-mitigation-to-the-constraint
+
+| Test | Level | Asserts | PR jobs (declared match) |
+|---|---|---|---|
+| `Microsoft.Azure.Cosmos.Tests.BatchAsyncStreamerTests.ValidatesCongestionControlAsync` (BatchAsyncStreamerTests.cs:155) | V1 | Asserts the limiter's degree of concurrency rises above 1 after successful dispatches (additive increase only). Never sends 429, so the multiplicative decrease is untested. | Microsoft.Azure.Cosmos.Tests, Microsoft.Azure.Cosmos.Tests Coverage, Preview Tests Release (PREVIEW Microsoft.Azure.Cosmos.Tests) |
+
+Gaps:
+- **G-BATCH-009-1** (high; unit #8; risk 7): The multiplicative decrease on throttling (BatchAsyncStreamer.cs:257-306) has no test; a regression would let bulk keep maximum concurrency against a throttled partition.
+
+### B-BATCH-010: Bulk isolates per-item failures, honors cancellation and completes pending items on dispose
+
+A batch-level exception or failed request creation fails all items of that batch; items with fewer responses than operations fail individually; a caller's cancellation cancels only that item (including during a retry delay) without cancelling siblings; adding after dispose fails, and disposing between routing and re-add completes the operation instead of leaving it pending.
+
+Components: `core.batch-bulk`. Best evidence: **V2**. Concepts: cosmosdb-design-docs:src/content/docs/17-status-codes-and-sdk-retries.mdx#429-evaluate-the-wait-budget
+
+| Test | Level | Asserts | PR jobs (declared match) |
+|---|---|---|---|
+| `Microsoft.Azure.Cosmos.Tests.BatchAsyncBatcherTests.ExceptionsFailOperationsAsync` (BatchAsyncBatcherTests.cs:432) | V2 | Executor throws; asserts every item task faults with that exception. | Microsoft.Azure.Cosmos.Tests, Microsoft.Azure.Cosmos.Tests Coverage, Preview Tests Release (PREVIEW Microsoft.Azure.Cosmos.Tests) |
+| `Microsoft.Azure.Cosmos.Tests.BatchAsyncContainerExecutorTests.CancellationPreventsDelayedRetry` (BatchAsyncContainerExecutorTests.cs:268) | V2 | Cancelling during a 429 retry delay cancels the item and prevents the retry send. | Microsoft.Azure.Cosmos.Tests, Microsoft.Azure.Cosmos.Tests Coverage, Preview Tests Release (PREVIEW Microsoft.Azure.Cosmos.Tests) |
+| `Microsoft.Azure.Cosmos.Tests.BatchAsyncContainerExecutorTests.CallerCancellationDuringDelayedRetryDoesNotCancelSibling` (BatchAsyncContainerExecutorTests.cs:316) | V2 | One caller cancels during delay; the sibling item still completes OK. | Microsoft.Azure.Cosmos.Tests, Microsoft.Azure.Cosmos.Tests Coverage, Preview Tests Release (PREVIEW Microsoft.Azure.Cosmos.Tests) |
+| `Microsoft.Azure.Cosmos.Tests.BatchAsyncContainerExecutorTests.DisposeBetweenRoutingAndReAddCompletesOperation` (BatchAsyncContainerExecutorTests.cs:376) | V2 | Dispose after routing but before re-add; the operation completes (no hang). | Microsoft.Azure.Cosmos.Tests, Microsoft.Azure.Cosmos.Tests Coverage, Preview Tests Release (PREVIEW Microsoft.Azure.Cosmos.Tests) |
+| `Microsoft.Azure.Cosmos.Tests.BatchAsyncStreamerTests.AddAfterDisposeFails` (BatchAsyncStreamerTests.cs:133) | V2 | Adding to a disposed streamer throws. | Microsoft.Azure.Cosmos.Tests, Microsoft.Azure.Cosmos.Tests Coverage, Preview Tests Release (PREVIEW Microsoft.Azure.Cosmos.Tests) |
+
+### B-BATCH-011: Patch validates arguments and serializes operations into a PATCH request body
+
+PatchItemAsync/PatchItemStreamAsync throw ArgumentNullException for a null/blank id, null partition key, null/empty operation list, or a null operation path, and otherwise send OperationType.Patch whose JSON body has an optional 'condition' (FilterPredicate) and an 'operations' array of {op, path, from/value}; custom serializers serialize only value-bearing, non-stream operation values; the server rejects invalid patch (400) and missing items (404).
+
+Components: `core.patch`. Best evidence: **V2**. Concepts: none
+
+| Test | Level | Asserts | PR jobs (declared match) |
+|---|---|---|---|
+| `Microsoft.Azure.Cosmos.Tests.PatchOperationTests.ThrowsOnNullArguement` (PatchOperationTests.cs:23) | V2 | Null path throws ArgumentNullException for the operation factories. | Microsoft.Azure.Cosmos.Tests, Microsoft.Azure.Cosmos.Tests Coverage, Preview Tests Release (PREVIEW Microsoft.Azure.Cosmos.Tests) |
+| `Microsoft.Azure.Cosmos.Tests.PatchOperationTests.VerifyPatchItemOperation` (PatchOperationTests.cs:76) | V2 | Mock handler: PatchItemAsync sends OperationType.Patch with the expected operations/options. | Microsoft.Azure.Cosmos.Tests, Microsoft.Azure.Cosmos.Tests Coverage, Preview Tests Release (PREVIEW Microsoft.Azure.Cosmos.Tests) |
+| `Microsoft.Azure.Cosmos.Tests.CosmosSerializerCoreTests.ValidatePatchOperationSerialization` (CosmosSerializerCoreTests.cs:94) | V2 | Custom serializer used only for value-bearing non-stream operations. | Microsoft.Azure.Cosmos.Tests, Microsoft.Azure.Cosmos.Tests Coverage, Preview Tests Release (PREVIEW Microsoft.Azure.Cosmos.Tests) |
+| `Microsoft.Azure.Cosmos.SDK.EmulatorTests.CosmosItemTests.ItemPatchFailureTest` (CosmosItemTests.cs:2479) | V2 | Emulator: patch of a missing item -> 404; invalid patch -> 400. | EmulatorTests Release - Others |
+
+Gaps:
+- **G-BATCH-011-1** (medium; unit #39; risk 5; in-memory blocked by EMU-PATCH-FILTER-PREDICATE-IGNORED): No unit test pins the single-item PatchSpec JSON body (top-level 'condition' and 'operations' with op/path/value/from); only DistributedTransactionSerializerTests covers 'condition' for DTX.
+- **G-BATCH-011-2** (low; product-decision; risk 4): Patch (incl. non-idempotent increment/add-to-array) is retried like any write; no idempotency guard or documented decision, and no test covers a retried patch after a lost response.
+
+### B-BATCH-012: Conditional patch (filter predicate or If-Match) returns 412 without applying, and patch works inside batch and bulk
+
+A patch whose FilterPredicate does not match the stored item, or whose IfMatchEtag is stale, fails with 412 PreconditionFailed and leaves the item unchanged; a matching predicate applies the patch (200). Patch operations (with optional filter predicate) are supported in transactional batch and in bulk with per-item results.
+
+Components: `core.patch`, `core.batch-bulk`. Best evidence: **V2**. Concepts: none
+
+| Test | Level | Asserts | PR jobs (declared match) |
+|---|---|---|---|
+| `Microsoft.Azure.Cosmos.SDK.EmulatorTests.CosmosItemTests.PatchConditionTest` (CosmosItemTests.cs:2825) | V2 | Emulator: non-matching predicate -> 412, matching -> 200. | EmulatorTests Release - Others |
+| `Microsoft.Azure.Cosmos.SDK.EmulatorTests.CosmosItemTests.BatchPatchConditionTest` (CosmosItemTests.cs:2734) | V2 | Emulator: predicate in a batch patch -> 412 envelope, then 200. | EmulatorTests Release - Others |
+| `Microsoft.Azure.Cosmos.SDK.EmulatorTests.CosmosItemTests.ItemPatchFailureTest` (CosmosItemTests.cs:2479) | V2 | Emulator: stale IfMatchEtag on patch -> 412. | EmulatorTests Release - Others |
+| `Microsoft.Azure.Cosmos.SDK.EmulatorTests.CosmosAadLiveDataPlaneTests.AadItemPatchWithFilterPredicateAsync` (CosmosAadLiveDataPlaneTests.cs:151) | V2 | Live AAD: non-matching predicate -> 412 and item unchanged. | EmulatorTests Release - MultiRegionAad |
+| `Microsoft.Azure.Cosmos.SDK.EmulatorTests.BatchSinglePartitionKeyTests.BatchCreateAndPatchAsync` (BatchSinglePartitionKeyTests.cs:648) | V2 | Emulator: create + patch in one batch -> Created, OK (verify-read in helper). | EmulatorTests Release - Client Telemetry, Query, ChangeFeed, ReadFeed, Batch |
+| `Microsoft.Azure.Cosmos.SDK.EmulatorTests.CosmosItemBulkTests.PatchItem_WithBulk` (CosmosItemBulkTests.cs:572) | V2 | Emulator bulk patch returns 200 with the patched value and per-item metadata. | EmulatorTests Release - Client Telemetry, Query, ChangeFeed, ReadFeed, Batch |
+
+Gaps:
+- **G-BATCH-012-1** (medium; inmemory #1; risk 5): If-Match 412 on patch is not exercised in the in-memory suite (pr.inmemory.items runs only success/stream/serializer patch tests) although the emulator supports If-Match.
+- **G-BATCH-012-2** (low; real-emulator-or-live; risk 3; in-memory blocked by EMU-BATCH-NO-PATCH-OP, EMU-NO-BULK-NONATOMIC, EMU-PATCH-FILTER-PREDICATE-IGNORED, EMU-RID-METADATA-404): Filter predicate on a bulk patch item is untested (bulk does not reject PatchItemRequestOptions.FilterPredicate).
+
 
 ## Change feed pull model (F-22) and change feed processor (F-23) (`behaviors/changefeed.json`)
 
@@ -137,7 +357,7 @@ Components: `core.changefeed-pull`. Best evidence: **E1**. Concepts: cosmosdb-de
 | `Microsoft.Azure.Cosmos.Tests.ChangeFeed.CrossPartitionChangeFeedAsyncEnumeratorTests.ShouldSkipNotModifiedAndReturnResults` (CrossPartitionChangeFeedAsyncEnumeratorTests.cs:279) | E1 | Mock: 304 on the first ranges then 200. Verifies exactly 3 calls, RU sum 7, and that the range after the success page is never called (377). Mock-only. | Microsoft.Azure.Cosmos.Tests, Microsoft.Azure.Cosmos.Tests Coverage, Preview Tests Release (PREVIEW Microsoft.Azure.Cosmos.Tests) |
 
 Gaps:
-- **G-CF-003-1** (low; unit #37; risk 2): No test read checks that an exception on a later range after earlier 304s still returns the accumulated RU charge (buffered exception path).
+- **G-CF-003-1** (low; unit #89; risk 2): No test read checks that an exception on a later range after earlier 304s still returns the accumulated RU charge (buffered exception path).
 
 ### B-CHANGEFEED-004: StartFrom Beginning, Now and Time select the correct first change
 
@@ -152,7 +372,7 @@ Components: `core.changefeed-pull`. Best evidence: **V2**. Concepts: cosmosdb-de
 | `Microsoft.Azure.Cosmos.EmulatorTests.FeedRanges.ChangeFeedIteratorCoreTests.ChangeFeedIteratorCore_StartTime` (ChangeFeedIteratorCoreTests.cs:141) | V2 | Emulator: StartFrom Time between two batches returns exactly the second batch count (171). Count only. | EmulatorTests Release - Client Telemetry, Query, ChangeFeed, ReadFeed, Batch |
 
 Gaps:
-- **G-CF-004-1** (low; unit #29; risk 3): The seconds-precision If-Modified-Since boundary (writes in the same second as StartTime) is not asserted by any test read.
+- **G-CF-004-1** (low; unit #74; risk 3): The seconds-precision If-Modified-Since boundary (writes in the same second as StartTime) is not asserted by any test read.
 
 ### B-CHANGEFEED-005: AllVersionsAndDeletes requests use the full-fidelity A_IM header
 
@@ -166,7 +386,7 @@ Components: `core.changefeed-pull`. Best evidence: **V1**. Concepts: none
 | `Microsoft.Azure.Cosmos.Tests.ChangeFeed.NetworkAttachedDocumentContainerTests.MonadicChangeFeedAsync_ChangeFeedMode_Incremental` (NetworkAttachedDocumentContainerTests.cs:217) | V1 | Mock ClientContext: asserts A_IM == IncrementalFeed for LatestVersion (228, 263). | Microsoft.Azure.Cosmos.Tests, Microsoft.Azure.Cosmos.Tests Coverage, Preview Tests Release (PREVIEW Microsoft.Azure.Cosmos.Tests) |
 
 Gaps:
-- **G-CF-005-1** (medium; unit #18; risk 5): No change-feed test read asserts that AVAD sets UseGatewayMode=true or the ChangeFeedWireFormatVersion header. A change dropping either would pass the mode tests.
+- **G-CF-005-1** (medium; unit #40; risk 5): No change-feed test read asserts that AVAD sets UseGatewayMode=true or the ChangeFeedWireFormatVersion header. A change dropping either would pass the mode tests.
 
 ### B-CHANGEFEED-006: AllVersionsAndDeletes rejects StartFromBeginning, StartTime and mode switches on existing leases
 
@@ -223,7 +443,7 @@ Components: `core.changefeed-processor`. Best evidence: **E1**. Concepts: none
 | `Microsoft.Azure.Cosmos.ChangeFeed.Tests.PartitionSupervisorTests.RunObserver_ShouldCancelProcessor_IfRenewerFailed` (PartitionSupervisorTests.cs:76) | E1 | Mocks: renewer throws LeaseLostException; asserts it propagates (88), the processor task is cancelled (89), and the observer is closed with LeaseLost (91-94). | Microsoft.Azure.Cosmos.Tests, Microsoft.Azure.Cosmos.Tests Coverage, Preview Tests Release (PREVIEW Microsoft.Azure.Cosmos.Tests) |
 
 Gaps:
-- **G-CF-009-1** (medium; unit #26; risk 4): No dedicated LeaseRenewerCore test class exists at the pin; the renew interval loop and the non-LeaseLost exception path in LeaseRenewerCore are not directly asserted by tests read.
+- **G-CF-009-1** (medium; unit #66; risk 4): No dedicated LeaseRenewerCore test class exists at the pin; the renew interval loop and the non-LeaseLost exception path in LeaseRenewerCore are not directly asserted by tests read.
 
 ### B-CHANGEFEED-010: Processor checkpoints only after the delegate succeeds; a delegate exception redelivers the batch and notifies the error handler
 
@@ -239,7 +459,7 @@ Components: `core.changefeed-processor`. Best evidence: **E1**. Concepts: none
 | `Microsoft.Azure.Cosmos.SDK.EmulatorTests.ChangeFeed.DynamicTests.TestWithRunningProcessor_WithManualCheckpoint` (DynamicTests.cs:119) | V2 | Emulator, manual checkpoint after doc 0, delegate throws at doc 3: asserts the delivery order 0.1.2.1.2.3... (redelivery from the last checkpoint, 191) and exactly one error notification (196). Single partition key. | EmulatorTests Release - Client Telemetry, Query, ChangeFeed, ReadFeed, Batch |
 
 Gaps:
-- **G-CF-010-1** (medium; unit #13; risk 6): No unit test asserts that AutoCheckpointer does not checkpoint when the observer throws. Only the emulator SmokeTests.ExceptionsRetryBatch (pr.emulator.1) implies it through the redelivery order.
+- **G-CF-010-1** (medium; unit #33; risk 6): No unit test asserts that AutoCheckpointer does not checkpoint when the observer throws. Only the emulator SmokeTests.ExceptionsRetryBatch (pr.emulator.1) implies it through the redelivery order.
 
 ### B-023: Processor StopAsync calls the lease store manager shutdown
 
@@ -252,7 +472,7 @@ Components: `core.changefeed-processor`. Best evidence: **E1**. Concepts: none
 | `Microsoft.Azure.Cosmos.ChangeFeed.Tests.ChangeFeedProcessorCoreTests.StopAsync_CallsShutdownAsync` (ChangeFeedProcessorCoreTests.cs:565) | E1 | Mocked lease store manager: StartAsync then StopAsync; verifies ShutdownAsync is called exactly once (593). Does not assert the call order relative to partitionManager.StopAsync, or that no callbacks run after stop. | Microsoft.Azure.Cosmos.Tests, Microsoft.Azure.Cosmos.Tests Coverage, Preview Tests Release (PREVIEW Microsoft.Azure.Cosmos.Tests) |
 
 Gaps:
-- **G-CF-023-1** (low; unit #30; risk 3): The shutdown-before-partition-manager-stop ordering (ChangeFeedProcessorCore.cs:118-123) is not asserted by the test read.
+- **G-CF-023-1** (low; unit #75; risk 3): The shutdown-before-partition-manager-stop ordering (ChangeFeedProcessorCore.cs:118-123) is not asserted by the test read.
 
 ### B-CHANGEFEED-011: Processor handles a monitored-range split by creating child leases and retiring the parent
 
@@ -283,6 +503,422 @@ Components: `core.changefeed-processor`. Best evidence: **E1**. Concepts: none
 | `Microsoft.Azure.Cosmos.SDK.EmulatorTests.ChangeFeed.EstimatorTests.CountPendingDocuments` (EstimatorTests.cs:165) | V2 | Emulator: after the processor checkpoints 10 items, 10 more are written; asserts the estimator delegate reports 10 (214). | EmulatorTests Release - Client Telemetry, Query, ChangeFeed, ReadFeed, Batch |
 
 
+## Diagnostics, tracing and telemetry (F-28) (`behaviors/diagnostics.json`)
+
+### B-DIAG-001: CosmosDiagnostics.ToString() emits the ITrace tree as JSON whose shape is pinned by baseline XML files
+
+ToString() serializes the root ITrace (name, start, duration, children, datums such as Client Side Request Stats, Client Configuration, Summary) via TraceWriter's JSON writer. The exact text is pinned by TestBaseline XML files compared with whitespace stripped and exact equality (BaselineTests.cs:136); a PR that changes trace or OTel output must regenerate the baselines with UpdateContracts.ps1 (TestCategory UpdateContract) and commit them. Serialization must be thread-safe under concurrent ToString calls and must not grow super-linearly with retries.
+
+Components: `core.diagnostics-telemetry`. Best evidence: **V1**. Concepts: none
+
+| Test | Level | Asserts | PR jobs (declared match) |
+|---|---|---|---|
+| `Microsoft.Azure.Cosmos.Tests.Tracing.TraceWriterBaselineTests.ScenariosAsync` (TraceWriterBaselineTests.cs:514) | I1 | In-span asserts (545, 582, 608) only check root child counts. The JSON text equality against TraceWriterBaselineTests.ScenariosAsync.xml is done by the base helper BaselineTests.cs:136 (outside the span), so capped at I1 by the in-span rule even though a real baseline comparison runs. | Microsoft.Azure.Cosmos.Tests, Microsoft.Azure.Cosmos.Tests Coverage, Preview Tests Release (PREVIEW Microsoft.Azure.Cosmos.Tests) |
+| `Microsoft.Azure.Cosmos.SDK.EmulatorTests.CosmosItemTests.CreateDropItemTest` (CosmosItemTests.cs:144) | V1 | Asserts ToString contains 'Response Serialization' and is non-empty for create/read. Proxy only; does not pin JSON shape. Default (Direct) emulator client. | EmulatorTests Release - Others |
+| `Microsoft.Azure.Cosmos.Tests.CosmosDiagnosticsUnitTests.ValidateConcurrentToStringCalls` (CosmosDiagnosticsUnitTests.cs:146) | V1 | Calls ToString concurrently while the trace is mutated; asserts non-null strings and (Assert.Fail in catch) no exception. Does not check content. | Microsoft.Azure.Cosmos.Tests, Microsoft.Azure.Cosmos.Tests Coverage, Preview Tests Release (PREVIEW Microsoft.Azure.Cosmos.Tests) |
+| `Microsoft.Azure.Cosmos.EmulatorTests.Tracing.EndToEndTraceWriterBaselineTests.PointOperationsExceptionsAsync` (EndToEndTraceWriterBaselineTests.cs:1065) | V1 | In-span asserts check the forbidden-retry diagnostic string length grows less than 2x per retry step (no exponential growth). Baseline XML equality and OTel attribute baselines run in helper ExecuteTestSuite/BaselineTests (outside span). [UpdateContract], pr.emulator.2, Direct. | EmulatorTests Release - Others |
+
+Gaps:
+- **G-DIAG-001-1** (medium; unit #70; risk 3): EndToEndTraceWriterBaselineTests.QueryAsync and TypedPointOperationsAsync are [Flaky] and only selected by pr.emulator.flaky, so query/typed-point trace and OTel baselines (including QueryTextMode cells) are not enforced by the main emulator jobs.
+- **G-DIAG-001-2** (low; inmemory #5; risk 2): No gateway-mode E2E trace baseline: the E2E baseline class pins Direct mode, so gateway trace shape (GatewayStoreModel datums) is pinned only via unit synthetic traces.
+
+### B-DIAG-002: GetContactedRegions returns the de-duplicated union of (region, endpoint) pairs from every request in the operation, including retries
+
+Contacted regions are accumulated into a HashSet on the root TraceSummary by store and HTTP request recording, so the list contains each (region name, Uri) once, across child traces and retries; client telemetry flattens it to a comma-separated region list.
+
+Components: `core.diagnostics-telemetry`. Best evidence: **V2**. Concepts: none
+
+| Test | Level | Asserts | PR jobs (declared match) |
+|---|---|---|---|
+| `Microsoft.Azure.Cosmos.Tests.Tracing.ContactedRegionsTests.ContactedRegionsWithNameTest` (ContactedRegionsTests.cs:16) | V2 | Synthetic trace with duplicated regions across children: asserts 4 distinct contacted regions (dedup/union). No transport. | Microsoft.Azure.Cosmos.Tests, Microsoft.Azure.Cosmos.Tests Coverage, Preview Tests Release (PREVIEW Microsoft.Azure.Cosmos.Tests) |
+| `Microsoft.Azure.Cosmos.Tests.Tracing.ContactedRegionsTests.ContactedRegionsWithNameForClientTelemetryTest` (ContactedRegionsTests.cs:69) | V2 | Asserts the client-telemetry flattening yields 'Central US,Central India,East US 2,France Central'. | Microsoft.Azure.Cosmos.Tests, Microsoft.Azure.Cosmos.Tests Coverage, Preview Tests Release (PREVIEW Microsoft.Azure.Cosmos.Tests) |
+| `Microsoft.Azure.Cosmos.SDK.EmulatorTests.CosmosItemTests.RegionsContactedTest` (CosmosItemTests.cs:3583) | V2 | Real emulator create: asserts exactly 1 contacted region equal to South Central US with a non-null Uri. Single-region only; default (Direct) client. | EmulatorTests Release - Others |
+| `Microsoft.Azure.Cosmos.SDK.EmulatorTests.SummaryDiagnosticsTest.PointOperationSummaryTest` (SummaryDiagnosticsTests.cs:38) | V1 | Asserts trace.Summary.RegionsContacted.Count == 1 on Direct emulator point ops (plus status summary). Count only. | EmulatorTests Release - Others |
+
+Gaps:
+- **G-DIAG-002-1** (medium; inmemory #2; risk 4): No PR-selected test asserts contacted regions grow to two entries after a real cross-region retry (e.g. session 404/1002 retry to the write region) and that gateway-mode requests populate contacted regions.
+
+### B-DIAG-003: GetClientElapsedTime is the root trace duration and GetStartTimeUtc is the root start time
+
+GetClientElapsedTime() returns the root ITrace Duration (end-to-end client time including retries); GetStartTimeUtc() returns the root trace start time.
+
+Components: `core.diagnostics-telemetry`. Best evidence: **V1**. Concepts: none
+
+| Test | Level | Asserts | PR jobs (declared match) |
+|---|---|---|---|
+| `Microsoft.Azure.Cosmos.SDK.EmulatorTests.CosmosItemTests.CreateDropItemTest` (CosmosItemTests.cs:144) | V1 | Asserts elapsed > 0 and start time not null. Does not compare with the root trace duration or check it includes retry/backoff time. | EmulatorTests Release - Others |
+
+Gaps:
+- **G-DIAG-003-1** (low; unit #90; risk 2): No test asserts GetClientElapsedTime equals the root trace Duration and covers retry delays (e.g. >= injected 429 RetryAfter).
+
+### B-DIAG-004: GetFailedRequestCount counts failed Direct store responses only (excluding 404/0, 409/0, 412/0); gateway failures are not counted
+
+RecordResponse increments the root summary failed count for every non-success Direct StoreResult except 404/0, 409/0 and 412/0. RecordHttpResponse/RecordHttpException never increment it, so in Gateway mode (and for metadata calls) GetFailedRequestCount() stays 0 even for failed operations.
+
+Components: `core.diagnostics-telemetry`. Best evidence: **V1**. Concepts: none
+
+| Test | Level | Asserts | PR jobs (declared match) |
+|---|---|---|---|
+| `Microsoft.Azure.Cosmos.SDK.EmulatorTests.CosmosItemTests.NegativeCreateDropItemTest` (CosmosItemTests.cs:292) | V1 | 400 create on the emulator: asserts GetFailedRequestCount != 0 (not an exact count). Default Direct client. | EmulatorTests Release - Others |
+| `Microsoft.Azure.Cosmos.SDK.EmulatorTests.CosmosItemTests.CreateDropItemTest` (CosmosItemTests.cs:144) | V1 | Asserts 0 failed requests on success only. | EmulatorTests Release - Others |
+
+Gaps:
+- **G-DIAG-004-1** (medium; product-decision; risk 4; suspected product bug): Gateway-mode GetFailedRequestCount is always 0 for failed HTTP responses; undocumented whether intended. Exclusion set (404/0, 409/0, 412/0) is not asserted either.
+- **G-DIAG-004-2** (medium; unit #71; risk 3): Exact failed-count == fault-hit-count assertions exist only in FaultInjection tests (FaultInjectionDirectModeTests.cs:1964/1974/1987), which no PR job selects.
+
+### B-DIAG-005: CosmosException exposes StatusCode, SubStatusCode, ActivityId, RequestCharge, RetryAfter and Diagnostics; Message and ToString include diagnostics
+
+CosmosException reads SubStatusCode, ActivityId, RequestCharge and RetryAfter from its Headers; Diagnostics is attached; ToString always appends '--- Cosmos Diagnostics ---'; Message ends with the diagnostics for 408/500/503 (and 404/1002) but not for a plain 404. RecordOtelAttributes reports unsuccessful exceptions to the diagnostics EventSource.
+
+Components: `core.diagnostics-telemetry`. Best evidence: **V2**. Concepts: cosmosdb-design-docs:src/content/docs/17-status-codes-and-sdk-retries.mdx#429-evaluate-the-wait-budget
+
+| Test | Level | Asserts | PR jobs (declared match) |
+|---|---|---|---|
+| `Microsoft.Azure.Cosmos.CosmosExceptionTests.VerifyDiagnosticsInTimeoutAndServerError` (CosmosExceptionTests.cs:47) | V2 | Asserts Message ends with diagnostics for 408/500/503, not for 404, and ToString always contains diagnostics. | Microsoft.Azure.Cosmos.Tests, Microsoft.Azure.Cosmos.Tests Coverage, Preview Tests Release (PREVIEW Microsoft.Azure.Cosmos.Tests) |
+| `Microsoft.Azure.Cosmos.CosmosExceptionTests.VerifyNullHeaderLogic` (CosmosExceptionTests.cs:102) | V2 | Asserts SubStatusCode 42, ActivityId and RequestCharge 4 surface on the exception and its Headers. | Microsoft.Azure.Cosmos.Tests, Microsoft.Azure.Cosmos.Tests Coverage, Preview Tests Release (PREVIEW Microsoft.Azure.Cosmos.Tests) |
+| `Microsoft.Azure.Cosmos.CosmosExceptionTests.EnsureCorrectStatusCode` (CosmosExceptionTests.cs:317) | I1 | All asserts (SubStatusCode, ActivityId, RequestCharge, RetryAfter from ms, exact Message format and '; Diagnostics:' suffix) are in helper ValidateExceptionInfo (CosmosExceptionTests.cs ~562-612, outside span). | Microsoft.Azure.Cosmos.Tests, Microsoft.Azure.Cosmos.Tests Coverage, Preview Tests Release (PREVIEW Microsoft.Azure.Cosmos.Tests) |
+| `Microsoft.Azure.Cosmos.EmulatorTests.Tracing.EndToEndTraceWriterBaselineTests.ValidateInvalidCredentialsTraceAsync` (EndToEndTraceWriterBaselineTests.cs:771) | V1 | 401 with bad key: asserts status and that diagnostics contain 'AuthProvider LifeSpan InSec'. pr.emulator.2. | EmulatorTests Release - Others |
+
+Gaps:
+- **G-DIAG-005-1** (low; inmemory #3; risk 3): RetryAfter mapping from x-ms-retry-after-ms on a real 429 exception is asserted only inside a helper (validator-capped), not on an exception produced by the pipeline.
+
+### B-DIAG-006: Response RequestCharge aggregates all backend charges of the operation (store quorum/replica calls, multi-request operations, NotModified change-feed pages, cross-partition query pages)
+
+ToCosmosResponseMessage floors the response RequestCharge header to RequestChargeTracker.TotalRequestCharge so replica/quorum calls in one transport call are summed; CreateDatabaseIfNotExists sums the charges of its read/create calls; change-feed NotModified pages' charges are summed into the returned page; summing FeedResponse.RequestCharge over a cross-partition query equals the transport-level total. Whether SDK-level retries (429, cross-region) add earlier attempts' RU is not implemented in the retry handlers (assumption from source reading; not asserted anywhere).
+
+Components: `core.diagnostics-telemetry`. Best evidence: **V2**. Concepts: cosmosdb-design-docs:src/content/docs/11-request-units-throttling.mdx#diagnose-demand-allocation-and-outcomes-separately
+
+| Test | Level | Asserts | PR jobs (declared match) |
+|---|---|---|---|
+| `Microsoft.Azure.Cosmos.SDK.EmulatorTests.CosmosDatabaseTests.CreateIfNotExists` (CosmosDatabaseTests.cs:199) | V2 | Custom RequestChargeHandlerHelper sums the charge of every response passing through the handler pipeline; asserts DatabaseResponse.RequestCharge equals that sum for the create (201), already-exists read (200) and simulated-409-then-read (200) paths of CreateDatabaseIfNotExistsAsync (CosmosClient.cs:873-913). Default client (Direct on the Windows emulator in pr.emulator.2; Gateway on the in-memory host in pr.inmemory.items). The handler sits above TransportHandler, so it observes the already-floored per-response header and does not witness the RequestChargeTracker floor. | EmulatorTests Release - Others, SDK in-memory emulator tests (Items) |
+| `Microsoft.Azure.Cosmos.Tests.ChangeFeed.CrossPartitionChangeFeedAsyncEnumeratorTests.ShouldSkipNotModifiedAndReturnResults` (CrossPartitionChangeFeedAsyncEnumeratorTests.cs:279) | V2 | Mock document container: asserts RU of skipped NotModified pages is summed into the returned page. | Microsoft.Azure.Cosmos.Tests, Microsoft.Azure.Cosmos.Tests Coverage, Preview Tests Release (PREVIEW Microsoft.Azure.Cosmos.Tests) |
+| `Microsoft.Azure.Cosmos.EmulatorTests.Query.OrderByQueryTests.TestQueryCrossPartitionRequestChargesAsync` (OrderByQueryTests.cs:1458) | I1 | Sum-of-pages == DirectRequestChargeHandler total is asserted in helper TestQueryCrossPartitionRequestChargesHelper (OrderByQueryTests.cs:1532, outside span). Direct, multi-partition, [Query], pr.emulator.1. | EmulatorTests Release - Client Telemetry, Query, ChangeFeed, ReadFeed, Batch |
+| `Microsoft.Azure.Cosmos.Tests.ReadManyQueryHelperUnitTests.BuildSyntheticQueryResponseHeaders_ForwardsRequestChargeActivityIdAndSubStatusCode_FromUpstream` (ReadManyQueryHelperUnitTests.cs:500) | V1 | Asserts synthetic ReadMany headers forward RequestCharge 12.5, ActivityId and substatus. Forwarding only, not summation. | Microsoft.Azure.Cosmos.Tests, Microsoft.Azure.Cosmos.Tests Coverage, Preview Tests Release (PREVIEW Microsoft.Azure.Cosmos.Tests) |
+
+Gaps:
+- **G-DIAG-006-1** (medium; unit #41; risk 5): The ToCosmosResponseMessage floor (header RequestCharge raised to RequestChargeTracker.TotalRequestCharge) has no direct unit test; store tests use the tracker but not this mapping, and CosmosDatabaseTests.CreateIfNotExists reaches it in Direct mode but compares against the already-floored header, so removing the floor would not fail it. Also the warning trace logs the header after overwriting it (both values equal).
+- **G-DIAG-006-2** (medium; product-decision; risk 5): Whether RequestCharge of an operation that was retried by the SDK (429 throttle retry, cross-region 503/404-1002 retry) includes the failed attempts' RU is undocumented and untested.
+
+### B-DIAG-007: OpenTelemetry operation activities are created only when DisableDistributedTracing is false (GA default true, PREVIEW default false)
+
+CreateRecorder returns a no-op recorder unless CosmosClientTelemetryOptions.DisableDistributedTracing is false (default true in GA builds, false in PREVIEW). When enabled it starts a DiagnosticScope 'Operation.<name>' on source Azure.Cosmos.Operation, kind Internal for Gateway and Client otherwise, applying CosmosThresholdOptions for event emission.
+
+Components: `core.diagnostics-telemetry`. Best evidence: **V1**. Concepts: none
+
+| Test | Level | Asserts | PR jobs (declared match) |
+|---|---|---|---|
+| `Microsoft.Azure.Cosmos.Tests.CosmosClientOptionsUnitTests.VerifyCosmosConfigurationPropertiesGetUpdated` (CosmosClientOptionsUnitTests.cs:191) | V1 | Preprocessor-guarded asserts: DisableDistributedTracing default false under PREVIEW, true otherwise (pr.preview.unit covers PREVIEW). Option default only; does not observe activity creation. | Microsoft.Azure.Cosmos.Tests, Microsoft.Azure.Cosmos.Tests Coverage, Preview Tests Release (PREVIEW Microsoft.Azure.Cosmos.Tests) |
+| `Microsoft.Azure.Cosmos.EmulatorTests.Tracing.EndToEndTraceWriterBaselineTests.ReadFeedAsync` (EndToEndTraceWriterBaselineTests.cs:164) | I1 | Distributed tracing enabled in ClassInit; recorded activity attributes go into the baseline compared by the helper (outside span) and AssertActivity.AreEqualAcrossListeners in TestCleanup (line 158, outside span). Enabled+Direct only. | EmulatorTests Release - Others |
+
+Gaps:
+- **G-DIAG-007-1** (medium; unit #58; risk 4): No test asserts that no Activity is started on Azure.Cosmos.Operation when DisableDistributedTracing is true (GA default), nor that one is started when false; nor the Gateway=Internal / Direct=Client ActivityKind split.
+
+### B-DIAG-008: OTel span attributes follow the semantic-convention mode selected by OTEL_SEMCONV_STABILITY_OPT_IN (database default, database/dup, appinsightssdk)
+
+The env var selects the attribute populator: default/database emits new names (db.operation.name, db.namespace, db.collection.name, azure.cosmosdb.*, server.address, error.type ...), database/dup emits new+old, appinsightssdk emits classic App Insights names and never db.query.text. Exceptions recorded on spans must be registered OTel-compatible types.
+
+Components: `core.diagnostics-telemetry`. Best evidence: **V2**. Concepts: none
+
+| Test | Level | Asserts | PR jobs (declared match) |
+|---|---|---|---|
+| `Microsoft.Azure.Cosmos.Tests.Telemetry.TracesStabilityFactoryTests.SetAttributeBasedOnStabilityModeTest` (TracesStabilityFactoryTests.cs:38) | I1 | 4 DataRows; all asserts (tag counts 23/40/20/23, names/values incl. db.query.text only under QueryTextMode.All, region) are in helpers VerifyTagCollection/VerifyNewAttributesOnly/VerifyOldAttributes (TracesStabilityFactoryTests.cs:130-223, outside span). Real coverage, validator-capped. | Microsoft.Azure.Cosmos.Tests, Microsoft.Azure.Cosmos.Tests Coverage, Preview Tests Release (PREVIEW Microsoft.Azure.Cosmos.Tests) |
+| `Microsoft.Azure.Cosmos.Tests.Telemetry.OpenTelemetryRecorderTests.CheckExceptionsCompatibility` (OpenTelemetryRecorderTests.cs:36) | V2 | Reflection: asserts every Cosmos *Exception type is in OTelCompatibleExceptions. | Microsoft.Azure.Cosmos.Tests, Microsoft.Azure.Cosmos.Tests Coverage, Preview Tests Release (PREVIEW Microsoft.Azure.Cosmos.Tests) |
+
+Gaps:
+- **G-DIAG-008-1** (low; unit #91; risk 2): Attribute-name assertions live only in helpers (unit) and baselines (E2E); unrecognized OTEL_SEMCONV_STABILITY_OPT_IN values are not tested to fall back to 'database'.
+
+### B-DIAG-009: Privacy: query text is not emitted on spans by default (QueryTextMode None); ParameterizedOnly emits it only for parameterized queries; request option overrides client option
+
+GetQueryTextMode takes RequestOptions.QueryTextMode if set, else the client option, default None. db.query.text is set only for All, or for ParameterizedOnly when the QueryDefinition has parameters; AppInsights classic mode never emits it.
+
+Components: `core.diagnostics-telemetry`. Best evidence: **I1**. Concepts: none
+
+| Test | Level | Asserts | PR jobs (declared match) |
+|---|---|---|---|
+| `Microsoft.Azure.Cosmos.Tests.Telemetry.TracesStabilityFactoryTests.SetAttributeBasedOnStabilityModeTest` (TracesStabilityFactoryTests.cs:38) | I1 | Only exercises QueryTextMode.All (asserts db.query.text 'SELECT * FROM c' in helper, outside span). None/ParameterizedOnly not covered. | Microsoft.Azure.Cosmos.Tests, Microsoft.Azure.Cosmos.Tests Coverage, Preview Tests Release (PREVIEW Microsoft.Azure.Cosmos.Tests) |
+| `Microsoft.Azure.Cosmos.EmulatorTests.Tracing.EndToEndTraceWriterBaselineTests.QueryAsync` (EndToEndTraceWriterBaselineTests.cs:495) | I1 | Sets request QueryTextMode None and ParameterizedOnly (lines 536-597) and records attributes into the baseline (helper comparison, outside span). [Flaky] -> only pr.emulator.flaky. | EmulatorTests Release Flaky |
+
+Gaps:
+- **G-DIAG-009-1** (high; unit #9; risk 7): No PR-required test asserts that db.query.text is absent by default (None) and for ParameterizedOnly with a non-parameterized query, or that a request-level QueryTextMode overrides the client one. A regression leaking query literals into traces would ship undetected (the only E2E witness is flaky-only).
+
+### B-DIAG-010: Diagnostics EventSource (Azure-Cosmos-Operation-Request-Diagnostics) emits FailedRequest for failures and ThresholdViolation when latency/RU/payload thresholds are crossed
+
+At Warning level, a failed response (not 2xx and not 404/304/409/412 with substatus 0) emits event 3 FailedRequest; otherwise event 2 ThresholdViolation is emitted when latency exceeds PointOperationLatencyThreshold (1s, point ops) or NonPointOperationLatencyThreshold (3s), or RU/payload exceed RequestChargeThreshold/PayloadSizeThresholdInBytes (null = off). Unsuccessful CosmosExceptions emit event 1.
+
+Components: `core.diagnostics-telemetry`. Best evidence: **V2**. Concepts: none
+
+| Test | Level | Asserts | PR jobs (declared match) |
+|---|---|---|---|
+| `Microsoft.Azure.Cosmos.Tests.Telemetry.DiagnosticsFilterHelperTest.CheckedDefaultThresholdBasedOnOperationType` (DiagnosticsFilterHelperTest.cs:102) | V2 | Asserts default point (1s) vs non-point (3s) latency thresholds by operation type. | Microsoft.Azure.Cosmos.Tests, Microsoft.Azure.Cosmos.Tests Coverage, Preview Tests Release (PREVIEW Microsoft.Azure.Cosmos.Tests) |
+| `Microsoft.Azure.Cosmos.Tests.Telemetry.DiagnosticsFilterHelperTest.CheckReturnFalseOnSuccessAndLowerPayloadSizeThanConfiguredConfig` (DiagnosticsFilterHelperTest.cs:54) | V2 | 12 DataRows: payload threshold 100 uses max(request, response) length; invalid/null lengths count as 0. | Microsoft.Azure.Cosmos.Tests, Microsoft.Azure.Cosmos.Tests Coverage, Preview Tests Release (PREVIEW Microsoft.Azure.Cosmos.Tests) |
+| `Microsoft.Azure.Cosmos.Tests.Telemetry.DiagnosticsFilterHelperTest.CheckReturnTrueOnFailedStatusCode` (DiagnosticsFilterHelperTest.cs:85) | V2 | Asserts failed status code is treated as not successful. | Microsoft.Azure.Cosmos.Tests, Microsoft.Azure.Cosmos.Tests Coverage, Preview Tests Release (PREVIEW Microsoft.Azure.Cosmos.Tests) |
+| `Microsoft.Azure.Cosmos.CosmosExceptionTests.GenerateEventWithDiagnosticWithFilterOnStatusCodeTest` (CosmosExceptionTests.cs:426) | V2 | EventListener: 400 exception emits 1 event; 404/0 emits 0. | Microsoft.Azure.Cosmos.Tests, Microsoft.Azure.Cosmos.Tests Coverage, Preview Tests Release (PREVIEW Microsoft.Azure.Cosmos.Tests) |
+
+Gaps:
+- **G-DIAG-010-1** (medium; unit #72; risk 3): CosmosDbEventSource.RecordDiagnosticsForRequests is not unit-tested: event 3 vs event 2 selection, RequestChargeThreshold trigger, and no event below thresholds.
+
+### B-DIAG-011: OpenTelemetry metrics: operation and network histograms with fixed names and dimensions per connection mode
+
+With IsClientMetricsEnabled the client emits db.client.operation.duration, db.client.response.returned_rows, azure.cosmosdb.client.operation.request_charge and active_instance.count; Direct mode additionally emits azure.cosmosdb.client.request.* network metrics (duration, body sizes, service/channel/transit/received durations) while Gateway emits only duration and body sizes. Optional dimensions (region, routing id, custom) are opt-in.
+
+Components: `core.diagnostics-telemetry`. Best evidence: **V2**. Concepts: none
+
+| Test | Level | Asserts | PR jobs (declared match) |
+|---|---|---|---|
+| `Microsoft.Azure.Cosmos.SDK.EmulatorTests.Metrics.OpenTelemetryMetricsTest.MetricsGenerationTest` (OpenTelemetryMetricsTest.cs:81) | V2 | Real emulator (Direct and Gateway DataRows): asserts exact metric name set per mode and dimension sets for instance, operation and network metrics. Values are not asserted. pr.emulator.2. | EmulatorTests Release - Others |
+| `Microsoft.Azure.Cosmos.SDK.EmulatorTests.Metrics.OpenTelemetryMetricsTest.MetricsWithOptionalDimensionTest` (OpenTelemetryMetricsTest.cs:137) | V2 | Asserts optional region/routing-id and custom dimensions appear only when configured. | EmulatorTests Release - Others |
+
+Gaps:
+- **G-DIAG-011-1** (low; inmemory #4; risk 3): Metric values are not asserted (e.g. request_charge histogram sum equals response RequestCharge; returned_rows equals item count).
+
+### B-DIAG-012: Client telemetry (service) aggregates latency/RU histograms into percentiles and serializes a stable payload contract
+
+Client telemetry aggregates per-operation metrics into MetricInfo (min/max/mean/count and P50..P99.9, with adjustment factor) and serializes ClientTelemetryProperties with camelCase names, omitting nulls, connectionMode upper-case. Disabled by default (DisableSendingMetricsToService true).
+
+Components: `core.diagnostics-telemetry`. Best evidence: **V2**. Concepts: none
+
+| Test | Level | Asserts | PR jobs (declared match) |
+|---|---|---|---|
+| `Microsoft.Azure.Cosmos.Tests.Telemetry.ClientTelemetryTests.CheckMetricsAggregationLogic` (ClientTelemetryTests.cs:30) | V2 | Asserts min/max/count/mean and percentiles from a histogram of 10..40. | Microsoft.Azure.Cosmos.Tests, Microsoft.Azure.Cosmos.Tests Coverage, Preview Tests Release (PREVIEW Microsoft.Azure.Cosmos.Tests) |
+| `Microsoft.Azure.Cosmos.Tests.Telemetry.ClientTelemetryTests.CheckJsonSerializerContractWithPreferredRegions` (ClientTelemetryTests.cs:100) | V2 | Asserts exact JSON payload including preferred regions. | Microsoft.Azure.Cosmos.Tests, Microsoft.Azure.Cosmos.Tests Coverage, Preview Tests Release (PREVIEW Microsoft.Azure.Cosmos.Tests) |
+| `Microsoft.Azure.Cosmos.SDK.EmulatorTests.ClientTelemetryTests.PointSuccessOperationsTest` (ClientTelemetryTests.cs:78) | I1 | Emulator override (ClientTelemetryEmulator, pr.emulator.1; Direct/Gateway DataRows) delegating to ClientTelemetryTestsBase; the upload payload (operation count, RU/latency info, request info per mode) is asserted only in helper WaitAndAssert (ClientTelemetryTestsBase.cs:734-857), outside the span, with an intercepted telemetry endpoint. | EmulatorTests Release - Client Telemetry, Query, ChangeFeed, ReadFeed, Batch |
+
+Gaps:
+- **G-DIAG-012-1** (low; unit #92; risk 2): End-to-end collection/upload payload is asserted only inside helper ClientTelemetryTestsBase.WaitAndAssert (ClientTelemetryTestsBase.cs:734-857; EmulatorTests ClientTelemetryTests overrides run in pr.emulator.1 but are capped at I1) and in ClientTelemetryReleaseTests ([Quarantine], no PR job); no in-span assertion pins the uploaded operationInfo RU/latency percentiles.
+
+### B-DIAG-013: ETW/EventSource request tracing redacts the Authorization header and truncates ETW events to the maximum length
+
+DocumentClientEventSource replaces the Authorization header value with 'REDACTED' (leaving empty/null untouched) before emitting request events; EtwTraceListener truncates formatted messages to MaxEtwEventLength and preserves formatting/levels.
+
+Components: `core.diagnostics-telemetry`. Best evidence: **V2**. Concepts: none
+
+| Test | Level | Asserts | PR jobs (declared match) |
+|---|---|---|---|
+| `Microsoft.Azure.Cosmos.Tests.DocumentClientEventSourceTests.RedactSensitiveHeaderValues_ReplacesAuthorizationWithRedacted` (DocumentClientEventSourceTests.cs:33) | V2 | Asserts Authorization slot becomes 'REDACTED' and no slot retains the secret. Calls the static helper directly. | Microsoft.Azure.Cosmos.Tests, Microsoft.Azure.Cosmos.Tests Coverage, Preview Tests Release (PREVIEW Microsoft.Azure.Cosmos.Tests) |
+| `Microsoft.Azure.Cosmos.Tests.DocumentClientEventSourceTests.RedactSensitiveHeaderValues_LeavesEmptyAuthorizationUntouched` (DocumentClientEventSourceTests.cs:69) | V2 | Asserts empty and null values stay unchanged. | Microsoft.Azure.Cosmos.Tests, Microsoft.Azure.Cosmos.Tests Coverage, Preview Tests Release (PREVIEW Microsoft.Azure.Cosmos.Tests) |
+| `Microsoft.Azure.Cosmos.Core.Trace.Tests.Unit.EtwTraceListenerTests.TestMaxLength` (EtwTraceListenerTests.cs:65) | V2 | Asserts formatted ETW message is truncated to MaxEtwEventLength. [WindowsIntegration]; requires an ETW session. | Microsoft.Azure.Cosmos.Tests, Microsoft.Azure.Cosmos.Tests Coverage, Preview Tests Release (PREVIEW Microsoft.Azure.Cosmos.Tests) |
+
+Gaps:
+- **G-DIAG-013-1** (low; unit #67; risk 4): No test shows the emitting Request(...) wrapper invokes the redaction before WriteEvent (tests call the static helper).
+
+### B-DIAG-014: Each operation runs under one ActivityId scope that is stable across its retries and restored afterwards
+
+OperationHelper wraps the operation in an ActivityScope that sets Trace.CorrelationManager.ActivityId to a new id when none exists, keeps it across SDK retries of the same operation and restores the previous id on dispose.
+
+Components: `core.diagnostics-telemetry`. Best evidence: **V2**. Concepts: none
+
+| Test | Level | Asserts | PR jobs (declared match) |
+|---|---|---|---|
+| `Microsoft.Azure.Cosmos.Tests.CosmosDiagnosticsUnitTests.ValidateActivityScope` (CosmosDiagnosticsUnitTests.cs:26) | V2 | Asserts a new non-empty id inside scope, CreateIfDefaultActivityId semantics, and restore on dispose. | Microsoft.Azure.Cosmos.Tests, Microsoft.Azure.Cosmos.Tests Coverage, Preview Tests Release (PREVIEW Microsoft.Azure.Cosmos.Tests) |
+| `Microsoft.Azure.Cosmos.EmulatorTests.Tracing.EndToEndTraceWriterBaselineTests.PointOperationsExceptionsAsync` (EndToEndTraceWriterBaselineTests.cs:1065) | V1 | Interceptor asserts a non-empty ActivityId and the same ActivityId across forbidden retries. Asserts run inside the transport interceptor; Direct. pr.emulator.2. | EmulatorTests Release - Others |
+
+
+## Direct mode transport and replica consistency (`behaviors/direct.json`)
+
+### B-DIRECT-001: RNTBD TransportException is classified by idempotency: reads and unsent writes -> 410, sent+timed-out writes -> 408, other sent-write failures -> 503
+
+When the RNTBD stack throws a TransportException, TransportClient maps it to a DocumentClientException: read-only requests and writes whose payload was not sent become GoneException (substatus TransportGenerated410, or DnsResolutionFailed-derived) so GoneAndRetry may retry them; a sent write that timed out becomes RequestTimeoutException (408, not retried as 410 because it may have been applied); any other sent-write failure becomes ServiceUnavailable 503 Channel_Closed.
+
+Components: `core.direct-transport`. Best evidence: **V2**. Concepts: cosmosdb-design-docs:src/content/docs/06-transport-layer-rntbd.mdx#failure-and-retry-boundaries, cosmosdb-design-docs:src/content/docs/17-status-codes-and-sdk-retries.mdx#410-identify-the-policy-layer
+
+| Test | Level | Asserts | PR jobs (declared match) |
+|---|---|---|---|
+| `Microsoft.Azure.Documents.TrasnportClientTests.TransportExceptionsContainsSubStatus` (TransportClientTests.cs:46) | V2 | Mock IConnection throws TransportException(ConnectFailed, userRequestSent=true); asserts a Create maps to 503 Channel_Closed, a Read maps to 410 TransportGenerated410, and a server 503 passes through as ServerGenerated503. Does NOT cover a write whose request was not sent (->410) or a sent write that timed out (->408). | Microsoft.Azure.Cosmos.Tests, Microsoft.Azure.Cosmos.Tests Coverage, Preview Tests Release (PREVIEW Microsoft.Azure.Cosmos.Tests) |
+| `Microsoft.Azure.Cosmos.Direct.Test.DnsResolutionFailureIntegrationTests.Connection_OpenSocketAsync_WithInvalidHostName_ThrowsTransportException` (DnsResolutionFailureIntegrationTests.cs:18) | V2 | Real Connection.OpenAsync against an unresolvable host; asserts TransportException with ErrorCode DnsResolutionFailed and an inner SocketException. Does not assert the 410/substatus the TransportClient then produces. | Microsoft.Azure.Cosmos.Tests, Microsoft.Azure.Cosmos.Tests Coverage, Preview Tests Release (PREVIEW Microsoft.Azure.Cosmos.Tests) |
+| `Microsoft.Azure.Documents.DirectStoreReaderTests.StoreReaderGoneExceptionHasSubStatusCodeAsync` (DirectStoreReaderTests.cs:66) | V1 | Mock TransportClient throws the transport-generated GoneException; asserts the exception surfacing from StoreReader is a GoneException carrying TransportGenerated410. Exercises StoreReader propagation, not the TransportClient classification itself. | Microsoft.Azure.Cosmos.Tests, Microsoft.Azure.Cosmos.Tests Coverage, Preview Tests Release (PREVIEW Microsoft.Azure.Cosmos.Tests) |
+
+Gaps:
+- **G-DIRECT-001-1** (high; unit #1; risk 9): No test drives a sent write that times out (ReceiveTimeout/SendTimeout with userRequestSent=true) and asserts 408 RequestTimeoutException; a regression to 410 would let GoneAndRetry replay a possibly-applied non-idempotent write.
+- **G-DIRECT-001-2** (medium; unit #25; risk 6): No test asserts a write whose payload was never sent (UserRequestSent=false, e.g. ConnectFailed before send) maps to 410 and is therefore safely retried.
+
+### B-DIRECT-002: RNTBD connection health: idle, receive-hang and transit-timeout detection mark a connection unhealthy
+
+ConnectionHealthChecker reports a connection unhealthy when it has been idle beyond the idle timeout, when sends have gone unanswered beyond the receive-hang/send-hang grace periods, when transit-timeout thresholds (read/write counts within a window, when detection is enabled) are crossed, or when the socket probe fails; Dispatcher.Healthy reflects this.
+
+Components: `core.direct-transport`. Best evidence: **V2**. Concepts: cosmosdb-design-docs:src/content/docs/06-transport-layer-rntbd.mdx#key-classes, cosmosdb-design-docs:src/content/docs/06-transport-layer-rntbd.mdx#failure-and-retry-boundaries
+
+| Test | Level | Asserts | PR jobs (declared match) |
+|---|---|---|---|
+| `Microsoft.Azure.Cosmos.Test.ConnectionHealthCheckerTest.IsHealthy_WhenDataReceivedRecently_ShouldMarkTheConnectionHealthy` (ConnectionHealthCheckerTest.cs:21) | V2 | Pure ConnectionHealthChecker: recent receive -> IsHealthy true. | Microsoft.Azure.Cosmos.Tests, Microsoft.Azure.Cosmos.Tests Coverage, Preview Tests Release (PREVIEW Microsoft.Azure.Cosmos.Tests) |
+| `Microsoft.Azure.Cosmos.Test.ConnectionHealthCheckerTest.IsHealthy_WhenIdleConnectionDetected_ShouldMarkTheConnectionUnHealthy` (ConnectionHealthCheckerTest.cs:60) | V2 | Pure ConnectionHealthChecker: last receive older than idle timeout -> IsHealthy false. | Microsoft.Azure.Cosmos.Tests, Microsoft.Azure.Cosmos.Tests Coverage, Preview Tests Release (PREVIEW Microsoft.Azure.Cosmos.Tests) |
+| `Microsoft.Azure.Cosmos.Test.ConnectionHealthCheckerTest.IsHealthy_WhenDifferentTransitTimeoutsDetected_ShouldMarkTheConnectionUnHealthy` (ConnectionHealthCheckerTest.cs:118) | V2 | Data-driven over read/write transit-timeout counts with transit timeout detection enabled via a process-wide environment variable; asserts IsHealthy false once thresholds are crossed. Mutates a global env var (parallel-test hazard). | Microsoft.Azure.Cosmos.Tests, Microsoft.Azure.Cosmos.Tests Coverage, Preview Tests Release (PREVIEW Microsoft.Azure.Cosmos.Tests) |
+| `Microsoft.Azure.Cosmos.Test.ConnectionHealthCheckerTest.IsHealthy_WhenTransitTimeoutDetectionDisabledAndSocketConnectionFails_ShouldMarkTheConnectionUnHealthy` (ConnectionHealthCheckerTest.cs:194) | V2 | Transit timeout detection disabled + failing socket probe -> IsHealthy false. | Microsoft.Azure.Cosmos.Tests, Microsoft.Azure.Cosmos.Tests Coverage, Preview Tests Release (PREVIEW Microsoft.Azure.Cosmos.Tests) |
+| `Microsoft.Azure.Cosmos.Test.ConnectionTests.HealthyTest_WhenNowAndLastSendTimeExceedsReceiveHangGracePeriodAndResponseReceived_ShouldMarkTheConnectionUnHealthyAndHealthySequentially` (ConnectionTests.cs:107) | V2 | Real Connection to a local TCP listener; asserts receive-hang grace period makes Healthy false and a later receive restores Healthy; open-connection counter returns to 0. | Microsoft.Azure.Cosmos.Tests, Microsoft.Azure.Cosmos.Tests Coverage, Preview Tests Release (PREVIEW Microsoft.Azure.Cosmos.Tests) |
+| `Microsoft.Azure.Cosmos.Test.ConnectionTests.HealthyTest_WhenNowAndLastSendTimeAndFirstSendSinceLastReceivedTimeExceedsReceiveHangGracePeriod_ShouldMarkTheConnectionUnHealthy` (ConnectionTests.cs:287) | V2 | Real local TCP Connection; asserts Healthy false when first send since last receive exceeds the receive-hang grace period. | Microsoft.Azure.Cosmos.Tests, Microsoft.Azure.Cosmos.Tests Coverage, Preview Tests Release (PREVIEW Microsoft.Azure.Cosmos.Tests) |
+| `Microsoft.Azure.Cosmos.Test.ConnectionTests.HealthyTest_WhenTransitTimeoutsDetected_ShouldMarkTheConnectionUnHealthy` (ConnectionTests.cs:442) | V2 | Real local TCP Connection; injected transit timeouts make Healthy false. | Microsoft.Azure.Cosmos.Tests, Microsoft.Azure.Cosmos.Tests Coverage, Preview Tests Release (PREVIEW Microsoft.Azure.Cosmos.Tests) |
+| `Microsoft.Azure.Documents.Tests.Rntbd.DispatcherTests.Dispatcher_Connection_Unhealthy_WhenConnectionMultipleTimeouts` (DispatcherTests.cs:36) | V2 | Dispatcher over a real local TLS listener; after repeated transit-timeout events asserts dispatcher.Healthy is false. Does not assert that the channel is then closed/replaced. | Microsoft.Azure.Cosmos.Tests, Microsoft.Azure.Cosmos.Tests Coverage, Preview Tests Release (PREVIEW Microsoft.Azure.Cosmos.Tests) |
+
+Gaps:
+- **G-DIRECT-002-1** (medium; unit #42; risk 5): No test shows that an unhealthy connection is actually closed and replaced by the Channel/LoadBalancingPartition on the next request (health check is asserted only as a boolean).
+
+### B-DIRECT-003: Channel lifecycle: open with concurrency limit, unhealthy channel cleanup, idle-timer shutdown and dispose
+
+Channels are opened per server endpoint (bounded concurrency for open-connections), unhealthy channel states are closed and removed on OpenChannelAsync, the Dispatcher's idle timer closes a connection that has been idle past IdleTcpConnectionTimeout when no calls are pending, and disposing the TransportClient disposes the channel dictionary and timer pools.
+
+Components: `core.direct-transport`. Best evidence: **V2**. Concepts: cosmosdb-design-docs:src/content/docs/06-transport-layer-rntbd.mdx#key-classes
+
+| Test | Level | Asserts | PR jobs (declared match) |
+|---|---|---|---|
+| `Microsoft.Azure.Cosmos.Test.LoadBalancingPartitionTests.OpenChannelAsync_WhenChannelStateUnhealthy_ShouldCleanupUnhealthyChannelStates` (LoadBalancingPartitionTests.cs:168) | V2 | LoadBalancingPartition with mocked channels; an unhealthy channel state is closed and removed and a new channel is opened (open channel count/health asserted). | Microsoft.Azure.Cosmos.Tests, Microsoft.Azure.Cosmos.Tests Coverage, Preview Tests Release (PREVIEW Microsoft.Azure.Cosmos.Tests) |
+| `Microsoft.Azure.Cosmos.Test.LoadBalancingPartitionTests.OpenChannelAsync_WithParallelInvocationsAndNoDalayInOpenChannel_ShouldOpenChannelsAndDisposeTheClient` (LoadBalancingPartitionTests.cs:99) | V1 | Parallel OpenChannelAsync on mocked channels opens the expected number of channels and the partition disposes; asserts counts, not that pending requests fail on dispose. | Microsoft.Azure.Cosmos.Tests, Microsoft.Azure.Cosmos.Tests Coverage, Preview Tests Release (PREVIEW Microsoft.Azure.Cosmos.Tests) |
+| `Microsoft.Azure.Cosmos.Direct.Test.RntbdOpenConnectionHandlerTests.TryOpenRntbdChannelsAsync_WithHealthyAndUnhealthyAddressUri_ShouldMarkTransportAddressAccordinly` (RntbdOpenConnectionHandlerTests.cs:31) | V2 | Open-connection handler marks the TransportAddressUri Connected on success and Unhealthy on failure. | Microsoft.Azure.Cosmos.Tests, Microsoft.Azure.Cosmos.Tests Coverage, Preview Tests Release (PREVIEW Microsoft.Azure.Cosmos.Tests) |
+| `Microsoft.Azure.Cosmos.Direct.Test.RntbdOpenConnectionHandlerTests.TryOpenRntbdChannelsAsync_WithHighDegreeOfParallelInvocation_ShouldLimitTCPConnectionsAndOpenTheChannelsSuccessfully` (RntbdOpenConnectionHandlerTests.cs:120) | V1 | High-parallel open: asserts the concurrency limit on TCP opens and that channels are opened. | Microsoft.Azure.Cosmos.Tests, Microsoft.Azure.Cosmos.Tests Coverage, Preview Tests Release (PREVIEW Microsoft.Azure.Cosmos.Tests) |
+| `Microsoft.Azure.Cosmos.Direct.Test.ChannelTests.HandleTaskTimeout_ObservesCanceledTasks` (ChannelTests.cs:20) | V1 | Channel timeout handler observes canceled tasks (no unobserved task exceptions). Narrow. | Microsoft.Azure.Cosmos.Tests, Microsoft.Azure.Cosmos.Tests Coverage, Preview Tests Release (PREVIEW Microsoft.Azure.Cosmos.Tests) |
+
+Gaps:
+- **G-DIRECT-003-1** (medium; unit #59; risk 4): No behavioral test of the idle timer: an idle connection with no pending calls is closed after the idle timeout, and one with pending calls is not (DispatcherIdleTimerFixTests only checks method signatures via reflection).
+- **G-DIRECT-003-2** (low; unit #76; risk 3): No test asserts that disposing TransportClient/LoadBalancingPartition fails in-flight requests promptly and closes sockets.
+
+### B-DIRECT-004: Server-closed connection (ReadEof/ReadFailure) notifies the connection-state listener, which marks that endpoint's addresses unhealthy
+
+When the receive loop observes EOF or a read failure with no pending calls, Dispatcher fires the connection-state listener (fire-and-forget); ConnectionStateMuxListener dispatches to callbacks registered for that ServerKey when TCP endpoint rediscovery is enabled; GatewayAddressCache's callback marks every cached address for that server Unhealthy so later lookups deprioritize/revalidate it.
+
+Components: `core.direct-transport`, `core.direct-consistency`. Best evidence: **V2**. Concepts: cosmosdb-design-docs:src/content/docs/06-transport-layer-rntbd.mdx#failure-and-retry-boundaries
+
+| Test | Level | Asserts | PR jobs (declared match) |
+|---|---|---|---|
+| `Microsoft.Azure.Cosmos.Tests.ConnectionStateMuxListenerTests.RegisterUnregisterNotifyAsync` (ConnectionStateMuxListenerTests.cs:55) | V2 | ReadEof notification invokes the registered callback for an equivalent ServerKey and stops after UnRegister. | Microsoft.Azure.Cosmos.Tests, Microsoft.Azure.Cosmos.Tests Coverage, Preview Tests Release (PREVIEW Microsoft.Azure.Cosmos.Tests) |
+| `Microsoft.Azure.Cosmos.Tests.ConnectionStateMuxListenerTests.DisableEndpointRediscoveryAsync` (ConnectionStateMuxListenerTests.cs:32) | V2 | With endpoint rediscovery disabled, ReadEof does not invoke callbacks. | Microsoft.Azure.Cosmos.Tests, Microsoft.Azure.Cosmos.Tests Coverage, Preview Tests Release (PREVIEW Microsoft.Azure.Cosmos.Tests) |
+| `Microsoft.Azure.Cosmos.GatewayAddressCacheTests.TestGatewayAddressCacheAndConnectionStateListenerRegAndUnReg` (GatewayAddressCacheTests.cs:116) | V2 | Mock IConnectionStateListener; asserts Register/UnRegister are called for each resolved address server key. | Microsoft.Azure.Cosmos.Tests, Microsoft.Azure.Cosmos.Tests Coverage, Preview Tests Release (PREVIEW Microsoft.Azure.Cosmos.Tests) |
+| `Microsoft.Azure.Cosmos.GatewayAddressCacheTests.TestGatewayAddressCacheUpdateOnConnectionResetAsync` (GatewayAddressCacheTests.cs:151) | V1 | Calls the address cache's connection-reset path directly for a server key and asserts the next TryGetAddresses returns refreshed addresses (line 178 is a weak IsNotNull on a Select; 200 compares the address). Does not start from a Dispatcher EOF. | Microsoft.Azure.Cosmos.Tests, Microsoft.Azure.Cosmos.Tests Coverage, Preview Tests Release (PREVIEW Microsoft.Azure.Cosmos.Tests) |
+
+Gaps:
+- **G-DIRECT-004-1** (medium; unit #43; risk 5): No test connects the Dispatcher receive-loop EOF to the listener (server closes socket -> OnConnectionEventAsync(ReadEof, serverKey)), nor the suppression when calls are pending.
+
+### B-DIRECT-005: StoreReader 410 handling: failed replica is deprioritized, a background/forced address refresh is triggered, and Gone propagates to the retry policy
+
+On a 410 from a replica, StoreReader records it in the request's failed endpoints (moved last on the next enumeration), schedules a background address refresh, and when not enough replicas responded performs one more pass with ForceRefreshAddressCache=true; if PerformLocalRefreshOnGoneException is false it throws the GoneException to GoneAndRetryWithRequestRetryPolicy.
+
+Components: `core.direct-consistency`. Best evidence: **V2**. Concepts: cosmosdb-design-docs:src/content/docs/05-replication-consistency.mdx#read-path--consistencyreader-internals, cosmosdb-design-docs:src/content/docs/17-status-codes-and-sdk-retries.mdx#410-identify-the-policy-layer
+
+| Test | Level | Asserts | PR jobs (declared match) |
+|---|---|---|---|
+| `Microsoft.Azure.Documents.DirectStoreReaderTests.StoreReaderFailedReplicasTestAsync` (DirectStoreReaderTests.cs:192) | V2 | Replica that failed (410) is recorded in failed endpoints and moved to the end of the next replica enumeration. | Microsoft.Azure.Cosmos.Tests, Microsoft.Azure.Cosmos.Tests Coverage, Preview Tests Release (PREVIEW Microsoft.Azure.Cosmos.Tests) |
+| `Microsoft.Azure.Documents.DirectStoreReaderTests.VerifyStoreReaderBackgroundAddressRefreshFrom410IsThreadSafeAsync` (DirectStoreReaderTests.cs:396) | V1 | Concurrent 410s trigger a background address refresh; asserts via a helper that refresh happened without exceptions. Thread-safety oriented; does not pin forceRefresh second-pass semantics. | Microsoft.Azure.Cosmos.Tests, Microsoft.Azure.Cosmos.Tests Coverage, Preview Tests Release (PREVIEW Microsoft.Azure.Cosmos.Tests) |
+| `Microsoft.Azure.Documents.DirectStoreReaderTests.StoreReaderGoneExceptionHasSubStatusCodeAsync` (DirectStoreReaderTests.cs:66) | V1 | Mock TransportClient throws the transport-generated GoneException; asserts the exception surfacing from StoreReader is a GoneException carrying TransportGenerated410. Exercises StoreReader propagation, not the TransportClient classification itself. | Microsoft.Azure.Cosmos.Tests, Microsoft.Azure.Cosmos.Tests Coverage, Preview Tests Release (PREVIEW Microsoft.Azure.Cosmos.Tests) |
+| `Microsoft.Azure.Cosmos.Tests.CosmosBadReplicaTests.TestGoneFromServiceScenarioAsync` (CosmosBadReplicaTests.cs:22) | V1 | End-to-end CosmosClient over a mocked TransportClient: a replica returning 410 is avoided and the read succeeds; asserts address refresh counts/success. Marked Flaky in ci/flaky.json (#6235 fix), data-driven, and mutates environment variables. | Microsoft.Azure.Cosmos.Tests, Microsoft.Azure.Cosmos.Tests Flaky, Microsoft.Azure.Cosmos.Tests Coverage, Preview Tests Release (PREVIEW Microsoft.Azure.Cosmos.Tests), Preview Tests Release Flaky |
+
+Gaps:
+- **G-DIRECT-005-1** (high; unit #10; risk 7): No unit test asserts the force-refresh second pass: when the first replica pass returns fewer than the required responses, StoreReader re-resolves addresses with forceRefresh=true and retries.
+- **G-DIRECT-005-2** (medium; unit #60; risk 4): The only end-to-end witness (CosmosBadReplicaTests.TestGoneFromServiceScenarioAsync) is marked Flaky in ci/flaky.json and mutates process environment variables.
+
+### B-DIRECT-006: Replica ordering: AddressEnumerator shuffles replicas and deprioritizes failed/unhealthy URIs, with 1-minute health status expiry
+
+AddressEnumerator randomizes replica order, then (replica validation enabled) orders Connected/Unknown before UnhealthyPending before Unhealthy, and always moves request-failed replicas to the end; TransportAddressUri health states expire after one minute (Unknown/UnhealthyPending -> treated healthy, Unhealthy -> flagged for refresh).
+
+Components: `core.direct-consistency`, `core.direct-transport`. Best evidence: **V2**. Concepts: cosmosdb-design-docs:src/content/docs/05-replication-consistency.mdx#local-replication--within-a-region, cosmosdb-design-docs:src/content/docs/06-transport-layer-rntbd.mdx#key-classes
+
+| Test | Level | Asserts | PR jobs (declared match) |
+|---|---|---|---|
+| `Microsoft.Azure.Documents.AddressEnumeratorTests.AddressEnumeratorWithFailedReplicasTest` (AddressEnumeratorTests.cs:127) | V2 | Failed replicas are moved to the end of the enumeration. | Microsoft.Azure.Cosmos.Tests, Microsoft.Azure.Cosmos.Tests Coverage, Preview Tests Release (PREVIEW Microsoft.Azure.Cosmos.Tests) |
+| `Microsoft.Azure.Documents.AddressEnumeratorTests.AddressEnumeratorWithUnhealthyUriTest` (AddressEnumeratorTests.cs:185) | V2 | Unhealthy URIs are moved to the end. | Microsoft.Azure.Cosmos.Tests, Microsoft.Azure.Cosmos.Tests Coverage, Preview Tests Release (PREVIEW Microsoft.Azure.Cosmos.Tests) |
+| `Microsoft.Azure.Documents.AddressEnumeratorTests.TransportAddressUriUnHealthyTimeoutValidationTest` (AddressEnumeratorTests.cs:226) | V2 | Unhealthy status expires after the 1-minute window and the URI is reordered accordingly. | Microsoft.Azure.Cosmos.Tests, Microsoft.Azure.Cosmos.Tests Coverage, Preview Tests Release (PREVIEW Microsoft.Azure.Cosmos.Tests) |
+| `Microsoft.Azure.Documents.AddressEnumeratorTests.GetTransportAddresses_WithReplicaValidationEnabled_ShouldReorderAndDeprioritizeFailedReplicas` (AddressEnumeratorTests.cs:306) | V2 | Replica validation on: Connected/Unknown first, UnhealthyPending next, Unhealthy and failed last. | Microsoft.Azure.Cosmos.Tests, Microsoft.Azure.Cosmos.Tests Coverage, Preview Tests Release (PREVIEW Microsoft.Azure.Cosmos.Tests) |
+| `Microsoft.Azure.Documents.AddressEnumeratorTests.GetTransportAddresses_WithReplicaValidationEnabledAndUriRemainUnknownForOneMinite_ShouldReorderAndDeprioritizeFailedReplicas` (AddressEnumeratorTests.cs:387) | V2 | Unknown status older than one minute is treated as healthy for ordering. | Microsoft.Azure.Cosmos.Tests, Microsoft.Azure.Cosmos.Tests Coverage, Preview Tests Release (PREVIEW Microsoft.Azure.Cosmos.Tests) |
+| `Microsoft.Azure.Documents.AddressEnumeratorTests.GetTransportAddresses_WithReplicaValidationDisabled_ShouldDeprioritizeOnlyFailedReplicas` (AddressEnumeratorTests.cs:454) | V2 | Replica validation off: only failed replicas are deprioritized. | Microsoft.Azure.Cosmos.Tests, Microsoft.Azure.Cosmos.Tests Coverage, Preview Tests Release (PREVIEW Microsoft.Azure.Cosmos.Tests) |
+| `Microsoft.Azure.Cosmos.Direct.Test.TransportAddressUriTests.GetEffectiveHealthStatus_WhenOneMinutePassesAfterUnknownOrUnhealthyPendingStatus_ShouldMarkUriAsHealthy` (TransportAddressUriTests.cs:82) | V2 | Effective status of Unknown/UnhealthyPending becomes Healthy after one minute. | Microsoft.Azure.Cosmos.Tests, Microsoft.Azure.Cosmos.Tests Coverage, Preview Tests Release (PREVIEW Microsoft.Azure.Cosmos.Tests) |
+| `Microsoft.Azure.Cosmos.Direct.Test.TransportAddressUriTests.GetEffectiveHealthStatus_WhenOneMinutePassesAfterUnhealthyStatus_ShouldMarkTheUriForRefresh` (TransportAddressUriTests.cs:133) | V2 | Unhealthy older than one minute is flagged ShouldRefreshHealthStatus. | Microsoft.Azure.Cosmos.Tests, Microsoft.Azure.Cosmos.Tests Coverage, Preview Tests Release (PREVIEW Microsoft.Azure.Cosmos.Tests) |
+
+### B-DIRECT-007: GatewayAddressCache refresh: forceRefresh dedupe, suboptimal-replica refresh, and replica validation of unhealthy addresses
+
+TryGetAddressesAsync with forceRefresh re-fetches only if the cached entry is the stale one seen by the caller, refreshes in the background when the replica set is suboptimal or contains Unhealthy URIs older than one minute, merges refreshed addresses preserving health state (SetRefreshedIfUnhealthy), and with replica validation enabled opens connections to Unknown/Unhealthy replicas to validate them.
+
+Components: `core.direct-consistency`. Best evidence: **V2**. Concepts: cosmosdb-design-docs:src/content/docs/06-transport-layer-rntbd.mdx#connectivity-routes, cosmosdb-design-docs:src/content/docs/05-replication-consistency.mdx#local-replication--within-a-region
+
+| Test | Level | Asserts | PR jobs (declared match) |
+|---|---|---|---|
+| `Microsoft.Azure.Cosmos.GatewayAddressCacheTests.TestGatewayAddressCacheAvoidCacheRefresWhenAlreadyUpdatedAsync` (GatewayAddressCacheTests.cs:203) | V2 | forceRefresh with a stale cached value does not re-fetch when another caller already refreshed; HTTP call counts verified. | Microsoft.Azure.Cosmos.Tests, Microsoft.Azure.Cosmos.Tests Coverage, Preview Tests Release (PREVIEW Microsoft.Azure.Cosmos.Tests) |
+| `Microsoft.Azure.Cosmos.GatewayAddressCacheTests.TestGatewayAddressCacheAutoRefreshOnSuboptimalPartition` (GatewayAddressCacheTests.cs:72) | V1 | Suboptimal (short) replica set triggers a background refresh; uses Task.Delay(3000) so it is timing-sensitive. | Microsoft.Azure.Cosmos.Tests, Microsoft.Azure.Cosmos.Tests Coverage, Preview Tests Release (PREVIEW Microsoft.Azure.Cosmos.Tests) |
+| `Microsoft.Azure.Cosmos.GatewayAddressCacheTests.TryGetAddressesAsync_WhenPartitionTargetReplicaSetSizeIsLowerThanAccountMax_ShouldNotForceRefreshTheReducedReplicaSet` (GatewayAddressCacheTests.cs:301) | V2 | A partition whose target replica set size is below the account max accepts a 3-replica set without repeated forced refresh. | Microsoft.Azure.Cosmos.Tests, Microsoft.Azure.Cosmos.Tests Coverage, Preview Tests Release (PREVIEW Microsoft.Azure.Cosmos.Tests) |
+| `Microsoft.Azure.Cosmos.GatewayAddressCacheTests.TryGetAddressesAsync_WhenReplicaVlidationEnabled_ShouldValidateUnhealthyReplicasHealth` (GatewayAddressCacheTests.cs:1112) | V2 | Replica validation enabled: unhealthy/unknown replicas returned from a refresh are validated by opening connections (open-connection handler calls and resulting status asserted). | Microsoft.Azure.Cosmos.Tests, Microsoft.Azure.Cosmos.Tests Coverage, Preview Tests Release (PREVIEW Microsoft.Azure.Cosmos.Tests) |
+| `Microsoft.Azure.Cosmos.GatewayAddressCacheTests.TryGetAddressesAsync_WhenReplicaVlidationEnabledAndUnhealthyUriExistsForOneMinute_ShouldForceRefreshUnhealthyReplicas` (GatewayAddressCacheTests.cs:1249) | V2 | An Unhealthy URI older than one minute forces a background refresh and revalidation. | Microsoft.Azure.Cosmos.Tests, Microsoft.Azure.Cosmos.Tests Coverage, Preview Tests Release (PREVIEW Microsoft.Azure.Cosmos.Tests) |
+| `Microsoft.Azure.Cosmos.GatewayAddressCacheTests.TryGetAddressesAsync_WhenReplicaVlidationEnabledAndCSListenerMarksReplicaUnhealthyWithParallelInvocation_ShouldValidateUnhealthyReplicasOnce` (GatewayAddressCacheTests.cs:1460) | V1 | Connection-state listener marks a replica unhealthy; parallel lookups validate it once (single verify at 1577). | Microsoft.Azure.Cosmos.Tests, Microsoft.Azure.Cosmos.Tests Coverage, Preview Tests Release (PREVIEW Microsoft.Azure.Cosmos.Tests) |
+| `Microsoft.Azure.Cosmos.GatewayAddressCacheTests.TryGetAddressesAsync_WhenReplicaVlidationDisabled_ShouldNotValidateUnhealthyReplicas` (GatewayAddressCacheTests.cs:1598) | V2 | Replica validation disabled: no open-connection validation calls. | Microsoft.Azure.Cosmos.Tests, Microsoft.Azure.Cosmos.Tests Coverage, Preview Tests Release (PREVIEW Microsoft.Azure.Cosmos.Tests) |
+
+Gaps:
+- **G-DIRECT-007-1** (low; unit #93; risk 2): TestGatewayAddressCacheAutoRefreshOnSuboptimalPartition relies on Task.Delay(3000) wall-clock timing for the background refresh.
+
+### B-DIRECT-008: QuorumReader: Strong/BoundedStaleness reads require a read quorum of replicas at the same LSN; otherwise retry, then Gone (ReadQuorumNotMet)
+
+For Strong and BoundedStaleness reads QuorumReader reads a quorum (majority of the replica set, including the primary where needed), ignores responses with invalid LSN, selects the quorum LSN/GCLSN, and when the quorum is not met after its retries (and primary read fallback) throws GoneException with Server_ReadQuorumNotMet so the request retries.
+
+Components: `core.direct-consistency`. Best evidence: **V2**. Concepts: cosmosdb-design-docs:src/content/docs/05-replication-consistency.mdx#read-path--consistencyreader-internals, cosmosdb-design-docs:src/content/docs/05-replication-consistency.mdx#strong-consistency-linearizable, cosmosdb-design-docs:src/content/docs/05-replication-consistency.mdx#bounded-staleness-consistency
+
+| Test | Level | Asserts | PR jobs (declared match) |
+|---|---|---|---|
+| `Microsoft.Azure.Documents.QuorumReaderTests.QuorumWithInvalidLSNResponses` (QuorumReaderTests.cs:381) | V2 | Replica responses with invalid (-1) LSN are not counted towards the quorum. | Microsoft.Azure.Cosmos.Tests, Microsoft.Azure.Cosmos.Tests Coverage, Preview Tests Release (PREVIEW Microsoft.Azure.Cosmos.Tests) |
+| `Microsoft.Azure.Documents.QuorumReaderTests.ReadStrong_ThreeReplicas_IncludesPrimaryInQuorumRead` (QuorumReaderTests.cs:2298) | V2 | Strong read with a 3-replica set includes the primary in the quorum read. | Microsoft.Azure.Cosmos.Tests, Microsoft.Azure.Cosmos.Tests Coverage, Preview Tests Release (PREVIEW Microsoft.Azure.Cosmos.Tests) |
+| `Microsoft.Azure.Cosmos.StoreReaderTest.GlobalStrongConsistencyMockTest` (StoreReaderTest.cs:713) | V2 | Strong read: quorum selects LSN 100 and global committed LSN; when replicas lag, ReadStrongAsync throws GoneException after barrier retries; with PerformLocalRefreshOnGoneException it recovers. Asserts selected LSNs. | Microsoft.Azure.Cosmos.Tests, Microsoft.Azure.Cosmos.Tests Coverage, Preview Tests Release (PREVIEW Microsoft.Azure.Cosmos.Tests) |
+| `Microsoft.Azure.Documents.QuorumReaderTests.ReadQuorum_WithLatestCommittedStrategy_PerformsQuorumReadAsync` (QuorumReaderTests.cs:1423) | V1 | LatestCommitted read strategy goes through a quorum read (call pattern asserted). | Microsoft.Azure.Cosmos.Tests, Microsoft.Azure.Cosmos.Tests Coverage, Preview Tests Release (PREVIEW Microsoft.Azure.Cosmos.Tests) |
+| `Microsoft.Azure.Documents.QuorumReaderTests.ValidatesReadMultipleReplicaAsyncExcludesGoneReplicas` (QuorumReaderTests.cs:30) | V1 | ReadMultipleReplicaAsync with one replica returning 410; asserts response counts. NOTE: line 152 asserts a Gone response IS present while its message says it should not be included - name and assert disagree. | Microsoft.Azure.Cosmos.Tests, Microsoft.Azure.Cosmos.Tests Coverage, Preview Tests Release (PREVIEW Microsoft.Azure.Cosmos.Tests) |
+
+Gaps:
+- **G-DIRECT-008-1** (medium; unit #26; risk 6): No test references SubStatusCodes Server_ReadQuorumNotMet; the quorum-not-met -> Gone substatus is unasserted, and no test targets the BoundedStaleness (ReadMode.BoundedStaleness) quorum path specifically.
+- **G-DIRECT-008-2** (low; product-decision; risk 2): ValidatesReadMultipleReplicaAsyncExcludesGoneReplicas asserts the opposite of its name/message (a Gone response IS included at line 152).
+
+### B-DIRECT-009: Read barrier: retries until replicas reach the target LSN/GCLSN, falls back to primary on 410/1022, yields early on all-429, and fails Gone on timeout
+
+WaitForReadBarrierAsync re-reads replicas (6 attempts, 5 ms delay; 30 for multi-region) until the barrier LSN and, for global strong, GCLSN are met; a replica 410/1022 LeaseNotFound triggers a primary-only barrier; when early-yield is enabled and all replicas return 429 the throttled response is returned; exceeding the time budget throws GoneException (Server_ReadBarrierFailed).
+
+Components: `core.direct-consistency`. Best evidence: **V2**. Concepts: cosmosdb-design-docs:src/content/docs/05-replication-consistency.mdx#read-path--consistencyreader-internals, cosmosdb-design-docs:src/content/docs/05-replication-consistency.mdx#replication-and-acknowledgment-boundaries
+
+| Test | Level | Asserts | PR jobs (declared match) |
+|---|---|---|---|
+| `Microsoft.Azure.Documents.QuorumReaderTests.ReadBarrier_ReplicaGone1022_PrimarySuccess_ShouldSucceed` (QuorumReaderTests.cs:805) | V2 | Read barrier: secondary returns 410/1022 LeaseNotFound, barrier is retried on the primary and succeeds. | Microsoft.Azure.Cosmos.Tests, Microsoft.Azure.Cosmos.Tests Coverage, Preview Tests Release (PREVIEW Microsoft.Azure.Cosmos.Tests) |
+| `Microsoft.Azure.Documents.QuorumReaderTests.ReadBarrier_ReplicaGone1022_PrimaryOtherError_ShouldThrowException` (QuorumReaderTests.cs:913) | V2 | Primary fallback failing with another error surfaces that error. | Microsoft.Azure.Cosmos.Tests, Microsoft.Azure.Cosmos.Tests Coverage, Preview Tests Release (PREVIEW Microsoft.Azure.Cosmos.Tests) |
+| `Microsoft.Azure.Documents.QuorumReaderTests.ReadBarrier_ReplicaGone1022_PrimaryGone1022_ShouldThrowGoneException` (QuorumReaderTests.cs:1016) | V2 | Primary also 410/1022 -> GoneException. | Microsoft.Azure.Cosmos.Tests, Microsoft.Azure.Cosmos.Tests Coverage, Preview Tests Release (PREVIEW Microsoft.Azure.Cosmos.Tests) |
+| `Microsoft.Azure.Documents.QuorumReaderTests.ReadBarrier_ReplicaGone1022_PrimaryInsufficientGCLSN_ShouldFail` (QuorumReaderTests.cs:1105) | V2 | Primary response below the required GCLSN does not satisfy the barrier. | Microsoft.Azure.Cosmos.Tests, Microsoft.Azure.Cosmos.Tests Coverage, Preview Tests Release (PREVIEW Microsoft.Azure.Cosmos.Tests) |
+| `Microsoft.Azure.Documents.QuorumReaderTests.ReadBarrier_NonFirstReplicaGone1022_PrimarySuccess_ShouldSucceed` (QuorumReaderTests.cs:1226) | V2 | LeaseNotFound from a non-first replica also triggers the primary fallback. | Microsoft.Azure.Cosmos.Tests, Microsoft.Azure.Cosmos.Tests Coverage, Preview Tests Release (PREVIEW Microsoft.Azure.Cosmos.Tests) |
+| `Microsoft.Azure.Documents.QuorumReaderTests.ReadBarrier_Timeout_ThrowsGoneExceptionWithReadBarrierSubStatus` (QuorumReaderTests.cs:1824) | V2 | Barrier exceeding its time budget throws GoneException with Server_ReadBarrierFailed-family substatus. | Microsoft.Azure.Cosmos.Tests, Microsoft.Azure.Cosmos.Tests Coverage, Preview Tests Release (PREVIEW Microsoft.Azure.Cosmos.Tests) |
+| `Microsoft.Azure.Documents.QuorumReaderTests.ReadBarrier_All429_ReturnsThrottledResponseAsync` (QuorumReaderTests.cs:450) | V2 | Early-yield on: all replicas 429 during the barrier -> throttled response returned instead of retrying. | Microsoft.Azure.Cosmos.Tests, Microsoft.Azure.Cosmos.Tests Coverage, Preview Tests Release (PREVIEW Microsoft.Azure.Cosmos.Tests) |
+| `Microsoft.Azure.Documents.QuorumReaderTests.ReadBarrier_FlagDisabled_All429_DoesNotYieldEarlyAsync` (QuorumReaderTests.cs:736) | V2 | Early-yield off: all-429 barrier does not yield early. | Microsoft.Azure.Cosmos.Tests, Microsoft.Azure.Cosmos.Tests Coverage, Preview Tests Release (PREVIEW Microsoft.Azure.Cosmos.Tests) |
+| `Microsoft.Azure.Cosmos.Client.Tests.BarrierEarlyYieldOn429Tests.ReadBarrierReturnsThrottledResponseWhenAllReplicas429AndEarlyYieldEnabled` (BarrierEarlyYieldOn429Tests.cs:433) | V2 | Same early-yield semantics through the barrier helper. | Microsoft.Azure.Cosmos.Tests, Microsoft.Azure.Cosmos.Tests Coverage, Preview Tests Release (PREVIEW Microsoft.Azure.Cosmos.Tests) |
+| `Microsoft.Azure.Cosmos.SDK.EmulatorTests.BarrierRequestReplicaRetryTests.ReadBarrier_QuorumReplicaLeaseNotFound_RetriesOnPrimary` (BarrierRequestReplicaRetryTests.cs:182) | I1 | Emulator Direct client with an interceptor injecting 410/1022 on barrier requests; asserts read success, >=2 barrier requests and ForceRefreshAddressCache seen. Calls Assert.Inconclusive when no barrier is triggered (needs a multi-region Strong account), so on a single-region emulator it is likely inconclusive. | EmulatorTests Release - MultiRegion |
+
+Gaps:
+- **G-DIRECT-009-1** (low; real-emulator-or-live; risk 3; in-memory blocked by EMU-GATEWAY-ONLY): The emulator witness (BarrierRequestReplicaRetryTests) is Assert.Inconclusive unless barriers fire, which needs a multi-region Strong account; no live Direct evidence of primary fallback.
+
+### B-DIRECT-010: ConsistencyWriter: global-strong / N-region write barrier until GCLSN catches up; 410 on retries exhausted, 408 on timeout or all-429
+
+For global strong (and N-region synchronous commit) writes, ConsistencyWriter issues barrier requests until GlobalCommittedLSN >= the write LSN (30 retries + 4 short), using primary fallback on 410/1022; exhausting retries throws GoneException (GlobalStrongWriteBarrierNotMet / N-region substatus); exceeding the time budget or all-429 barriers throw RequestTimeoutException (Server_WriteBarrierThrottled 21013); a write-region change mid barrier throws 408 WriteRegionBarrierChangedMidOperation.
+
+Components: `core.direct-consistency`. Best evidence: **V2**. Concepts: cosmosdb-design-docs:src/content/docs/05-replication-consistency.mdx#write-path--consistencywriter-internals, cosmosdb-design-docs:src/content/docs/05-replication-consistency.mdx#strong-consistency-linearizable
+
+| Test | Level | Asserts | PR jobs (declared match) |
+|---|---|---|---|
+| `Microsoft.Azure.Cosmos.Test.ConsistencyWriterTests.WriteBarrier_WithGlobalCommittedLSN_ShouldEnforceBarrierOnLsnMismatchAndSucceed` (ConsistencyWriterTests.cs:365) | V2 | Global-strong write: GCLSN behind LSN triggers write barrier requests until caught up (barrier call count asserted). | Microsoft.Azure.Cosmos.Tests, Microsoft.Azure.Cosmos.Tests Coverage, Preview Tests Release (PREVIEW Microsoft.Azure.Cosmos.Tests) |
+| `Microsoft.Azure.Cosmos.Test.ConsistencyWriterTests.WriteBarrier_ReplicaGone1022_PrimarySuccess_ShouldSucceed` (ConsistencyWriterTests.cs:44) | V2 | Write barrier secondary 410/1022 -> primary fallback succeeds (200). | Microsoft.Azure.Cosmos.Tests, Microsoft.Azure.Cosmos.Tests Coverage, Preview Tests Release (PREVIEW Microsoft.Azure.Cosmos.Tests) |
+| `Microsoft.Azure.Cosmos.Test.ConsistencyWriterTests.WriteBarrier_GlobalStrong_RetriesExhausted_ThrowsGoneWithBarrierSubStatus` (ConsistencyWriterTests.cs:2464) | V2 | Barrier retries exhausted -> GoneException with GlobalStrongWriteBarrierNotMet. | Microsoft.Azure.Cosmos.Tests, Microsoft.Azure.Cosmos.Tests Coverage, Preview Tests Release (PREVIEW Microsoft.Azure.Cosmos.Tests) |
+| `Microsoft.Azure.Cosmos.Test.ConsistencyWriterTests.WriteBarrier_NRegionCommit_RetriesExhausted_ThrowsGoneWithNRegionSubStatus` (ConsistencyWriterTests.cs:2515) | V2 | N-region commit barrier exhausted -> GoneException with the N-region substatus. | Microsoft.Azure.Cosmos.Tests, Microsoft.Azure.Cosmos.Tests Coverage, Preview Tests Release (PREVIEW Microsoft.Azure.Cosmos.Tests) |
+| `Microsoft.Azure.Cosmos.Test.ConsistencyWriterTests.WriteBarrier_GlobalStrong_TimeoutDuringBarrier_ThrowsRequestTimeoutWithBarrierSubStatus` (ConsistencyWriterTests.cs:2598) | V2 | Barrier time budget exceeded -> RequestTimeoutException with barrier substatus. | Microsoft.Azure.Cosmos.Tests, Microsoft.Azure.Cosmos.Tests Coverage, Preview Tests Release (PREVIEW Microsoft.Azure.Cosmos.Tests) |
+| `Microsoft.Azure.Cosmos.Test.ConsistencyWriterTests.ConsistencyWriter_BarrierRetriesExhaustedWith429_Throws408Async` (ConsistencyWriterTests.cs:1025) | V2 | All barrier attempts 429 -> 408 Server_WriteBarrierThrottled after the expected number of barrier requests. | Microsoft.Azure.Cosmos.Tests, Microsoft.Azure.Cosmos.Tests Coverage, Preview Tests Release (PREVIEW Microsoft.Azure.Cosmos.Tests) |
+| `Microsoft.Azure.Cosmos.Direct.Test.ConsistentWriterTests.GlobalStrongWrite_ThrowsTimeoutOnRegionalFailoverAsync` (ConsistentWriterTests.cs:22) | V2 | Write region changes mid-barrier -> RequestTimeoutException (WriteRegionBarrierChangedMidOperation). | Microsoft.Azure.Cosmos.Tests, Microsoft.Azure.Cosmos.Tests Coverage, Preview Tests Release (PREVIEW Microsoft.Azure.Cosmos.Tests) |
+| `Microsoft.Azure.Cosmos.Direct.Test.ConsistentWriterTests.RequestTimeoutException_RetainsSubStatusCodeOnBarrierFailureAsync` (ConsistentWriterTests.cs:110) | V2 | The 408 keeps substatus WriteRegionBarrierChangedMidOperation and the message names both endpoints. | Microsoft.Azure.Cosmos.Tests, Microsoft.Azure.Cosmos.Tests Coverage, Preview Tests Release (PREVIEW Microsoft.Azure.Cosmos.Tests) |
+| `Microsoft.Azure.Cosmos.SDK.EmulatorTests.BarrierRequestReplicaRetryTests.WriteBarrier_SecondaryReplicaLeaseNotFound_RetriesOnPrimary` (BarrierRequestReplicaRetryTests.cs:73) | I1 | Emulator Direct client injecting 410/1022 on write-barrier requests; like the read variant it is Inconclusive unless barriers fire (multi-region Strong). | EmulatorTests Release - MultiRegion |
+| `Microsoft.Azure.Cosmos.Test.ConsistencyWriterTests.ConsistencyWriter_BarrierRequest_PropagatesExceptionlessFlagsAsync` (ConsistencyWriterTests.cs:1241) | I0 | [Ignore]d at the pin (ci/flaky.json IgnoreAttribute); would assert UseStatusCodeFor429/UseStatusCodeForFailures propagate to barrier requests, but never executes. | none |
+
+Gaps:
+- **G-DIRECT-010-1** (medium; unit #27; risk 6): Two ConsistencyWriterTests asserting propagation of exceptionless flags (UseStatusCodeFor429/UseStatusCodeForFailures) to barrier requests are [Ignore]d, so that propagation is unverified in CI.
+- **G-DIRECT-010-2** (low; real-emulator-or-live; risk 3; in-memory blocked by EMU-GATEWAY-ONLY): Live Direct evidence of the write barrier is Inconclusive on single-region emulators (needs multi-region Strong).
+
+### B-DIRECT-011: GoneAndRetryWithRequestRetryPolicy: Direct 410/449 retries with exponential backoff inside a 30 s budget, then 503 with the original substatus
+
+ReplicatedResourceClient wraps Direct requests in GoneAndRetryWithRequestRetryPolicy: 410s (and partition-key-range-gone/invalid-partition variants) are retried with ForceRefreshAddressCache and backoff starting at 1 s doubling to 15 s, 449 RetryWith retried starting at 10 ms doubling to 1 s with 5 ms salt, all within a 30 s budget; when the budget is exhausted the policy throws 503 carrying the original substatus (or connectivity-derived substatus), or the last RetryWith exception.
+
+Components: `core.direct-consistency`. Best evidence: **V2**. Concepts: cosmosdb-design-docs:src/content/docs/17-status-codes-and-sdk-retries.mdx#410-identify-the-policy-layer, cosmosdb-design-docs:src/content/docs/17-status-codes-and-sdk-retries.mdx#449-compare-scoped-source-paths
+
+| Test | Level | Asserts | PR jobs (declared match) |
+|---|---|---|---|
+| `Microsoft.Azure.Documents.GoneAndRetryWithRequestRetryPolicyTests.ConnectivityDetectionUsesResolvedReplicaSetSize` (GoneAndRetryWithRequestRetryPolicyTests.cs:21) | V2 | Connectivity-issue detection after exhausting the budget uses the resolved replica set size to choose the 503 substatus. | Microsoft.Azure.Cosmos.Tests, Microsoft.Azure.Cosmos.Tests Coverage, Preview Tests Release (PREVIEW Microsoft.Azure.Cosmos.Tests) |
+| `Microsoft.Azure.Documents.GoneAndRetryWithRequestRetryPolicyTests.ServiceUnavailableExceptionHasSubStatus` (GoneAndRetryWithRequestRetryPolicyTests.cs:77) | V2 | Budget exhausted on Gone -> 503 carrying the original/derived substatus. | Microsoft.Azure.Cosmos.Tests, Microsoft.Azure.Cosmos.Tests Coverage, Preview Tests Release (PREVIEW Microsoft.Azure.Cosmos.Tests) |
+| `Microsoft.Azure.Documents.GoneAndRetryWithRequestRetryPolicyTests.PreviousExceptionThrownOnTimeout` (GoneAndRetryWithRequestRetryPolicyTests.cs:119) | V1 | With a short budget, the previous exception is rethrown on timeout. Budget is overridden (not the 30 s default). | Microsoft.Azure.Cosmos.Tests, Microsoft.Azure.Cosmos.Tests Coverage, Preview Tests Release (PREVIEW Microsoft.Azure.Cosmos.Tests) |
+| `Microsoft.Azure.Documents.GoneAndRetryWithRequestRetryPolicyTests.ArchivalPartitionNotPresentRetryBehavior` (GoneAndRetryWithRequestRetryPolicyTests.cs:136) | V2 | Archival-partition-not-present Gone is retried / surfaced per policy. | Microsoft.Azure.Cosmos.Tests, Microsoft.Azure.Cosmos.Tests Coverage, Preview Tests Release (PREVIEW Microsoft.Azure.Cosmos.Tests) |
+
+Gaps:
+- **G-DIRECT-011-1** (high; unit #11; risk 7): No Direct-path test for 449 RetryWith: backoff (10 ms -> 1 s, salt) and budget exhaustion returning the last RetryWithException are unasserted (only gateway RetryWith is tested, in the retry lane).
+- **G-DIRECT-011-2** (medium; unit #61; risk 4): No test asserts the 410 backoff progression (1, 2, 4 ... 15 s) or the 30 s default budget; tests override the budget to short values.
+
+
 ## F-02 options: defaults, validation, precedence and environment flags (`behaviors/options.json`)
 
 ### B-OPTIONS-001: CosmosClientOptions defaults: Direct/TCP, ConnectionPolicy-sourced timeout and connection limit, endpoint discovery on, throttle retry budget from RetryOptions
@@ -297,8 +933,8 @@ Components: `core.client-options`, `core.gateway-transport`. Best evidence: **E1
 | `Microsoft.Azure.Cosmos.Tests.CosmosClientOptionsUnitTests.VerifyCorrectProtocolIsSet` (CosmosClientOptionsUnitTests.cs:1424) | E1 | Setting ConnectionMode Gateway forces Https; Direct forces Tcp. | Microsoft.Azure.Cosmos.Tests, Microsoft.Azure.Cosmos.Tests Coverage, Preview Tests Release (PREVIEW Microsoft.Azure.Cosmos.Tests) |
 
 Gaps:
-- **G-OPTIONS-001-01** (medium; unit #12; risk 6): No test asserts the absolute documented defaults RequestTimeout=6s, GatewayModeMaxConnectionLimit=50, MaxRetryAttemptsOnThrottledRequests=9, MaxRetryWaitTimeInSeconds=30 on a default-built client's ConnectionPolicy; a silent default change would pass the existing equality-based asserts.
-- **G-OPTIONS-001-02** (low; unit #38; risk 2): Sub-second truncation of MaxRetryWaitTimeOnRateLimitedRequests ((int)TotalSeconds) is only exercised with a whole-second value.
+- **G-OPTIONS-001-01** (medium; unit #28; risk 6): No test asserts the absolute documented defaults RequestTimeout=6s, GatewayModeMaxConnectionLimit=50, MaxRetryAttemptsOnThrottledRequests=9, MaxRetryWaitTimeInSeconds=30 on a default-built client's ConnectionPolicy; a silent default change would pass the existing equality-based asserts.
+- **G-OPTIONS-001-02** (low; unit #94; risk 2): Sub-second truncation of MaxRetryWaitTimeOnRateLimitedRequests ((int)TotalSeconds) is only exercised with a whole-second value.
 
 ### B-001: Mutually exclusive serializer selections reject with ArgumentException
 
@@ -314,7 +950,7 @@ Components: `core.client-options`, `core.serializer`. Best evidence: **V1**. Con
 | `Microsoft.Azure.Cosmos.Tests.CosmosClientOptionsUnitTests.ThrowOnSerializerOptionsWithSTJSerializerEnabled` (CosmosClientOptionsUnitTests.cs:1092) | V1 | DataRow both orders of SerializerOptions + STJ options throw ArgumentException (attribute-only). | Microsoft.Azure.Cosmos.Tests, Microsoft.Azure.Cosmos.Tests Coverage, Preview Tests Release (PREVIEW Microsoft.Azure.Cosmos.Tests) |
 
 Gaps:
-- **G-B001-01** (low; unit #36; risk 2): ExpectedException tests do not verify the exception originates from the conflicting setter (vs any ArgumentException in the initializer), nor that the first selection is preserved after rejection, nor null/reset re-selection.
+- **G-B001-01** (low; unit #84; risk 2): ExpectedException tests do not verify the exception originates from the conflicting setter (vs any ArgumentException in the initializer), nor that the first selection is preserved after rejection, nor null/reset re-selection.
 
 ### B-002: Builder WithReadConsistencyStrategy preserves the selected strategy without setting legacy ConsistencyLevel
 
@@ -352,7 +988,7 @@ Components: `core.request-options`, `core.batch-bulk`. Best evidence: **E1**. Co
 | `Microsoft.Azure.Cosmos.Tests.HandlerTests.TestRequestThroughputBucketWithBulkExecution` (HandlerTests.cs:610) | E1 | With AllowBulkExecution=true, a non-bulk request through RequestInvokerHandler carries the request bucket header instead of throwing. | Microsoft.Azure.Cosmos.Tests, Microsoft.Azure.Cosmos.Tests Coverage, Preview Tests Release (PREVIEW Microsoft.Azure.Cosmos.Tests) |
 
 Gaps:
-- **G-B004-01** (medium; unit #17; risk 5): Rejection is only tested by calling ValidateOperationAsync directly; no test drives Container.CreateItemAsync under AllowBulkExecution with a request bucket to prove the public entry path rejects before any batch dispatch.
+- **G-B004-01** (medium; unit #37; risk 5): Rejection is only tested by calling ValidateOperationAsync directly; no test drives Container.CreateItemAsync under AllowBulkExecution with a request bucket to prove the public entry path rejects before any batch dispatch.
 
 ### B-OPTIONS-002: Direct-only TCP settings are rejected under Gateway mode
 
@@ -365,7 +1001,7 @@ Components: `core.client-options`. Best evidence: **E1**. Concepts: none
 | `Microsoft.Azure.Cosmos.Tests.CosmosClientOptionsUnitTests.VerifyGetConnectionPolicyThrowIfDirectTcpSettingAreUsedInGatewayMode` (CosmosClientOptionsUnitTests.cs:1194) | E1 | Under Gateway, setting Idle/Open timeout, MaxRequestsPerTcpConnection and MaxTcpConnectionsPerEndpoint each throws ArgumentException. | Microsoft.Azure.Cosmos.Tests, Microsoft.Azure.Cosmos.Tests Coverage, Preview Tests Release (PREVIEW Microsoft.Azure.Cosmos.Tests) |
 
 Gaps:
-- **G-OPTIONS-002-01** (low; unit #39; risk 2): PortReuseMode under Gateway is not tested; despite its name the test never calls GetConnectionPolicy, so the construction-time re-validation (settings set under Direct then mode switched to Gateway) is untested.
+- **G-OPTIONS-002-01** (low; unit #95; risk 2): PortReuseMode under Gateway is not tested; despite its name the test never calls GetConnectionPolicy, so the construction-time re-validation (settings set under Direct then mode switched to Gateway) is untested.
 
 ### B-OPTIONS-003: Region and endpoint-pinning option conflicts are rejected when the connection policy is built
 
@@ -380,7 +1016,7 @@ Components: `core.client-options`, `core.regional-routing`. Best evidence: **V1*
 | `Microsoft.Azure.Cosmos.Tests.CosmosClientOptionsUnitTests.VerifyApplicationRegionSettingsWithPreferredRegions` (CosmosClientOptionsUnitTests.cs:1454) | V1 | ExpectedException(ArgumentException) for ApplicationRegion+PreferredRegions; message/branch not checked. | Microsoft.Azure.Cosmos.Tests, Microsoft.Azure.Cosmos.Tests Coverage, Preview Tests Release (PREVIEW Microsoft.Azure.Cosmos.Tests) |
 
 Gaps:
-- **G-OPTIONS-003-01** (low; unit #40; risk 2): Tests accept any ArgumentException (e.g. from region-name mapping) so the specific conflict branch is not proven; no test pins that setters accept the conflicting combination and only construction fails.
+- **G-OPTIONS-003-01** (low; unit #96; risk 2): Tests accept any ArgumentException (e.g. from region-name mapping) so the specific conflict branch is not proven; no test pins that setters accept the conflicting combination and only construction fails.
 
 ### B-OPTIONS-004: HttpClientFactory is mutually exclusive with WebProxy and a non-default GatewayModeMaxConnectionLimit
 
@@ -396,7 +1032,7 @@ Components: `core.client-options`, `core.gateway-transport`. Best evidence: **E1
 | `Microsoft.Azure.Cosmos.Tests.CosmosClientOptionsUnitTests.HttpClientFactoryBuildsConnectionPolicy` (CosmosClientOptionsUnitTests.cs:1510) | E1 | Builder WithHttpClientFactory delegate is present on client options and on ConnectionPolicy. | Microsoft.Azure.Cosmos.Tests, Microsoft.Azure.Cosmos.Tests Coverage, Preview Tests Release (PREVIEW Microsoft.Azure.Cosmos.Tests) |
 
 Gaps:
-- **G-OPTIONS-004-01** (low; unit #41; risk 2): GatewayModeMaxConnectionLimit<=0 ArgumentOutOfRangeException is not tested; WithConnectionModeGateway(maxConnectionLimit, webProxy) combined with WithHttpClientFactory not tested.
+- **G-OPTIONS-004-01** (low; unit #97; risk 2): GatewayModeMaxConnectionLimit<=0 ArgumentOutOfRangeException is not tested; WithConnectionModeGateway(maxConnectionLimit, webProxy) combined with WithHttpClientFactory not tested.
 
 ### B-OPTIONS-005: Builder methods and option setters map into ConnectionPolicy (mode, limits, timeouts, retry budget, preferred regions, endpoint discovery, TCP knobs)
 
@@ -410,7 +1046,7 @@ Components: `core.client-options`, `core.gateway-transport`. Best evidence: **E1
 | `Microsoft.Azure.Cosmos.Tests.CosmosClientOptionsUnitTests.WithLimitToEndpointAffectsEndpointDiscovery` (CosmosClientOptionsUnitTests.cs:1526) | E1 | Default LimitToEndpoint=false yields EnableEndpointDiscovery=true; WithLimitToEndpoint(true) yields false. | Microsoft.Azure.Cosmos.Tests, Microsoft.Azure.Cosmos.Tests Coverage, Preview Tests Release (PREVIEW Microsoft.Azure.Cosmos.Tests) |
 
 Gaps:
-- **G-OPTIONS-005-01** (low; unit #42; risk 2): Test asserts the policy produced by calling GetConnectionPolicy on the client's options copy, not the ConnectionPolicy actually held by DocumentClient (MockDocumentClient is injected), so wiring into the live DocumentClient is not observed.
+- **G-OPTIONS-005-01** (low; unit #98; risk 2): Test asserts the policy produced by calling GetConnectionPolicy on the client's options copy, not the ConnectionPolicy actually held by DocumentClient (MockDocumentClient is injected), so wiring into the live DocumentClient is not observed.
 
 ### B-OPTIONS-006: Request options take precedence over client options for ConsistencyLevel, PriorityLevel and ThroughputBucket; consistency is validated against the account
 
@@ -429,9 +1065,9 @@ Components: `core.request-options`, `core.client-options`. Best evidence: **E1**
 | `Microsoft.Azure.Cosmos.Tests.ValidationHelpersTest.TestIsValidConsistencyLevelOverwrite_BoundedPromotionsRejected` (ValidationHelpersTests.cs:46) | V1 | Helper rejects BoundedStaleness over weaker account levels; handler ArgumentException path not exercised. | Microsoft.Azure.Cosmos.Tests, Microsoft.Azure.Cosmos.Tests Coverage, Preview Tests Release (PREVIEW Microsoft.Azure.Cosmos.Tests) |
 
 Gaps:
-- **G-OPTIONS-006-01** (medium; unit #5; risk 7): No test passes a non-null client ConsistencyLevel together with a different request ConsistencyLevel to RequestInvokerHandler; ConsistencyLevelClientAndRequestOption passes null for the client value, so a client-wins regression would not fail.
+- **G-OPTIONS-006-01** (medium; unit #15; risk 7): No test passes a non-null client ConsistencyLevel together with a different request ConsistencyLevel to RequestInvokerHandler; ConsistencyLevelClientAndRequestOption passes null for the client value, so a client-wins regression would not fail.
 - **G-OPTIONS-006-02** (medium; unit; risk 6; full on unmerged SDK branch `kushagrathapar-in-memory-emulator-gap-tests` @8642d9ee): Handler-level ArgumentException for an invalid consistency override (e.g. request Strong on a Session account) is not tested; only the helper predicate is.
-- **G-OPTIONS-006-03** (low; unit #31; risk 3): Precedence tests inject the client value directly into RequestInvokerHandler; the ClientContextCore/ClientPipelineBuilder wiring of client PriorityLevel/ThroughputBucket/ConsistencyLevel into the handler is not observed.
+- **G-OPTIONS-006-03** (low; unit #77; risk 3): Precedence tests inject the client value directly into RequestInvokerHandler; the ClientContextCore/ClientPipelineBuilder wiring of client PriorityLevel/ThroughputBucket/ConsistencyLevel into the handler is not observed.
 
 ### B-OPTIONS-007: Client construction snapshots CosmosClientOptions via shallow Clone
 
@@ -457,7 +1093,7 @@ Components: `core.client-options`. Best evidence: **E1**. Concepts: none
 | `Microsoft.Azure.Cosmos.Tests.CosmosClientOptionsUnitTests.FullTextStatisticsCacheSettingsRejectInvalidLimits` (CosmosClientOptionsUnitTests.cs:164) | E1 | 0, -1, int.MinValue MaxEntries throw ArgumentOutOfRangeException with ParamName/ActualValue; prior value 4 preserved. | Microsoft.Azure.Cosmos.Tests, Microsoft.Azure.Cosmos.Tests Coverage, Preview Tests Release (PREVIEW Microsoft.Azure.Cosmos.Tests) |
 
 Gaps:
-- **G-OPTIONS-008-01** (low; unit #43; risk 2): FullTextStatisticsCacheMaxAge lower bound and GatewayModeMaxConnectionLimit<=0 rejection not covered by tests in this lane.
+- **G-OPTIONS-008-01** (low; unit #99; risk 2): FullTextStatisticsCacheMaxAge lower bound and GatewayModeMaxConnectionLimit<=0 rejection not covered by tests in this lane.
 
 ### B-OPTIONS-009: Environment flags combine with options: env can only disable barrier early-yield; option overrides replica-validation env; batch size env is range-validated
 
@@ -473,9 +1109,445 @@ Components: `core.client-options`, `core.direct-transport`. Best evidence: **E1*
 | `Microsoft.Azure.Cosmos.Tests.ConfigurationManagerTests.GetMaxOperationsInDirectModeBatchRequest_WhenEnvironmentValueChanges_Retries` (ConfigurationManagerBatchTests.cs:14) | V1 | Non-integer env value throws ArgumentException; after change to 50 the cached value is recomputed. 50 equals the default and range bounds (0, 51) are not tested. | Microsoft.Azure.Cosmos.Tests, Microsoft.Azure.Cosmos.Tests Coverage, Preview Tests Release (PREVIEW Microsoft.Azure.Cosmos.Tests) |
 
 Gaps:
-- **G-OPTIONS-009-01** (medium; unit #19; risk 5): The DocumentClient option&&env combination (DocumentClient.cs:7009-7010) is not exercised; the kill-switch test hard-codes 'true && env' so removing the env term from DocumentClient would still pass.
-- **G-OPTIONS-009-02** (low; unit #32; risk 3): No test pins option-over-env precedence for EnableAdvancedReplicaSelectionForTcp vs the replica-validation env var, nor env-derived EnablePartitionLevelCircuitBreaker default.
-- **G-OPTIONS-009-03** (low; unit #44; risk 2): MaxOperationsInDirectModeBatchRequest range validation (0, negative, >50) and a non-default accepted value (e.g. 10) are not tested.
+- **G-OPTIONS-009-01** (medium; unit #44; risk 5): The DocumentClient option&&env combination (DocumentClient.cs:7009-7010) is not exercised; the kill-switch test hard-codes 'true && env' so removing the env term from DocumentClient would still pass.
+- **G-OPTIONS-009-02** (low; unit #78; risk 3): No test pins option-over-env precedence for EnableAdvancedReplicaSelectionForTcp vs the replica-validation env var, nor env-derived EnablePartitionLevelCircuitBreaker default.
+- **G-OPTIONS-009-03** (low; unit #100; risk 2): MaxOperationsInDirectModeBatchRequest range validation (0, negative, >50) and a non-default accepted value (e.g. 10) are not tested.
+
+
+## Partition keys, EPK/feed ranges and metadata caches (`behaviors/partitioning-caches.json`)
+
+### B-PART-001: PartitionKey values serialize to the JSON-array header form (numbers as doubles, Undefined as [{}], Null as [null]) and round-trip
+
+A Cosmos.PartitionKey built from string, bool, double/int, Null or Undefined serializes via ToJsonString/ToString to the JSON-array wire form used in x-ms-documentdb-partitionkey: strings quoted, numbers as JSON doubles (4567 -> [4567.0]), Undefined -> [{}], PartitionKey.Null -> [null]; TryParseJsonString of that string yields an equal key, and the value that point operations put on the request header equals that string.
+
+Components: `core.partitioning`. Best evidence: **V2**. Concepts: cosmosdb-design-docs:src/content/docs/04-partitioning.mdx#definition-value-scope-and-target
+
+| Test | Level | Asserts | PR jobs (declared match) |
+|---|---|---|---|
+| `Microsoft.Azure.Cosmos.Tests.PartitionKeyTests.TestPartitionKeyValues` (PartitionKeyTests.cs:28) | V2 | Inline: for Undefined, bool, 123.456 and string inputs asserts new PartitionKey(x).ToString() equals the literal JSON array (Undefined -> "[{}]"). Does not check the request header. | Microsoft.Azure.Cosmos.Tests, Microsoft.Azure.Cosmos.Tests Coverage, Preview Tests Release (PREVIEW Microsoft.Azure.Cosmos.Tests) |
+| `Microsoft.Azure.Cosmos.Tests.PartitionKeyTests.RoundTripTests` (PartitionKeyTests.cs:100) | V2 | Inline: Null/bool/42/string keys round-trip ToJsonString -> TryParseJsonString -> ToJsonString unchanged; an invalid string fails to parse. | Microsoft.Azure.Cosmos.Tests, Microsoft.Azure.Cosmos.Tests Coverage, Preview Tests Release (PREVIEW Microsoft.Azure.Cosmos.Tests) |
+| `Microsoft.Azure.Cosmos.Tests.CosmosItemUnitTests.TestItemPartitionKeyTypes` (CosmosItemUnitTests.cs:27) | V1 | Data-driven over string, 4567 ([4567.0]), 4567.1234 and true: the header actually sent is compared to the expected JSON in helper VerifyItemOperations (CosmosItemUnitTests.cs:969), outside the span. | Microsoft.Azure.Cosmos.Tests, Microsoft.Azure.Cosmos.Tests Coverage, Preview Tests Release (PREVIEW Microsoft.Azure.Cosmos.Tests) |
+| `Microsoft.Azure.Cosmos.Tests.CosmosItemUnitTests.TestNullItemPartitionKeyFlag` (CosmosItemUnitTests.cs:94) | V1 | Undefined partition key must be sent as "[{}]"; the header assert is in helper VerifyItemOperations (CosmosItemUnitTests.cs:969). | Microsoft.Azure.Cosmos.Tests, Microsoft.Azure.Cosmos.Tests Coverage, Preview Tests Release (PREVIEW Microsoft.Azure.Cosmos.Tests) |
+
+### B-PART-002: PartitionKey.None resolves per container: [] for non-partitioned/system-key containers, [{}] otherwise
+
+When a request uses PartitionKey.None the SDK replaces it with the container's none value from cached container properties: Empty ([]) when the container has no partition key paths or uses a system key (migrated non-partitioned container), otherwise Undefined ([{}]); the substituted JSON is what goes into x-ms-documentdb-partitionkey.
+
+Components: `core.partitioning`. Best evidence: **V1**. Concepts: cosmosdb-design-docs:src/content/docs/04-partitioning.mdx#definition-value-scope-and-target
+
+| Test | Level | Asserts | PR jobs (declared match) |
+|---|---|---|---|
+| `Microsoft.Azure.Cosmos.Tests.PartitionKeyTests.NoneToStringNotNullRef` (PartitionKeyTests.cs:91) | V1 | Proxy only: asserts PartitionKey.None.ToString() returns "None". Does not check the value substituted on the wire for either container shape. | Microsoft.Azure.Cosmos.Tests, Microsoft.Azure.Cosmos.Tests Coverage, Preview Tests Release (PREVIEW Microsoft.Azure.Cosmos.Tests) |
+
+Gaps:
+- **G-PART-002-1** (medium; unit #29; risk 6): No test asserts the x-ms-documentdb-partitionkey value sent for PartitionKey.None ([] for a non-partitioned/system-key container vs [{}] for a partitioned one); a regression would route None writes to the wrong logical partition.
+
+### B-PART-003: Effective partition key hashing: V1 (MurmurHash3-32 + truncated binary) and V2 (MurmurHash3-128) produce fixed known vectors
+
+For Hash partitioning the EPK string is computed with V1 (MurmurHash3 32-bit prefix + truncated binary encoding) or V2 (MurmurHash3 128-bit, top 2 bits cleared, hex) according to PartitionKeyDefinition.Version; for a given value the output must be byte-identical to the service/native implementation (known vectors), and min/max keys map to "" and "FF".
+
+Components: `core.partitioning`. Best evidence: **V2**. Concepts: cosmosdb-design-docs:src/content/docs/04-partitioning.mdx#points-and-routing-intervals
+
+| Test | Level | Asserts | PR jobs (declared match) |
+|---|---|---|---|
+| `Microsoft.Azure.Cosmos.Tests.Routing.PartitionKeyInternalTest.TestHashEffectivePartitionKey` (PartitionKeyInternalTest.cs:249) | V2 | Inline: Min/Max internal keys map to "" and "FF" and one V1 hashed value equals a literal EPK hex. | Microsoft.Azure.Cosmos.Tests, Microsoft.Azure.Cosmos.Tests Coverage, Preview Tests Release (PREVIEW Microsoft.Azure.Cosmos.Tests) |
+| `Microsoft.Azure.Cosmos.Tests.Routing.PartitionKeyInternalTest.TestRangeEffectivePartitionKey` (PartitionKeyInternalTest.cs:270) | V2 | Inline: Range-kind EPK of a composite key equals a literal hex string. | Microsoft.Azure.Cosmos.Tests, Microsoft.Azure.Cosmos.Tests Coverage, Preview Tests Release (PREVIEW Microsoft.Azure.Cosmos.Tests) |
+| `Microsoft.Azure.Cosmos.Tests.Routing.PartitionKeyInternalTest.TestManagedNativeCompatibility` (PartitionKeyInternalTest.cs:432) | V1 | Inline assert at 446 covers one case; most V1/V2 vectors are compared in helper TestEffectivePartitionKeyEncoding (PartitionKeyInternalTest.cs:426). | Microsoft.Azure.Cosmos.Tests, Microsoft.Azure.Cosmos.Tests Coverage, Preview Tests Release (PREVIEW Microsoft.Azure.Cosmos.Tests) |
+| `Microsoft.Azure.Cosmos.Tests.Routing.PartitionKeyInternalTest.TestPartitionKeyBinaryEncoding` (PartitionKeyInternalTest.cs:283) | V1 | SURPRISE: helper ValidateRoundTripHexEncoding (PartitionKeyInternalTest.cs:543-565) checks the expected V1 hex with StringAssert.Equals(hex, expected), which resolves to object.Equals and discards the result; only the JSON round-trip Assert.AreEqual at 563 is effective, so the V1 binary vectors are not verified. | Microsoft.Azure.Cosmos.Tests, Microsoft.Azure.Cosmos.Tests Coverage, Preview Tests Release (PREVIEW Microsoft.Azure.Cosmos.Tests) |
+| `Microsoft.Azure.Cosmos.Tests.Routing.PartitionKeyInternalTest.TestPartitionKeyBinaryEncodingV2` (PartitionKeyInternalTest.cs:309) | V1 | V2 EPK vectors compared in helper ValidateEffectivePartitionKeyV2 (PartitionKeyInternalTest.cs:540). | Microsoft.Azure.Cosmos.Tests, Microsoft.Azure.Cosmos.Tests Coverage, Preview Tests Release (PREVIEW Microsoft.Azure.Cosmos.Tests) |
+| `Microsoft.Azure.Cosmos.Tests.Routing.MurmurHash3Test.TestDoubleHash` (MurmurHash3Test.cs:23) | V2 | Inline 32-bit MurmurHash3 known values for doubles. | Microsoft.Azure.Cosmos.Tests, Microsoft.Azure.Cosmos.Tests Coverage, Preview Tests Release (PREVIEW Microsoft.Azure.Cosmos.Tests) |
+| `Microsoft.Azure.Cosmos.Tests.Routing.MurmurHash3Test.TestStringHash` (MurmurHash3Test.cs:43) | V2 | Inline 32-bit MurmurHash3 known values for strings. | Microsoft.Azure.Cosmos.Tests, Microsoft.Azure.Cosmos.Tests Coverage, Preview Tests Release (PREVIEW Microsoft.Azure.Cosmos.Tests) |
+| `Microsoft.Azure.Documents.Routing.DirectMurmurHash3Tests.TestStringWithHash128` (DirectMurmurHash3Tests.cs:37) | V2 | Inline 128-bit MurmurHash3 high/low words for a string. | Microsoft.Azure.Cosmos.Tests, Microsoft.Azure.Cosmos.Tests Coverage, Preview Tests Release (PREVIEW Microsoft.Azure.Cosmos.Tests) |
+| `Microsoft.Azure.Documents.Routing.DirectMurmurHash3Tests.TestDoubleHash128` (DirectMurmurHash3Tests.cs:50) | V2 | Inline 128-bit MurmurHash3 high/low words for a double. | Microsoft.Azure.Cosmos.Tests, Microsoft.Azure.Cosmos.Tests Coverage, Preview Tests Release (PREVIEW Microsoft.Azure.Cosmos.Tests) |
+| `Microsoft.Azure.Cosmos.Tests.Routing.PartitionKeyHashBaselineTest.Strings` (PartitionKeyHashBaselineTest.cs:44) | V1 | Baseline file comparison in BaselineTests base class (V1/V2 hashes for many strings); asserts are outside the span. | Microsoft.Azure.Cosmos.Tests, Microsoft.Azure.Cosmos.Tests Coverage, Preview Tests Release (PREVIEW Microsoft.Azure.Cosmos.Tests) |
+
+Gaps:
+- **G-PART-003-1** (medium; unit #45; risk 5): TestPartitionKeyBinaryEncoding's V1 hex vectors are never asserted (StringAssert.Equals no-op in ValidateRoundTripHexEncoding), so a change to V1 binary encoding/truncation would pass that test.
+
+### B-PART-004: Hierarchical (MultiHash) keys: full key EPK is the concatenation of per-component V2 hashes; a prefix key maps to [prefixEPK, prefixEPK+FF)
+
+For a MultiHash container a full key's EPK is the concatenation of each component's V2 hash; a key with fewer components than paths is a prefix whose EPK range is [EPK(prefix), EPK(prefix)+"FF"); a FeedRangePartitionKey with a prefix key is resolved to that FeedRangeEpk and requests sent with the x-ms-documentdb-partialpartitionkey header keep start/end EPK only when the physical range is wider than the prefix range.
+
+Components: `core.partitioning`. Best evidence: **V2**. Concepts: cosmosdb-design-docs:src/content/docs/04-partitioning.mdx#points-and-routing-intervals, cosmosdb-design-docs:src/content/docs/04-partitioning.mdx#feed-scopes-are-sdk-specific
+
+| Test | Level | Asserts | PR jobs (declared match) |
+|---|---|---|---|
+| `Microsoft.Azure.Cosmos.Tests.HandlerTests.PrefixHeaderPreservesPhysicalPartitionRouting` (HandlerTests.cs:181) | V2 | Inline, data-driven Gateway/Direct x exact/wider range: asserts pkrange id 1, no full PK header, partial PK header equals the prefix JSON, StartEpk/EndEpk null when the range equals the prefix range else 10/20. | Microsoft.Azure.Cosmos.Tests, Microsoft.Azure.Cosmos.Tests Coverage, Preview Tests Release (PREVIEW Microsoft.Azure.Cosmos.Tests) |
+| `Microsoft.Azure.Cosmos.Tests.HandlerTests.TestResolveFeedRangeBasedOnPrefixWithFeedRangePartitionKeyAndMultiHashContainerAsync` (HandlerTests.cs:782) | V1 | Expected FeedRangeEpk literal [01620B...73, 01620B...73FF) for a 2-of-3 prefix; the comparison is in helper TestResolveFeedRangeBasedOnPrefixAsync (HandlerTests.cs:921-927). | Microsoft.Azure.Cosmos.Tests, Microsoft.Azure.Cosmos.Tests Coverage, Preview Tests Release (PREVIEW Microsoft.Azure.Cosmos.Tests) |
+| `Microsoft.Azure.Cosmos.Tests.FeedRange.FeedRangeTests.FeedRangeEPK_TryCreateFromPartialPartitionKey` (FeedRangeTests.cs:34) | V1 | Asserts TryCreateFromPartialPartitionKey succeeds and equals GetEPKRangeForPrefixPartitionKey: compared to the product method, not a known vector. | Microsoft.Azure.Cosmos.Tests, Microsoft.Azure.Cosmos.Tests Coverage, Preview Tests Release (PREVIEW Microsoft.Azure.Cosmos.Tests) |
+| `Microsoft.Azure.Documents.Routing.DirectPartitionKeyInternalTests.TestPartitionKeyBinaryEncodingMultiHash` (DirectPartitionKeyInternalTests.cs:24) | V1 | MultiHash EPK vectors compared in helper (DirectPartitionKeyInternalTests.cs:1002). | Microsoft.Azure.Cosmos.Tests, Microsoft.Azure.Cosmos.Tests Coverage, Preview Tests Release (PREVIEW Microsoft.Azure.Cosmos.Tests) |
+| `Microsoft.Azure.Documents.Routing.DirectPartitionKeyInternalTests.TestPrefixPartitionKeyExtractionWithRange` (DirectPartitionKeyInternalTests.cs:280) | V1 | Prefix range min = prefix EPK, max = prefix EPK + FF, asserted in helper ValidatePrefixPartitionKeyRange (DirectPartitionKeyInternalTests.cs:1029-1030). | Microsoft.Azure.Cosmos.Tests, Microsoft.Azure.Cosmos.Tests Coverage, Preview Tests Release (PREVIEW Microsoft.Azure.Cosmos.Tests) |
+
+Gaps:
+- **G-PART-004-1** (low; unit #79; risk 3): Prefix-key EPK ranges are only checked against literal vectors in helpers or against the product method itself; no inline test pins a 1-of-3 prefix range vector.
+
+### B-PART-005: FeedRange identity and JSON serialization (EPK / PartitionKey / PKRangeId) round-trip, with None vs "None" kept distinct and PKRangeId resolved via refresh
+
+FeedRange.ToJsonString/FromJsonString round-trip each FeedRange kind to the same type and value (EPK min/max and inclusivity with backward-compatible defaults min-inclusive/max-exclusive; PartitionKey including None, Null and the literal string "None" as distinct values; PKRangeId); resolving a FeedRangePartitionKeyRange to EPK ranges force-refreshes the routing map once when the id is not found.
+
+Components: `core.partitioning`. Best evidence: **V2**. Concepts: cosmosdb-design-docs:src/content/docs/04-partitioning.mdx#feed-scopes-are-sdk-specific
+
+| Test | Level | Asserts | PR jobs (declared match) |
+|---|---|---|---|
+| `Microsoft.Azure.Cosmos.Tests.FeedRange.FeedRangeTests.FeedRangeEPK_ToJsonFromJson` (FeedRangeTests.cs:239) | V2 | Round-trip FeedRangeEpk; asserts type and min/max equal (not inclusivity). | Microsoft.Azure.Cosmos.Tests, Microsoft.Azure.Cosmos.Tests Coverage, Preview Tests Release (PREVIEW Microsoft.Azure.Cosmos.Tests) |
+| `Microsoft.Azure.Cosmos.Tests.FeedRange.FeedRangeTests.FeedRangePK_None_ToJsonFromJson` (FeedRangeTests.cs:262) | V2 | None round-trips to None; new PartitionKey("None") serializes differently and deserializes to the string key, not None. | Microsoft.Azure.Cosmos.Tests, Microsoft.Azure.Cosmos.Tests Coverage, Preview Tests Release (PREVIEW Microsoft.Azure.Cosmos.Tests) |
+| `Microsoft.Azure.Cosmos.Tests.FeedRange.FeedRangeTests.FeedRangePK_Null_ToJsonFromJson` (FeedRangeTests.cs:279) | V2 | PartitionKey.Null feed range round-trips equal. | Microsoft.Azure.Cosmos.Tests, Microsoft.Azure.Cosmos.Tests Coverage, Preview Tests Release (PREVIEW Microsoft.Azure.Cosmos.Tests) |
+| `Microsoft.Azure.Cosmos.Tests.FeedRange.FeedRangeTests.FeedRangePKRangeId_ToJsonFromJson` (FeedRangeTests.cs:288) | V2 | PKRangeId feed range round-trips type and id. | Microsoft.Azure.Cosmos.Tests, Microsoft.Azure.Cosmos.Tests Coverage, Preview Tests Release (PREVIEW Microsoft.Azure.Cosmos.Tests) |
+| `Microsoft.Azure.Cosmos.Tests.FeedRange.FeedRangeTests.FeedRangeEpk_SerializationValidation` (FeedRangeTests.cs:359) | V2 | Data-driven: RangeJsonConverter always writes min/max and writes isMinInclusive/isMaxInclusive only when they differ from the defaults. | Microsoft.Azure.Cosmos.Tests, Microsoft.Azure.Cosmos.Tests Coverage, Preview Tests Release (PREVIEW Microsoft.Azure.Cosmos.Tests) |
+| `Microsoft.Azure.Cosmos.Tests.FeedRange.FeedRangeTests.FeedRangeEpk_BackwardComptibility` (FeedRangeTests.cs:425) | V2 | Legacy JSON without inclusivity flags deserializes as min-inclusive/max-exclusive. | Microsoft.Azure.Cosmos.Tests, Microsoft.Azure.Cosmos.Tests Coverage, Preview Tests Release (PREVIEW Microsoft.Azure.Cosmos.Tests) |
+| `Microsoft.Azure.Cosmos.Tests.FeedRange.FeedRangeTests.FeedRangePKRangeId_GetEffectiveRangesAsync_Refresh` (FeedRangeTests.cs:160) | V1 | Mock routing provider returns null then the range: asserts one resulting range with matching min/max and two lookups. Mock decides the outcome; does not assert the second call used forceRefresh=true. | Microsoft.Azure.Cosmos.Tests, Microsoft.Azure.Cosmos.Tests Coverage, Preview Tests Release (PREVIEW Microsoft.Azure.Cosmos.Tests) |
+
+Gaps:
+- **G-PART-005-1** (medium; unit #46; risk 5): Only round-trips are tested; no test pins the exact serialized JSON of each FeedRange kind, so a format change would break feed ranges persisted by older SDK versions without failing tests.
+
+### B-PART-006: CollectionRoutingMap: complete non-overlapping range set, EPK overlap lookup, gone parents, and TryCombine after split/merge
+
+A routing map is built only from a complete, non-overlapping cover of ["","FF") (overlap throws InvalidOperationException, holes yield null); overlapping-range and by-EPK lookups return the covering ranges; ranges listed as parents are gone; TryCombine applies incremental pkranges (children after split, merged child with multiple parents), drops gone ids and returns null if the result is incomplete.
+
+Components: `core.metadata-caches`. Best evidence: **V2**. Concepts: cosmosdb-design-docs:src/content/docs/04-partitioning.mdx#topology-changes-the-serving-entries, cosmosdb-design-docs:src/content/docs/04-partitioning.mdx#split-semantics-in-these-terms
+
+| Test | Level | Asserts | PR jobs (declared match) |
+|---|---|---|---|
+| `Microsoft.Azure.Cosmos.Tests.CollectionRoutingMapTest.TestCollectionRoutingMap` (CollectionRoutingMapTest.cs:19) | V2 | Inline: ordered ranges, lookups by id, overlapping ranges for points and ranges, and range by EPK. | Microsoft.Azure.Cosmos.Tests, Microsoft.Azure.Cosmos.Tests Coverage, Preview Tests Release (PREVIEW Microsoft.Azure.Cosmos.Tests) |
+| `Microsoft.Azure.Cosmos.Tests.CollectionRoutingMapTest.TestInvalidRoutingMap` (CollectionRoutingMapTest.cs:476) | V2 | [ExpectedException(InvalidOperationException)] for overlapping ranges. | Microsoft.Azure.Cosmos.Tests, Microsoft.Azure.Cosmos.Tests Coverage, Preview Tests Release (PREVIEW Microsoft.Azure.Cosmos.Tests) |
+| `Microsoft.Azure.Cosmos.Tests.CollectionRoutingMapTest.TestIncompleteRoutingMap` (CollectionRoutingMapTest.cs:489) | V2 | A hole yields null; a full cover yields a map. | Microsoft.Azure.Cosmos.Tests, Microsoft.Azure.Cosmos.Tests Coverage, Preview Tests Release (PREVIEW Microsoft.Azure.Cosmos.Tests) |
+| `Microsoft.Azure.Cosmos.Tests.CollectionRoutingMapTest.TestGoneRanges` (CollectionRoutingMapTest.cs:513) | V2 | Parents of ranges are reported gone; others are not. | Microsoft.Azure.Cosmos.Tests, Microsoft.Azure.Cosmos.Tests Coverage, Preview Tests Release (PREVIEW Microsoft.Azure.Cosmos.Tests) |
+| `Microsoft.Azure.Cosmos.Tests.CollectionRoutingMapTest.TestTryCombineRanges` (CollectionRoutingMapTest.cs:535) | V1 | Two successive splits combine to a non-null map and an incomplete delta yields null. Does not assert the resulting range ids/order or gone set, and has no merge (multi-parent) case. | Microsoft.Azure.Cosmos.Tests, Microsoft.Azure.Cosmos.Tests Coverage, Preview Tests Release (PREVIEW Microsoft.Azure.Cosmos.Tests) |
+
+Gaps:
+- **G-PART-006-1** (medium; unit #30; risk 6): TryCombine is checked only for null/non-null after splits; no test asserts the resulting ordered ranges and gone set, nor a merge delta (one child with two parents).
+
+### B-PART-007: PartitionKeyRangeCache refreshes incrementally from the pkranges change feed (If-None-Match) and resumes after 429/408/errors without re-initializing
+
+A cold lookup drains /pkranges with an empty If-None-Match; a forced refresh after a split sends the cached ChangeFeedNextIfNoneMatch and combines only the delta; 429/408 during init or refresh are retried, partial pages survive throttle exhaustion and the next attempt resumes from the last successful page; a warm cache is never re-initialized with an empty If-None-Match; a 404 on lookup returns null.
+
+Components: `core.metadata-caches`. Best evidence: **V2**. Concepts: cosmosdb-design-docs:src/content/docs/04-partitioning.mdx#topology-changes-the-serving-entries, cosmosdb-design-docs:src/content/docs/17-status-codes-and-sdk-retries.mdx#429-evaluate-the-wait-budget
+
+| Test | Level | Asserts | PR jobs (declared match) |
+|---|---|---|---|
+| `Microsoft.Azure.Cosmos.SDK.EmulatorTests.PartitionKeyRangeCacheTests.VerifyPkRangeCacheRefreshOnSplitWithErrorsAsync` (PartitionKeyRangeCacheTests.cs:35) | V2 | Windows emulator with injected errors: after a split the refresh reuses the cached If-None-Match, the failed refresh is retried, and the cache is never re-initialized. | EmulatorTests Release - Others |
+| `Microsoft.Azure.Cosmos.SDK.EmulatorTests.PartitionKeyRangeCacheTests.VerifyPkRangeCacheRefreshOnThrottlesAsync` (PartitionKeyRangeCacheTests.cs:193) | V2 | 429 on init is retried; a warm refresh never sends an empty If-None-Match. | EmulatorTests Release - Others |
+| `Microsoft.Azure.Cosmos.SDK.EmulatorTests.PartitionKeyRangeCacheTests.VerifyPkRangeCacheRefreshOnTimeoutsAsync` (PartitionKeyRangeCacheTests.cs:268) | V2 | 408 on init is retried until success. | EmulatorTests Release - Others |
+| `Microsoft.Azure.Cosmos.Tests.PartitionKeyRangeCacheTest.TryGetOverlappingRangesAsync_ColdStartPage2ThrottleExhaustion_ResumesFromLastSuccessfulPage` (PartitionKeyRangeCacheTest.cs:386) | V2 | Mocked pages: throttle exhaustion on page 2 surfaces 429; the next call resumes with page 1's continuation, not from scratch. | Microsoft.Azure.Cosmos.Tests, Microsoft.Azure.Cosmos.Tests Coverage, Preview Tests Release (PREVIEW Microsoft.Azure.Cosmos.Tests) |
+| `Microsoft.Azure.Cosmos.Tests.PartitionKeyRangeCacheTest.TryGetOverlappingRangesAsync_WarmRefreshPage4ThrottleExhaustion_ResumesFromPage3` (PartitionKeyRangeCacheTest.cs:508) | V2 | Warm refresh exhausted on page 4 resumes from page 3's ETag and keeps the old map until done. | Microsoft.Azure.Cosmos.Tests, Microsoft.Azure.Cosmos.Tests Coverage, Preview Tests Release (PREVIEW Microsoft.Azure.Cosmos.Tests) |
+| `Microsoft.Azure.Cosmos.Tests.PartitionKeyRangeCacheTest.TryGetOverlappingRangesAsync_WithFreshContainer_ShouldNotAddSameTraceKey` (PartitionKeyRangeCacheTest.cs:66) | V1 | Second lookup sends the cached ETag as If-None-Match; the test focus is trace keys, so the incremental property is a side assertion. | Microsoft.Azure.Cosmos.Tests, Microsoft.Azure.Cosmos.Tests Coverage, Preview Tests Release (PREVIEW Microsoft.Azure.Cosmos.Tests) |
+
+Gaps:
+- **G-PART-007-1** (medium; real-emulator-or-live; risk 6; in-memory blocked by EMU-RID-METADATA-404): Incremental refresh is service-witnessed only for split on the Windows emulator; no test drives a merge (child with two parents) through the pkranges change feed and checks the refreshed map routes to the merged range.
+
+### B-PART-008: Concurrent force-refreshes of the routing map coalesce: refresh only if the cached map is still the one the caller saw
+
+TryLookupAsync(previousValue) forces a refresh only when the cached map's ChangeFeedNextIfNoneMatch equals previousValue's (ShouldForceRefresh); a caller holding an older map that another caller already refreshed gets the newer cached map without another /pkranges call, and concurrent refreshes share one in-flight drain.
+
+Components: `core.metadata-caches`. Best evidence: **none**. Concepts: cosmosdb-design-docs:src/content/docs/04-partitioning.mdx#topology-changes-the-serving-entries
+
+| Test | Level | Asserts | PR jobs (declared match) |
+|---|---|---|---|
+
+Gaps:
+- **G-PART-008-1** (medium; unit #47; risk 5): No test exercises ShouldForceRefresh: N concurrent TryLookupAsync(previousValue=m1) after a split should issue one pkranges drain, and a later call with previousValue=m1 when m2 is cached should issue none.
+
+### B-PART-009: Gateway responses served by a different pkrange id force one routing-map refresh
+
+After a successful gateway response, if the x-ms-documentdb-partitionkeyrangeid header differs (case-insensitively) from the range the SDK resolved, the SDK force-refreshes the routing map once for that collection; same range or missing inputs are no-ops and refresh failures fault the returned task without affecting the response.
+
+Components: `core.metadata-caches`. Best evidence: **V2**. Concepts: cosmosdb-design-docs:src/content/docs/04-partitioning.mdx#topology-changes-the-serving-entries
+
+| Test | Level | Asserts | PR jobs (declared match) |
+|---|---|---|---|
+| `Microsoft.Azure.Cosmos.Tests.PartitionKeyRangeCacheTest.RefreshRoutingCacheIfPartitionMoved_ServerServedDifferentRange_ForceRefreshesOnce` (PartitionKeyRangeCacheTest.cs:770) | V2 | Moq Verify: one TryLookupAsync with the previous map when the served range differs. | Microsoft.Azure.Cosmos.Tests, Microsoft.Azure.Cosmos.Tests Coverage, Preview Tests Release (PREVIEW Microsoft.Azure.Cosmos.Tests) |
+| `Microsoft.Azure.Cosmos.Tests.PartitionKeyRangeCacheTest.RefreshRoutingCacheIfPartitionMoved_SameRange_IsNoOp` (PartitionKeyRangeCacheTest.cs:791) | V2 | Verify Times.Never for same range differing only in case. | Microsoft.Azure.Cosmos.Tests, Microsoft.Azure.Cosmos.Tests Coverage, Preview Tests Release (PREVIEW Microsoft.Azure.Cosmos.Tests) |
+| `Microsoft.Azure.Cosmos.Tests.PartitionKeyRangeCacheTest.RefreshRoutingCacheIfPartitionMoved_MissingInputs_IsNoOp` (PartitionKeyRangeCacheTest.cs:808) | V2 | Verify Times.Never when header/rid missing. | Microsoft.Azure.Cosmos.Tests, Microsoft.Azure.Cosmos.Tests Coverage, Preview Tests Release (PREVIEW Microsoft.Azure.Cosmos.Tests) |
+| `Microsoft.Azure.Cosmos.Tests.PartitionKeyRangeCacheTest.RefreshRoutingCacheIfPartitionMoved_RefreshFailure_FaultsReturnedTask` (PartitionKeyRangeCacheTest.cs:827) | V2 | Refresh exception faults the returned task; one attempt. | Microsoft.Azure.Cosmos.Tests, Microsoft.Azure.Cosmos.Tests Coverage, Preview Tests Release (PREVIEW Microsoft.Azure.Cosmos.Tests) |
+
+Gaps:
+- **G-PART-009-1** (medium; unit #48; risk 5): Only the static helper is tested; nothing asserts GatewayStoreModel actually calls it with the response pkrange-id header after a successful request (wiring could be removed silently).
+
+### B-PART-010: AsyncCache: single-flight per key, failed/cancelled initializations are evicted and isolated, obsolete-value refresh
+
+Concurrent GetAsync for one key runs the factory once; a cached value is returned unless forceRefresh or it equals obsoleteValue; a factory failure removes only the entry it created, so later callers retry, and one caller's cancellation or failure does not fail another caller's own factory; with NoSharing exceptions are cloned per caller.
+
+Components: `core.metadata-caches`. Best evidence: **V2**. Concepts: none
+
+| Test | Level | Asserts | PR jobs (declared match) |
+|---|---|---|---|
+| `Microsoft.Azure.Cosmos.Tests.AsyncCacheTest.TestConcurrentGetAsync` (AsyncCacheTest.cs:19) | V2 | Factory hit once for concurrent callers. | Microsoft.Azure.Cosmos.Tests, Microsoft.Azure.Cosmos.Tests Coverage, Preview Tests Release (PREVIEW Microsoft.Azure.Cosmos.Tests) |
+| `Microsoft.Azure.Cosmos.Tests.AsyncCacheTest.TestGetAsync` (AsyncCacheTest.cs:45) | V2 | Refresh only when cached value equals obsoleteValue. | Microsoft.Azure.Cosmos.Tests, Microsoft.Azure.Cosmos.Tests Coverage, Preview Tests Release (PREVIEW Microsoft.Azure.Cosmos.Tests) |
+| `Microsoft.Azure.Cosmos.Tests.AsyncCacheTest.TestRemoveWhenGeneratorThrowsException` (AsyncCacheTest.cs:106) | V2 | Failed task evicted; next call reinvokes the factory. | Microsoft.Azure.Cosmos.Tests, Microsoft.Azure.Cosmos.Tests Coverage, Preview Tests Release (PREVIEW Microsoft.Azure.Cosmos.Tests) |
+| `Microsoft.Azure.Cosmos.Tests.AsyncCacheTest.TestCancelOnOneThreadDoesNotCancelAnother` (AsyncCacheTest.cs:136) | V2 | Cancellation isolated per caller. | Microsoft.Azure.Cosmos.Tests, Microsoft.Azure.Cosmos.Tests Coverage, Preview Tests Release (PREVIEW Microsoft.Azure.Cosmos.Tests) |
+| `Microsoft.Azure.Cosmos.Tests.AsyncCacheTest.TestFailureOnOneThreadDoesNotFailAnother` (AsyncCacheTest.cs:243) | V2 | Failure isolated per caller. | Microsoft.Azure.Cosmos.Tests, Microsoft.Azure.Cosmos.Tests Coverage, Preview Tests Release (PREVIEW Microsoft.Azure.Cosmos.Tests) |
+
+### B-PART-011: AsyncCacheNonBlocking: stale value served during refresh, refresh coalescing, 404 evicts but other errors keep the stale value
+
+GetAsync passes the cached value to the forceRefresh predicate; concurrent creates and refreshes share one task; a failed refresh with a 404 DocumentClientException removes the key, while other exceptions keep the existing value; a failed initialization never removes a newer replacement.
+
+Components: `core.metadata-caches`. Best evidence: **V2**. Concepts: none
+
+| Test | Level | Asserts | PR jobs (declared match) |
+|---|---|---|---|
+| `Microsoft.Azure.Cosmos.Tests.Routing.AsyncCacheNonBlockingTests.ValidateConcurrentCreateAsyncCacheNonBlocking` (AsyncCacheNonBlockingTests.cs:305) | V2 | Single factory call for concurrent creates. | Microsoft.Azure.Cosmos.Tests, Microsoft.Azure.Cosmos.Tests Coverage, Preview Tests Release (PREVIEW Microsoft.Azure.Cosmos.Tests) |
+| `Microsoft.Azure.Cosmos.Tests.Routing.AsyncCacheNonBlockingTests.ValidateNotFoundOnBackgroundRefreshRemovesFromCacheScenario` (AsyncCacheNonBlockingTests.cs:142) | V2 | Stale value passed to the predicate; 404 refresh evicts. | Microsoft.Azure.Cosmos.Tests, Microsoft.Azure.Cosmos.Tests Coverage, Preview Tests Release (PREVIEW Microsoft.Azure.Cosmos.Tests) |
+| `Microsoft.Azure.Cosmos.Tests.Routing.AsyncCacheNonBlockingTests.FailedInitialization_DoesNotRemoveNewerReplacement` (AsyncCacheNonBlockingTests.cs:43) | V2 | Failed init does not evict a newer value. | Microsoft.Azure.Cosmos.Tests, Microsoft.Azure.Cosmos.Tests Coverage, Preview Tests Release (PREVIEW Microsoft.Azure.Cosmos.Tests) |
+| `Microsoft.Azure.Cosmos.Tests.Routing.AsyncCacheNonBlockingTests.Refresh_WhenThrowsDocumentClientException_ShouldRemoveKeyFromTheCache` (AsyncCacheNonBlockingTests.cs:473) | V2 | Refresh 404 removes key. | Microsoft.Azure.Cosmos.Tests, Microsoft.Azure.Cosmos.Tests Coverage, Preview Tests Release (PREVIEW Microsoft.Azure.Cosmos.Tests) |
+| `Microsoft.Azure.Cosmos.Tests.Routing.AsyncCacheNonBlockingTests.Refresh_WhenThrowsOtherException_ShouldNotRemoveKeyFromTheCache` (AsyncCacheNonBlockingTests.cs:527) | V2 | Other exception keeps the key. | Microsoft.Azure.Cosmos.Tests, Microsoft.Azure.Cosmos.Tests Coverage, Preview Tests Release (PREVIEW Microsoft.Azure.Cosmos.Tests) |
+
+### B-PART-012: Container recreate with the same name: stale collection RID is detected (404 on routing map) and the name->RID cache is force-refreshed
+
+When a container is deleted and recreated with the same name, a client holding the old RID gets a null routing map (pkranges 404) and force-refreshes the name->RID cache (coalesced on the old RID) before retrying; GetFeedRanges throws 500 only if the refreshed RID is unchanged; subsequent operations target the new container.
+
+Components: `core.metadata-caches`. Best evidence: **V2**. Concepts: cosmosdb-design-docs:src/content/docs/04-partitioning.mdx#definition-value-scope-and-target
+
+| Test | Level | Asserts | PR jobs (declared match) |
+|---|---|---|---|
+| `Microsoft.Azure.Cosmos.SDK.EmulatorTests.PartitionKeyRangeCacheTests.TestRidRefreshOnNotFoundAsync` (PartitionKeyRangeCacheTests.cs:319) | V2 | Windows emulator: stale RID -> GetRoutingMapAsync 404 handled; asserts the container RID is refreshed to the new RID. | EmulatorTests Release - Others |
+| `Microsoft.Azure.Cosmos.SDK.EmulatorTests.NameRoutingTests.CollectionDeleteAndCreateWithSameNameTest` (NameRoutingTests.cs:482) | V1 | Same client recreates and reads; asserts in helper (NameRoutingTests.cs:530-554). Does not cover another client's stale cache. | EmulatorTests Release - Others |
+| `Microsoft.Azure.Cosmos.SDK.EmulatorTests.CosmosItemTests.ContainerRecreateScenarioGatewayTest` (CosmosItemTests.cs:2706) | I1 | Gateway; also runs on the in-memory host (pr.inmemory.items). client2 deletes/recreates the container that client1 wrote to, but client1 (stale cache) is never used again: the follow-up create and the final read target the fixture container this.Container (lines 2727-2731), not the recreated one. No Assert; only no-exception is implied, which says nothing about stale-RID recovery. | EmulatorTests Release - Others, SDK in-memory emulator tests (Items) |
+| `Microsoft.Azure.Cosmos.SDK.EmulatorTests.NameRoutingTests.TestPartitionKeyDefinitionOnCollectionRecreate` (NameRoutingTests.cs:1234) | I1 | Other client recreates with a different PK path, then the original client writes; no Assert, success only implied by no exception. | EmulatorTests Release - Others |
+| `Microsoft.Azure.Cosmos.SDK.EmulatorTests.NameRoutingTests.TestRouteToExistentRangeAfterCollectionRecreate` (NameRoutingTests.cs:1599) | I1 | Name overclaims: the recreate logic is commented out. | EmulatorTests Release - Others |
+
+Gaps:
+- **G-PART-012-1** (high; real-emulator-or-live; risk 8; in-memory blocked by EMU-GATEWAY-ONLY, EMU-RID-METADATA-404): No asserting test for the other-client case: client A caches container X (RID r1), client B deletes and recreates X (r2), then A's read/query must succeed against r2 and A's cache must hold r2; existing tests either use one client or have no asserts.
+
+### B-PART-013: 410/1000 (InvalidPartition/name cache stale): one retry with ForceNameCacheRefresh and cleared routing hints, then no retry
+
+On the first 410 Gone with substatus 1000 the SDK sets ForceNameCacheRefresh, clears routing hints and retries immediately; a second 410/1000 for the same operation is not retried and surfaces to the caller; other statuses are delegated to the next policy.
+
+Components: `core.metadata-caches`. Best evidence: **V1**. Concepts: cosmosdb-design-docs:src/content/docs/17-status-codes-and-sdk-retries.mdx#410-identify-the-policy-layer
+
+| Test | Level | Asserts | PR jobs (declared match) |
+|---|---|---|---|
+| `Microsoft.Azure.Cosmos.Tests.RetryHandlerTests.InvalidPartitionExceptionRetryHandlerDoesNotRetryOn410` (RetryHandlerTests.cs:613) | V1 | Despite the name, asserts handlerCalls == 2 (one retry) after 410/1000. Does not assert ForceNameCacheRefresh, cleared hints, or that a second 410/1000 is not retried. | Microsoft.Azure.Cosmos.Tests, Microsoft.Azure.Cosmos.Tests Coverage, Preview Tests Release (PREVIEW Microsoft.Azure.Cosmos.Tests) |
+| `Microsoft.Azure.Cosmos.Tests.PartitionKeyRangeHandlerTests.InvalidPartitionRetryPolicyWithNextRetryPolicy` (PartitionKeyRangeHandlerTests.cs:693) | I1 | Only delegation to the next policy; never exercises 410/1000. Copy-paste bug: second block re-asserts exceptionResult instead of messageResult. | Microsoft.Azure.Cosmos.Tests, Microsoft.Azure.Cosmos.Tests Coverage, Preview Tests Release (PREVIEW Microsoft.Azure.Cosmos.Tests) |
+
+Gaps:
+- **G-PART-013-1** (high; unit #12; risk 7): No test asserts the one-shot contract: first 410/1000 sets ForceNameCacheRefresh and clears routing hints, second 410/1000 returns NoRetry.
+- **G-PART-013-2** (low; unit #101; risk 2): PartitionKeyRangeHandlerTests.InvalidPartitionRetryPolicyWith(out)NextRetryPolicy re-assert exceptionResult instead of messageResult, so the ResponseMessage path is unverified.
+
+### B-PART-014: 400/1001 PartitionKeyMismatch: SDK-extracted key triggers one collection-cache refresh and re-extraction; caller-supplied key is not retried
+
+When the SDK extracted the partition key from the item using a possibly stale PK definition and the service returns 400/1001, the SDK refreshes the collection cache once, re-extracts the key from the new definition and resends; a second mismatch, or any mismatch when the caller supplied the partition key, is returned as 400/1001 without resending the same key.
+
+Components: `core.partitioning`, `core.metadata-caches`. Best evidence: **V2**. Concepts: cosmosdb-design-docs:src/content/docs/04-partitioning.mdx#definition-value-scope-and-target
+
+| Test | Level | Asserts | PR jobs (declared match) |
+|---|---|---|---|
+| `Microsoft.Azure.Cosmos.SDK.EmulatorTests.NameRoutingTests.TestInvalidPartitionKeyException` (NameRoutingTests.cs:1314) | V2 | Caller-supplied wrong key: asserts 400/1001 surfaces, the same PK is never re-sent and the request is sent exactly once. | EmulatorTests Release - Others |
+| `Microsoft.Azure.Cosmos.SDK.EmulatorTests.NameRoutingTests.TestPartitionKeyDefinitionOnContainerRecreateFromDifferentPartitionKeyPath` (NameRoutingTests.cs:1270) | I1 | Other client recreates with /field2; the original client's CreateItemAsync must succeed (no Assert; does not check that exactly one refresh/re-extraction happened). | EmulatorTests Release - Others |
+
+Gaps:
+- **G-PART-014-1** (high; unit #13; risk 7; in-memory blocked by EMU-PK-MISMATCH-NO-SUBSTATUS): The extracted-key path is only implied by an assert-free emulator test: nothing asserts one 400/1001 -> collection cache refresh -> re-extracted key sent -> success, nor that a second 400/1001 is not retried.
+
+
+## Query, LINQ and pagination (`behaviors/query.json`)
+
+### B-QUERY-001: Query plan comes from ServiceInterop unless bypass is on (env var, unavailable interop, or Linux default), else from a gateway QueryPlan request; ServiceInterop failures surface as CosmosException 400 with the inner error
+
+GetPartitionedQueryExecutionInfoAsync asks QueryPlanRetriever for the plan. If BypassQueryParsing is true (AZURE_COSMOS_BYPASS_QUERY_PARSING, or the native interop is unavailable; on Linux this is the default unless UseQueryInterop is set and the library loads), the SDK sends an OperationType.QueryPlan request to the gateway with SupportedQueryFeatures, propagating excludeRegions. Otherwise it parses locally via ServiceInterop and converts a parse failure into a CosmosException 400 carrying the inner exception, trace and diagnostics.
+
+Components: `core.query`. Best evidence: **V2**. Concepts: cosmosdb-design-docs:src/content/docs/07-query-engine.mdx#scoped-native-query-execution
+
+| Test | Level | Asserts | PR jobs (declared match) |
+|---|---|---|---|
+| `Microsoft.Azure.Cosmos.Tests.Query.QueryPlanRetrieverTests.ServiceInterop_BadRequestContainsInnerException` (QueryPlanRetrieverTests.cs:87) | V2 | Mocked ServiceInterop failure: asserts 400 status, inner exception present, trace and diagnostics attached. | Microsoft.Azure.Cosmos.Tests, Microsoft.Azure.Cosmos.Tests Coverage, Linux native query planning, Preview Tests Release (PREVIEW Microsoft.Azure.Cosmos.Tests) |
+| `Microsoft.Azure.Cosmos.Tests.Query.QueryPlanRetrieverTests.TestBypassQueryParsing` (QueryPlanRetrieverTests.cs:203) | V2 | Asserts default bypass false on this host, env-var values map to the expected bypass flag case-insensitively, and invalid values raise a FormatException. Does not test the Linux UseQueryInterop default. | Microsoft.Azure.Cosmos.Tests, Microsoft.Azure.Cosmos.Tests Coverage, Linux native query planning, Preview Tests Release (PREVIEW Microsoft.Azure.Cosmos.Tests) |
+| `Microsoft.Azure.Cosmos.Tests.Query.QueryPlanRetrieverTests.GetQueryPlanThroughGatewayAsync_PropagatesExcludeRegionsToQueryPlanRequest` (QueryPlanRetrieverTests.cs:276) | V2 | Asserts the gateway QueryPlan request carries the ExcludeRegions from the request options. | Microsoft.Azure.Cosmos.Tests, Microsoft.Azure.Cosmos.Tests Coverage, Linux native query planning, Preview Tests Release (PREVIEW Microsoft.Azure.Cosmos.Tests) |
+| `Microsoft.Azure.Cosmos.EmulatorTests.Query.SanityQueryTests.TestQueryPlanGatewayAndServiceInteropAsync` (SanityQueryTests.cs:508) | V1 | Gateway-plan path only: asserts drained count and that the mock gateway plan retriever was called (or not, for ODE single-partition). TEST BUG: line 540 calls isGatewayQueryPlanOptions.Append(false) and discards the LINQ result, so the ServiceInterop branch and its assert at line 590 never run. | EmulatorTests Release - Client Telemetry, Query, ChangeFeed, ReadFeed, Batch |
+
+Gaps:
+- **G-QUERY-001-1** (medium; unit #31; risk 6): The ServiceInterop half of TestQueryPlanGatewayAndServiceInteropAsync is dead code (discarded Enumerable.Append at SanityQueryTests.cs:540), so no test asserts that ServiceInterop mode never issues a gateway QueryPlan request.
+- **G-QUERY-001-2** (low; unit #80; risk 3): No test identified for the Linux default (LinuxQueryPlanInterop: bypass unless UseQueryInterop is set and the native library loads).
+
+### B-QUERY-002: Pipeline selection: client-side passthrough, full distributed pipeline, or Optimistic Direct Execution (ODE); ODE continuation forces ODE and fails with InvalidOperationException after a split
+
+The factory resolves target ranges (PK-scoped queries use the owning range; otherwise ranges overlapping the plan query ranges), then chooses: ODE for a single range when enabled (or whenever the continuation is an ODE token), passthrough (parallel stage with PrefetchSinglePage) when the plan needs no client-side operators, or the full pipeline. An ODE continuation that now maps to more than one range throws InvalidOperationException asking the user to restart without the token.
+
+Components: `core.query`. Best evidence: **V2**. Concepts: cosmosdb-design-docs:src/content/docs/04-partitioning.mdx#points-and-routing-intervals, cosmosdb-design-docs:src/content/docs/04-partitioning.mdx#feed-scopes-are-sdk-specific, cosmosdb-design-docs:src/content/docs/07-query-engine.mdx#scoped-native-query-execution
+
+| Test | Level | Asserts | PR jobs (declared match) |
+|---|---|---|---|
+| `Microsoft.Azure.Cosmos.Tests.Query.OptimisticDirectExecutionQueryBaselineTests.QueryWithODEContinuationTokenShouldUseODEPipelineRegardlessOfODESettings` (OptimisticDirectExecutionQueryBaselineTests.cs:106) | V2 | For all four ODE flag combinations, an ODE token resumes and drains 90 items on one range; with a multi-range container the same token fails with the partition-split InvalidOperationException message. | Microsoft.Azure.Cosmos.Tests, Microsoft.Azure.Cosmos.Tests Coverage, Linux native query planning, Preview Tests Release (PREVIEW Microsoft.Azure.Cosmos.Tests) |
+| `Microsoft.Azure.Cosmos.Tests.Query.OptimisticDirectExecutionQueryBaselineTests.QueryWithoutODEContinuationTokenShouldHonorODESettings` (OptimisticDirectExecutionQueryBaselineTests.cs:154) | V1 | Asserts 100 items drained for each flag combination; the ODE-vs-not pipeline choice is checked inside helper GetPipelineAndDrainAsync (outside span), so capped at V1. | Microsoft.Azure.Cosmos.Tests, Microsoft.Azure.Cosmos.Tests Coverage, Linux native query planning, Preview Tests Release (PREVIEW Microsoft.Azure.Cosmos.Tests) |
+| `Microsoft.Azure.Cosmos.Tests.Query.CosmosQueryClientCoreTests.OverlappingQueryPlan_InjectedGatewayRoutesWithoutOverlapsAsync` (CosmosQueryClientCoreTests.cs:32) | V1 | Injected gateway plan with overlapping ranges; routing/no-overlap and plan request headers asserted in helpers (CosmosQueryClientCoreTests.cs:85-91 and FactoryTests.VerifyOverlappingQueryPlanExecutionAsync), outside the span. | Microsoft.Azure.Cosmos.Tests, Microsoft.Azure.Cosmos.Tests Coverage, Preview Tests Release (PREVIEW Microsoft.Azure.Cosmos.Tests) |
+| `Microsoft.Azure.Cosmos.EmulatorTests.Query.BypassQueryParsingTests.TestBypassQueryParsing` (BypassQueryParsingTests.cs:31) | V1 | Expects the Passthrough pipeline for simple projections with bypass on, Direct+Gateway, non/single/multi-partition; assertions are in helper ValidateQueryBypass (outside span). | EmulatorTests Release - Client Telemetry, Query, ChangeFeed, ReadFeed, Batch |
+
+Gaps:
+- **G-QUERY-002-1** (medium; unit #49; risk 5): ODE fallback on 410 for a multi-partition container is commented out (OptimisticDirectExecutionQueryBaselineTests.cs:524-531); only the single-partition case is asserted.
+- **G-QUERY-002-2** (low; product-decision; risk 3): An ODE continuation on a split container fails with a raw InvalidOperationException rather than a CosmosException (400); the error contract is undecided.
+
+### B-QUERY-003: Cross-partition parallel drain handles 410/1002 by splitting into child ranges (refreshing the cache when only one child is known) or keeping the range on merge, returning every document once
+
+When a partition page fails with 410/PartitionKeyRangeGone, the cross-partition enumerator fetches child ranges; if it gets at most one it refreshes the range cache and retries. Two or more children replace the parent with the same state; one child (merge) re-enqueues the current enumerator with EPK filtering. Other failures are surfaced to the caller without advancing state.
+
+Components: `core.query`, `core.pagination-readfeed`. Best evidence: **V1**. Concepts: cosmosdb-design-docs:src/content/docs/04-partitioning.mdx#topology-changes-the-serving-entries, cosmosdb-design-docs:src/content/docs/07-query-engine.mdx#paging-without-early-exit
+
+| Test | Level | Asserts | PR jobs (declared match) |
+|---|---|---|---|
+| `Microsoft.Azure.Cosmos.Tests.Query.Pipeline.ParallelCrossPartitionQueryPipelineStageTests.TestDrainWithStateSplitsAndMergeAsync` (ParallelCrossPartitionQueryPipelineStageTests.cs:156) | V1 | Data-driven random splits/merges while draining with resumed state; asserts only that the total count equals 1000. No duplicate or missing-id check, so a lost item plus a duplicate would pass. | Microsoft.Azure.Cosmos.Tests, Microsoft.Azure.Cosmos.Tests Coverage, Preview Tests Release (PREVIEW Microsoft.Azure.Cosmos.Tests) |
+| `Microsoft.Azure.Cosmos.Tests.FeedRange.ReadFeedIteratorCoreTests.ReadFeedIteratorCore_HandlesSplitsThroughPipeline` (ReadFeedTokenIteratorCoreTests.cs:123) | V1 | Read feed through the pipeline with a split; asserts count only. | Microsoft.Azure.Cosmos.Tests, Microsoft.Azure.Cosmos.Tests Coverage, Preview Tests Release (PREVIEW Microsoft.Azure.Cosmos.Tests) |
+
+Gaps:
+- **G-QUERY-003-1** (high; unit #4; risk 8): No PR test asserts the exact set of ids (no duplicates, none missing) after a split or merge mid-drain; current tests only compare counts.
+- **G-QUERY-003-2** (medium; unit #50; risk 5): The "only one child known -> RefreshProviderAsync -> retry" path (stale range cache after a split) is not isolated by any test identified.
+
+### B-QUERY-004: Cross-partition ORDER BY k-way merges partition streams in sort order and resumes from an OrderBy continuation across splits/merges
+
+For queries with ORDER BY the pipeline uses OrderByCrossPartitionQueryPipelineStage (or the non-streaming variant), merging per-range results by the order-by values and _rid. On resume it rewrites the per-range query with filters derived from the OrderBy continuation (value and _rid/skip count for ties) and handles 410/1002 by splitting the range enumerator.
+
+Components: `core.query`. Best evidence: **V1**. Concepts: cosmosdb-design-docs:src/content/docs/07-query-engine.mdx#paging-without-early-exit, cosmosdb-design-docs:src/content/docs/04-partitioning.mdx#topology-changes-the-serving-entries
+
+| Test | Level | Asserts | PR jobs (declared match) |
+|---|---|---|---|
+| `Microsoft.Azure.Cosmos.Tests.Query.Pipeline.OrderByCrossPartitionQueryPipelineStageTests.TestDrainWithStateSplitsAndMergeAsync` (OrderByCrossPartitionQueryPipelineStageTests.cs:568) | V1 | Random splits/merges with resumed state; asserts no failure and the count. It does NOT assert that results are in sort order or unique. | Microsoft.Azure.Cosmos.Tests, Microsoft.Azure.Cosmos.Tests Coverage, Preview Tests Release (PREVIEW Microsoft.Azure.Cosmos.Tests) |
+| `Microsoft.Azure.Cosmos.Tests.Query.Pipeline.NonStreamingOrderByQueryTests.SplittingContainerParityTests` (NonStreamingOrderByQueryTests.cs:141) | V1 | Non-streaming ORDER BY parity on a splitting container; order validated by Validate.IndexIsInOrder inside helper RunParityTests (NonStreamingOrderByQueryTests.cs:1428-1470), outside span. | Microsoft.Azure.Cosmos.Tests, Microsoft.Azure.Cosmos.Tests Coverage, Preview Tests Release (PREVIEW Microsoft.Azure.Cosmos.Tests) |
+| `Microsoft.Azure.Cosmos.EmulatorTests.Query.OrderByQueryTests.TestQueryCrossPartitionWithContinuationsAsync` (OrderByQueryTests.cs:315) | V1 | Emulator cross-partition ORDER BY with continuations; assertions are in helpers outside the span. | EmulatorTests Release - Client Telemetry, Query, ChangeFeed, ReadFeed, Batch |
+
+Gaps:
+- **G-QUERY-004-1** (high; unit #5; risk 8; in-memory blocked by EMU-QUERY-OFFSET-CONTINUATION): No PR unit test asserts streaming ORDER BY output is in sort order and duplicate-free when resuming from continuations across a split/merge; the split test checks only the count.
+- **G-QUERY-004-2** (medium; unit #32; risk 6; in-memory blocked by EMU-QUERY-OFFSET-CONTINUATION): Ties (equal ORDER BY values spanning partitions and page boundaries) resumed via continuation are not specifically asserted to be neither skipped nor repeated.
+
+### B-QUERY-005: Continuation tokens are parsed and validated per pipeline; malformed tokens fail with MalformedContinuationToken (400) and parallel tokens map onto split/merged ranges on resume
+
+The iterator parses the user continuation as a CosmosElement and the factory/pipeline stages validate its shape (versioned pipeline token, array of per-range tokens for parallel/order-by). Invalid tokens produce MalformedContinuationTokenException mapped to 400. Valid parallel tokens are mapped to the current ranges: on split the token applies to each child, on merge the merged range resumes with EPK filtering.
+
+Components: `core.query`. Best evidence: **V2**. Concepts: cosmosdb-design-docs:src/content/docs/07-query-engine.mdx#paging-without-early-exit, cosmosdb-design-docs:src/content/docs/04-partitioning.mdx#topology-changes-the-serving-entries
+
+| Test | Level | Asserts | PR jobs (declared match) |
+|---|---|---|---|
+| `Microsoft.Azure.Cosmos.Tests.Query.Pipeline.OrderByCrossPartitionQueryPipelineStageTests.MonadicCreate_NonCosmosArrayContinuationToken` (OrderByCrossPartitionQueryPipelineStageTests.cs:88) | V2 | Object token for ORDER BY stage: asserts creation fails with MalformedContinuationTokenException. | Microsoft.Azure.Cosmos.Tests, Microsoft.Azure.Cosmos.Tests Coverage, Preview Tests Release (PREVIEW Microsoft.Azure.Cosmos.Tests) |
+| `Microsoft.Azure.Cosmos.Tests.Query.Pipeline.ParallelCrossPartitionQueryPipelineStageTests.MonadicCreate_NonCosmosArrayContinuationToken` (ParallelCrossPartitionQueryPipelineStageTests.cs:46) | V2 | Object token for the parallel stage: asserts MalformedContinuationTokenException. | Microsoft.Azure.Cosmos.Tests, Microsoft.Azure.Cosmos.Tests Coverage, Preview Tests Release (PREVIEW Microsoft.Azure.Cosmos.Tests) |
+| `Microsoft.Azure.Cosmos.Query.PipelineContinuationTokenTests.Tests` (PipelineContinuationTokenTests.cs:18) | V1 | Baseline-file comparison of pipeline continuation token parsing (ExecuteTestSuite at line 65); expectations live in the baseline XML. | Microsoft.Azure.Cosmos.Tests, Microsoft.Azure.Cosmos.Tests Coverage, Preview Tests Release (PREVIEW Microsoft.Azure.Cosmos.Tests) |
+| `Microsoft.Azure.Cosmos.Tests.Query.ContinuationResumeLogicTests.ResumeOnASplit` (ContinuationResumeLogicTests.cs:143) | V1 | Parallel token for a parent range maps onto both children after a split; assertions in helper RunTryGetInitializationInfo (outside span). | Microsoft.Azure.Cosmos.Tests, Microsoft.Azure.Cosmos.Tests Coverage, Preview Tests Release (PREVIEW Microsoft.Azure.Cosmos.Tests) |
+
+Gaps:
+- **G-QUERY-005-1** (medium; unit #51; risk 5): QueryTests.TestQueryNonExistentRangeInContinuationToken (resume with a token naming a range that no longer exists) is [Ignore]d and in no PR job; the end-to-end 400-vs-resume outcome is unasserted.
+
+### B-QUERY-006: Aggregates (COUNT/SUM/MIN/MAX/AVG and DCOUNT) are combined client-side across partitions and pages into a single result
+
+When the plan has aggregates without GROUP BY, AggregateQueryPipelineStage drains all partition pages and folds per-partition partial aggregates into one value (DCOUNT via the DCount stage), emitting a single page.
+
+Components: `core.query`. Best evidence: **V2**. Concepts: cosmosdb-design-docs:src/content/docs/07-query-engine.mdx#scoped-native-query-execution
+
+| Test | Level | Asserts | PR jobs (declared match) |
+|---|---|---|---|
+| `Microsoft.Azure.Cosmos.Tests.Query.Pipeline.AggregateQueryPipelineStageTests.SinglePageAsync` (AggregateQueryPipelineStageTests.cs:24) | V2 | Asserts the aggregated value from a single page source. | Microsoft.Azure.Cosmos.Tests, Microsoft.Azure.Cosmos.Tests Coverage, Preview Tests Release (PREVIEW Microsoft.Azure.Cosmos.Tests) |
+| `Microsoft.Azure.Cosmos.Tests.Query.Pipeline.AggregateQueryPipelineStageTests.MultiplePagesAsync` (AggregateQueryPipelineStageTests.cs:47) | V2 | Asserts the aggregated value across multiple source pages. | Microsoft.Azure.Cosmos.Tests, Microsoft.Azure.Cosmos.Tests Coverage, Preview Tests Release (PREVIEW Microsoft.Azure.Cosmos.Tests) |
+| `Microsoft.Azure.Cosmos.Tests.Query.Pipeline.FullPipelineTests.Aggregates` (FullPipelineTests.cs:171) | V2 | Full pipeline on a multi-range in-memory container: asserts aggregate results (count/value) end to end. | Microsoft.Azure.Cosmos.Tests, Microsoft.Azure.Cosmos.Tests Coverage, Linux native query planning, Preview Tests Release (PREVIEW Microsoft.Azure.Cosmos.Tests) |
+| `Microsoft.Azure.Cosmos.Tests.Query.Pipeline.FullPipelineTests.DCount` (FullPipelineTests.cs:196) | V2 | Full pipeline DCOUNT: asserts the single distinct-count result. | Microsoft.Azure.Cosmos.Tests, Microsoft.Azure.Cosmos.Tests Coverage, Linux native query planning, Preview Tests Release (PREVIEW Microsoft.Azure.Cosmos.Tests) |
+
+### B-QUERY-007: DISTINCT (ordered/unordered) and GROUP BY are evaluated client-side across partitions
+
+DISTINCT uses an ordered or unordered distinct map (hash-based) to drop duplicates across pages and partitions; GROUP BY drains all ranges, groups by aliases and folds aggregates per group, emitting groups in pages bounded by the page size limit.
+
+Components: `core.query`. Best evidence: **V2**. Concepts: cosmosdb-design-docs:src/content/docs/07-query-engine.mdx#scoped-native-query-execution
+
+| Test | Level | Asserts | PR jobs (declared match) |
+|---|---|---|---|
+| `Microsoft.Azure.Cosmos.Tests.Query.Pipeline.DistinctQueryPipelineStageTests.SanityTests` (DistinctQueryPipelineStageTests.cs:118) | V1 | Distinct over pages; expectations asserted in helper RunTests (outside span). | Microsoft.Azure.Cosmos.Tests, Microsoft.Azure.Cosmos.Tests Coverage, Preview Tests Release (PREVIEW Microsoft.Azure.Cosmos.Tests) |
+| `Microsoft.Azure.Cosmos.Tests.Query.Pipeline.DistinctQueryPipelineStageTests.MixedTypeTests` (DistinctQueryPipelineStageTests.cs:151) | V1 | Mixed-type distinct; asserted in helper RunTests (outside span). | Microsoft.Azure.Cosmos.Tests, Microsoft.Azure.Cosmos.Tests Coverage, Preview Tests Release (PREVIEW Microsoft.Azure.Cosmos.Tests) |
+| `Microsoft.Azure.Cosmos.Tests.Query.Pipeline.GroupByQueryPipelineStageTests.SinglePageAsync` (GroupByQueryPipelineStageTests.cs:24) | V2 | GROUP BY over a single page: asserts group count and per-group values. | Microsoft.Azure.Cosmos.Tests, Microsoft.Azure.Cosmos.Tests Coverage, Preview Tests Release (PREVIEW Microsoft.Azure.Cosmos.Tests) |
+| `Microsoft.Azure.Cosmos.Tests.Query.Pipeline.FullPipelineTests.GroupBy` (FullPipelineTests.cs:215) | I1 | [Ignore]d: full-pipeline GROUP BY across ranges is not run. | none |
+
+Gaps:
+- **G-QUERY-007-1** (medium; unit #52; risk 5; in-memory blocked by EMU-QUERY-GROUPBY-METADATA, EMU-QUERY-NO-AGGREGATE-REWRITE): Cross-partition GROUP BY through the full pipeline is not exercised in PR unit CI (FullPipelineTests.GroupBy is ignored; stage test uses one page).
+
+### B-QUERY-008: TOP and OFFSET/LIMIT are applied client-side and shrink the per-partition page-size hint when ORDER BY is present
+
+Skip and Take stages wrap the pipeline for OFFSET, LIMIT and TOP. With ORDER BY the page size sent to partitions is reduced to OFFSET+LIMIT or TOP (bounded by MaxItemCount); without ORDER BY the default page size is kept.
+
+Components: `core.query`. Best evidence: **V2**. Concepts: cosmosdb-design-docs:src/content/docs/07-query-engine.mdx#paging-without-early-exit
+
+| Test | Level | Asserts | PR jobs (declared match) |
+|---|---|---|---|
+| `Microsoft.Azure.Cosmos.Tests.Query.Pipeline.TakeQueryPipelineStageTests.SanityTests` (TakeQueryPipelineStageTests.cs:20) | V2 | Asserts Take returns min(takeCount, available) for 0,1,n,2n. | Microsoft.Azure.Cosmos.Tests, Microsoft.Azure.Cosmos.Tests Coverage, Preview Tests Release (PREVIEW Microsoft.Azure.Cosmos.Tests) |
+| `Microsoft.Azure.Cosmos.Tests.Query.Pipeline.SkipQueryPipelineStageTests.SanityTests` (SkipQueryPipelineStageTests.cs:20) | V2 | Asserts Skip returns max(n - offset, 0) elements. | Microsoft.Azure.Cosmos.Tests, Microsoft.Azure.Cosmos.Tests Coverage, Preview Tests Release (PREVIEW Microsoft.Azure.Cosmos.Tests) |
+| `Microsoft.Azure.Cosmos.Tests.Query.Pipeline.FullPipelineTests.Top` (FullPipelineTests.cs:139) | V2 | Full pipeline TOP: asserts result count. | Microsoft.Azure.Cosmos.Tests, Microsoft.Azure.Cosmos.Tests Coverage, Linux native query planning, Preview Tests Release (PREVIEW Microsoft.Azure.Cosmos.Tests) |
+| `Microsoft.Azure.Cosmos.Tests.Query.Pipeline.FullPipelineTests.OffsetLimit` (FullPipelineTests.cs:155) | V2 | Full pipeline OFFSET/LIMIT: asserts result count. | Microsoft.Azure.Cosmos.Tests, Microsoft.Azure.Cosmos.Tests Coverage, Linux native query planning, Preview Tests Release (PREVIEW Microsoft.Azure.Cosmos.Tests) |
+| `Microsoft.Azure.Cosmos.Tests.Query.Pipeline.FullPipelineTests.OffsetLimitPageSize` (FullPipelineTests.cs:262) | V1 | Page-size hint per TOP/OFFSET/LIMIT with and without ORDER BY; asserts (PageSizeSpecified, result count) in helper TestPageSizeAsync at FullPipelineTests.cs:316-317, outside span. | Microsoft.Azure.Cosmos.Tests, Microsoft.Azure.Cosmos.Tests Coverage, Linux native query planning, Preview Tests Release (PREVIEW Microsoft.Azure.Cosmos.Tests) |
+
+Gaps:
+- **G-QUERY-008-1** (low; unit #68; risk 4; in-memory blocked by EMU-QUERY-OFFSET-CONTINUATION): TOP/OFFSET/LIMIT resumed from a mid-stream continuation (remaining take/skip carried in the token) is not asserted in the stage tests (they drain with continuationToken null).
+
+### B-QUERY-009: Query options: MaxItemCount (default 1000, negative = unbounded) sets the page size, MaxConcurrency bounds parallel prefetch, MaxBufferedItemCount bounds buffering, and iterators do not mutate the caller options
+
+InputParameters resolves MaxItemCount (default 1000; <0 -> int.MaxValue), MaxBufferedItemCount (default 1000; <0 -> int.MaxValue) and MaxConcurrency. Per-request MaxItemCount is set on a shallow copy of the options and emitted as the page-size header; parallel prefetch never exceeds MaxConcurrency.
+
+Components: `core.query`, `core.pagination-readfeed`. Best evidence: **V2**. Concepts: cosmosdb-design-docs:src/content/docs/07-query-engine.mdx#paging-without-early-exit
+
+| Test | Level | Asserts | PR jobs (declared match) |
+|---|---|---|---|
+| `Microsoft.Azure.Cosmos.Tests.Pagination.ParallelPrefetchTests.MaxConcurrencyRespectedAsync` (ParallelPrefetchTests.cs:692) | V2 | For several concurrency/task counts asserts in-flight prefetches never exceed maxConcurrency and all complete. Covers ParallelPrefetch only, not the query option wiring. | Microsoft.Azure.Cosmos.Tests, Microsoft.Azure.Cosmos.Tests Coverage, Preview Tests Release (PREVIEW Microsoft.Azure.Cosmos.Tests) |
+| `Microsoft.Azure.Cosmos.EmulatorTests.Query.SanityQueryTests.QueryIteratorsDoNotMutateMaxItemCount` (SanityQueryTests.cs:80) | V2 | TOP 2 ORDER BY on a multi-partition container: asserts the caller QueryRequestOptions.MaxItemCount is unchanged after iteration and results are as expected. | EmulatorTests Release - Client Telemetry, Query, ChangeFeed, ReadFeed, Batch |
+
+Gaps:
+- **G-QUERY-009-1** (medium; unit #62; risk 4): No test identified asserts MaxItemCount defaults/negative values on the wire (x-ms-max-item-count) or that MaxBufferedItemCount bounds client buffering.
+
+### B-QUERY-010: Query requests carry isquery=true, application/query+json content type, continuation, correlated activity id and ODE headers; query-plan requests carry IsQueryPlanRequest and SupportedQueryFeatures
+
+ExecuteItemQueryAsync enriches each request with IsContinuationExpected, the continuation token, Content-Type application/query+json, x-ms-documentdb-isquery true, CorrelatedActivityId and OptimisticDirectExecute, and routes to the target feed range. ExecuteQueryPlanRequestAsync uses QueryJson and IsQueryPlanRequest.
+
+Components: `core.query`. Best evidence: **V1**. Concepts: cosmosdb-design-docs:src/content/docs/07-query-engine.mdx#scoped-native-query-execution
+
+| Test | Level | Asserts | PR jobs (declared match) |
+|---|---|---|---|
+| `Microsoft.Azure.Cosmos.Tests.Query.CosmosQueryClientCoreTests.OverlappingQueryPlan_InjectedGatewayRoutesWithoutOverlapsAsync` (CosmosQueryClientCoreTests.cs:32) | V1 | Query-plan request headers (IsQueryPlanRequest, SupportedQueryFeatures, QueryVersion, QueryJson content type) asserted in helper GetInjectedGatewayPlanAsync at CosmosQueryClientCoreTests.cs:85-91, outside span. Item-query headers not asserted. | Microsoft.Azure.Cosmos.Tests, Microsoft.Azure.Cosmos.Tests Coverage, Preview Tests Release (PREVIEW Microsoft.Azure.Cosmos.Tests) |
+
+Gaps:
+- **G-QUERY-010-1** (medium; unit #63; risk 4): No SDK-path test asserts the item-query headers (isquery, query+json content type, continuation, correlated activity id, partition key range / EPK routing); only hand-built requests in HeadersValidationTests set them.
+
+### B-QUERY-011: Read feed / null-query iterators page with continuation, keep the previous continuation on error, and resume a partition-scoped feed across split and merge
+
+A GetItemQueryIterator with a null query becomes ReadFeedIteratorCore over the configured feed range (PK or EPK). Each page returns a composite continuation; failures (e.g. 429) do not advance the continuation, and a saved continuation resumes after the range splits or merges without duplicates.
+
+Components: `core.pagination-readfeed`. Best evidence: **V2**. Concepts: cosmosdb-design-docs:src/content/docs/07-query-engine.mdx#paging-without-early-exit, cosmosdb-design-docs:src/content/docs/04-partitioning.mdx#feed-scopes-are-sdk-specific, cosmosdb-design-docs:src/content/docs/04-partitioning.mdx#topology-changes-the-serving-entries
+
+| Test | Level | Asserts | PR jobs (declared match) |
+|---|---|---|---|
+| `Microsoft.Azure.Cosmos.Tests.FeedRange.ReadFeedIteratorCoreTests.ReadFeedIteratorCore_ReadNextAsync_WithContinuationToken` (ReadFeedTokenIteratorCoreTests.cs:59) | V2 | Asserts the continuation is applied to the request and the response continuation is returned. | Microsoft.Azure.Cosmos.Tests, Microsoft.Azure.Cosmos.Tests Coverage, Preview Tests Release (PREVIEW Microsoft.Azure.Cosmos.Tests) |
+| `Microsoft.Azure.Cosmos.Tests.FeedRange.ReadFeedIteratorCoreTests.ReadFeedIteratorCore_DoesNotUpdateContinuation_OnError` (ReadFeedTokenIteratorCoreTests.cs:83) | V2 | On a 429 page asserts the failure is returned and the continuation is not advanced. | Microsoft.Azure.Cosmos.Tests, Microsoft.Azure.Cosmos.Tests Coverage, Preview Tests Release (PREVIEW Microsoft.Azure.Cosmos.Tests) |
+| `Microsoft.Azure.Cosmos.InMemoryEmulatorTests.ItemTests.PartitionScopedReadFeedPaginates` (ItemTests.cs:151) | V2 | In-memory host: partition-scoped read feed with MaxItemCount 1 returns >= 3 pages, all ids, no duplicates. | SDK in-memory emulator tests (Items) |
+| `Microsoft.Azure.Cosmos.InMemoryEmulatorTests.PartitionTopologyTests.ManualSplitMergePreservesPartitionScopedContinuation` (PartitionTopologyTests.cs:37) | V2 | In-memory host: takes a continuation, splits then merges the partition, resumes and asserts remaining ids without duplicates (some reads asserted in helper ReadShared). | SDK in-memory emulator tests (Items) |
+
+Gaps:
+- **G-QUERY-011-1** (medium; real-emulator-or-live; risk 6; in-memory blocked by EMU-QUERY-OFFSET-CONTINUATION, EMU-RID-METADATA-404): Cross-partition (no PK) read feed / SQL query resume across a real split is only covered by mock/in-memory DocumentContainer tests; the in-memory host cannot run it because the .NET path resolves pkranges by RID.
+
+### B-QUERY-012: A 410/1000 (NameCacheIsStale) query failure refreshes the collection cache and restarts the pipeline once
+
+NameCacheStaleRetryQueryPipelineStage inspects the innermost exception of a failed page; on Gone/NameCacheIsStale and not yet retried it force-refreshes the collection cache, disposes the stage, recreates the pipeline and retries once; a second occurrence is surfaced.
+
+Components: `core.query`. Best evidence: **none**. Concepts: cosmosdb-design-docs:src/content/docs/04-partitioning.mdx#topology-changes-the-serving-entries
+
+| Test | Level | Asserts | PR jobs (declared match) |
+|---|---|---|---|
+
+Gaps:
+- **G-QUERY-012-1** (high; unit #14; risk 7): No test references NameCacheStaleRetryQueryPipelineStage or a query-path 410/1000: the refresh-and-restart-once behavior is unverified.
+
+### B-QUERY-013: Hybrid search (FullTextScore/VectorDistance RRF) runs a client-side global-statistics + rank-fusion pipeline with optional skip/take
+
+When the plan has hybridSearchQueryInfo, the pipeline gathers global full-text statistics, runs component queries per range, fuses them with (weighted) reciprocal rank fusion and applies Skip/Take from the plan.
+
+Components: `core.query`. Best evidence: **V1**. Concepts: cosmosdb-design-docs:src/content/docs/07-query-engine.mdx#evidence-limits-and-historical-chapter
+
+| Test | Level | Asserts | PR jobs (declared match) |
+|---|---|---|---|
+| `Microsoft.Azure.Cosmos.Tests.Query.Pipeline.NonStreamingOrderByQueryTests.HybridSearchTests` (NonStreamingOrderByQueryTests.cs:697) | V1 | Data-driven hybrid cases; result order, count and request charge asserted in helper RunHybridSearchTest (NonStreamingOrderByQueryTests.cs:1277-1420, asserts 1377-1413), outside span. | Microsoft.Azure.Cosmos.Tests, Microsoft.Azure.Cosmos.Tests Coverage, Preview Tests Release (PREVIEW Microsoft.Azure.Cosmos.Tests) |
+| `Microsoft.Azure.Cosmos.Services.Management.Tests.LinqProviderTests.LinqTranslationBaselineTests.TestVectorDistanceFunction` (LinqTranslationBaselineTests.cs:404) | V1 | LINQ VectorDistance translation compared to a baseline file (emulator project). | EmulatorTests Release - Others |
+
+Gaps:
+- **G-QUERY-013-1** (medium; real-emulator-or-live; risk 4; in-memory blocked by EMU-QUERY-NO-VECTOR-HYBRID): Vector/hybrid queries are not executed end to end in PR CI against a service that indexes vectors (emulator VectorDistance tests are ignored); only the client fusion stage is unit-tested.
+
+### B-QUERY-014: LINQ expressions translate to Cosmos SQL (projections, filters, Take/Skip, functions) via ExpressionToSQL
+
+GetItemLinqQueryable expressions are translated by ExpressionToSQL into SqlObjects and serialized to SQL text, honoring serializer options; the generated query then executes through the normal query pipeline.
+
+Components: `core.linq`, `core.sqlobjects`. Best evidence: **V1**. Concepts: cosmosdb-design-docs:src/content/docs/07-query-engine.mdx#scoped-native-query-execution
+
+| Test | Level | Asserts | PR jobs (declared match) |
+|---|---|---|---|
+| `Microsoft.Azure.Cosmos.Services.Management.Tests.LinqProviderTests.LinqTranslationBaselineTests.TestSelectTop` (LinqTranslationBaselineTests.cs:2060) | V1 | Baseline-file comparison (ExecuteTestSuite) of Take/Select/Where chains including negative Take; expected SQL and results live in the baseline XML, and the suite needs the Windows emulator. | EmulatorTests Release - Others |
+
+Gaps:
+- **G-QUERY-014-1** (medium; unit #53; risk 5): LINQ translation is only checked by emulator-project baseline tests; a translation regression is caught only if emulator CI runs and the baseline is not blindly regenerated.
 
 
 ## Retry decisions, regional failover and availability (F-10, F-11, F-12) (`behaviors/retry-availability.json`)
@@ -495,8 +1567,8 @@ Components: `core.retry-policies`, `core.handler-pipeline`. Best evidence: **E1*
 | `Microsoft.Azure.Cosmos.Tests.RetryHandlerTests.RetryHandlerRetriesOn429` (RetryHandlerTests.cs:205) | V1 | Mock inner handler returns 429 then success; asserts the handler was called twice. Does not assert delay, attempt cap or wait cap. | Microsoft.Azure.Cosmos.Tests, Microsoft.Azure.Cosmos.Tests Coverage, Preview Tests Release (PREVIEW Microsoft.Azure.Cosmos.Tests) |
 
 Gaps:
-- **GAP-RETRY-001-a** (medium; unit #24; risk 4; partial on unmerged SDK branch `kushagrathapar-in-memory-emulator-gap-tests` @8642d9ee): No test drives a normal (non-DTX) document 429 through ClientRetryPolicy/RetryHandler with configured MaxRetryAttemptsOnRateLimitedRequests/MaxRetryWaitTimeOnRateLimitedRequests and asserts the cap; options->RetryOptions mapping is not asserted end to end.
-- **GAP-RETRY-001-b** (low; unit #45; risk 2): Backoff factor >1 and the cumulative-delay boundary (equal to cap) are not asserted.
+- **GAP-RETRY-001-a** (medium; unit #65; risk 4; partial on unmerged SDK branch `kushagrathapar-in-memory-emulator-gap-tests` @8642d9ee): No test drives a normal (non-DTX) document 429 through ClientRetryPolicy/RetryHandler with configured MaxRetryAttemptsOnRateLimitedRequests/MaxRetryWaitTimeOnRateLimitedRequests and asserts the cap; options->RetryOptions mapping is not asserted end to end.
+- **GAP-RETRY-001-b** (low; unit #102; risk 2): Backoff factor >1 and the cumulative-delay boundary (equal to cap) are not asserted.
 
 ### B-005: 408 with substatus 21013 (write barrier throttled) is not retried and does not fail over the partition; generic 408 marks the partition but is not retried by ClientRetryPolicy
 
@@ -512,7 +1584,7 @@ Components: `core.retry-policies`, `core.direct-consistency`. Best evidence: **E
 | `Microsoft.Azure.Cosmos.Client.Tests.ClientRetryPolicyTests.NonDtxWriteRequest_408_ShouldNotRetry` (ClientRetryPolicyTests.cs:2359) | E1 | Asserts a non-DTX write 408 returns ShouldRetry=false. | Microsoft.Azure.Cosmos.Tests, Microsoft.Azure.Cosmos.Tests Coverage, Preview Tests Release (PREVIEW Microsoft.Azure.Cosmos.Tests) |
 
 Gaps:
-- **GAP-005-a** (low; unit #33; risk 3): 408 on reads (and 408/21013 on multi-master writes) not asserted.
+- **GAP-005-a** (low; unit #81; risk 3): 408 on reads (and 408/21013 on multi-master writes) not asserted.
 
 ### B-RETRY-002: 503 (and read 500, 410/1022) gets one cross-region retry; single-master writes only with PPAF
 
@@ -528,8 +1600,8 @@ Components: `core.retry-policies`, `core.regional-routing`. Best evidence: **E1*
 | `Microsoft.Azure.Cosmos.Client.Tests.ClientRetryPolicyTests.ClientRetryPolicy_NoRetry_SingleMaster_Read_NoPreferredLocationsAsync` (ClientRetryPolicyTests.cs:564) | I1 | Helper-only asserts (validator requires in-span lines for V1, so recorded as I1). Name says NoRetry but passes shouldHaveRetried:true, so it asserts a retry (helper ClientRetryPolicyTests.cs:1811-1925). Name/assert mismatch; also MultiMaster_Read/Write_NoPreferred variants. | Microsoft.Azure.Cosmos.Tests, Microsoft.Azure.Cosmos.Tests Coverage, Preview Tests Release (PREVIEW Microsoft.Azure.Cosmos.Tests) |
 
 Gaps:
-- **GAP-RETRY-002-a** (medium; unit #22; risk 5; in-memory blocked by EMU-NO-FAILOVER): 500-on-read and 410/1022 positive retry paths only covered by the negative single-region test.
-- **GAP-RETRY-002-b** (low; unit #46; risk 1; in-memory blocked by EMU-GATEWAY-ONLY): Several ClientRetryPolicy_NoRetry_* tests assert a retry; misleading names hide intent.
+- **GAP-RETRY-002-a** (medium; unit #56; risk 5; in-memory blocked by EMU-NO-FAILOVER): 500-on-read and 410/1022 positive retry paths only covered by the negative single-region test.
+- **GAP-RETRY-002-b** (low; unit #103; risk 1; in-memory blocked by EMU-GATEWAY-ONLY): Several ClientRetryPolicy_NoRetry_* tests assert a retry; misleading names hide intent.
 
 ### B-RETRY-003: 429/3092 on a multi-master write is treated as 503 and retried in the next region
 
@@ -542,7 +1614,7 @@ Components: `core.retry-policies`, `core.regional-routing`. Best evidence: **E1*
 | `Microsoft.Azure.Cosmos.Client.Tests.ClientRetryPolicyTests.ShouldRetryAsync_WhenRequestThrottledWithResourceNotAvailable_ShouldThrow503OnMultiMasterWriteAndRetryOnNextRegion` (ClientRetryPolicyTests.cs:106) | E1 | DataRow MM/SM: asserts ShouldRetry and that MM routes to Location2 while SM stays on Location1. Exception path only (ResponseMessage path 255-270 not asserted). | Microsoft.Azure.Cosmos.Tests, Microsoft.Azure.Cosmos.Tests Coverage, Preview Tests Release (PREVIEW Microsoft.Azure.Cosmos.Tests) |
 
 Gaps:
-- **GAP-RETRY-003-a** (low; unit #34; risk 3): ShouldRetryAsync(ResponseMessage) 429/3092 path not tested.
+- **GAP-RETRY-003-a** (low; unit #82; risk 3): ShouldRetryAsync(ResponseMessage) 429/3092 path not tested.
 
 ### B-RETRY-004: 403/3 WriteForbidden refreshes account topology and retries the write on the next write region
 
@@ -557,7 +1629,7 @@ Components: `core.retry-policies`, `core.regional-routing`. Best evidence: **E1*
 | `Microsoft.Azure.Cosmos.Tests.RetryHandlerTests.RetryHandlerNoRetryOnWriteForbidden` (RetryHandlerTests.cs:522) | I0 | Vacuous: helper RetryHandlerDontRetryOnStatusCode (RetryHandlerTests.cs:541-578) increments handlerCalls before checking ==0, so the 403 is never returned; nothing about 403/3 is exercised and the name contradicts actual behavior (403/3 is retried). | Microsoft.Azure.Cosmos.Tests, Microsoft.Azure.Cosmos.Tests Coverage, Preview Tests Release (PREVIEW Microsoft.Azure.Cosmos.Tests) |
 
 Gaps:
-- **GAP-RETRY-004-a** (medium; unit #6; risk 7; in-memory blocked by EMU-NO-FAILOVER): No emulator/gateway test observes a 403/3 write retried to a new write region over the wire; RetryHandlerNoRetryOnWriteForbidden is vacuous and misnamed.
+- **GAP-RETRY-004-a** (medium; unit #16; risk 7; in-memory blocked by EMU-NO-FAILOVER): No emulator/gateway test observes a 403/3 write retried to a new write region over the wire; RetryHandlerNoRetryOnWriteForbidden is vacuous and misnamed.
 
 ### B-RETRY-005: 404/1002 session-not-available: single-master retries write region then hub header; multi-master iterates endpoints; discovery off = no retry
 
@@ -573,7 +1645,7 @@ Components: `core.retry-policies`, `core.regional-routing`, `core.direct-consist
 | `Microsoft.Azure.Cosmos.Client.Tests.LocationCacheTests.ValidateRetryOnSessionNotAvailableWithDisableMultipleWriteLocationsAndEndpointDiscoveryDisabled` (LocationCacheTests.cs:265) | I1 | Helper-only asserts (validator requires in-span lines for V1, so recorded as I1). Wrapper; helper LocationCacheTests.cs:279-342 asserts a single attempt (326). | Microsoft.Azure.Cosmos.Tests, Microsoft.Azure.Cosmos.Tests Coverage, Preview Tests Release (PREVIEW Microsoft.Azure.Cosmos.Tests) |
 
 Gaps:
-- **GAP-RETRY-005-a** (low; unit #35; risk 3; in-memory blocked by EMU-GATEWAY-ONLY): RetryHandlerNoRetryOnSessionNotAvailable is vacuous (helper never returns the status) and misnamed.
+- **GAP-RETRY-005-a** (low; unit #83; risk 3; in-memory blocked by EMU-GATEWAY-ONLY): RetryHandlerNoRetryOnSessionNotAvailable is vacuous (helper never returns the status) and misnamed.
 
 ### B-016: Hub-region cache: late stale 403/3 does not overwrite a confirmed hub; 403/3 on cached hub advances it; 503/429 do not
 
@@ -602,7 +1674,7 @@ Components: `core.retry-policies`, `core.gateway-transport`, `core.regional-rout
 | `Microsoft.Azure.Cosmos.Client.Tests.ClientRetryPolicyTests.HttpRequestExceptionHandelingTests` (ClientRetryPolicyTests.cs:225) | E1 | Asserts retry, and failover Current == readLocations[1] when PPAF on (null otherwise). Policy-level; no real HTTP. | Microsoft.Azure.Cosmos.Tests, Microsoft.Azure.Cosmos.Tests Coverage, Preview Tests Release (PREVIEW Microsoft.Azure.Cosmos.Tests) |
 
 Gaps:
-- **GAP-RETRY-006-a** (medium; unit #23; risk 5): Retry-count cap (120) and write 0s/1s delay schedule not asserted.
+- **GAP-RETRY-006-a** (medium; unit #57; risk 5): Retry-count cap (120) and write 0s/1s delay schedule not asserted.
 
 ### B-RETRY-007: Cancellation is not retried and is safe before dispatch (#6014)
 
@@ -638,7 +1710,7 @@ Components: `core.regional-routing`. Best evidence: **E1**. Concepts: none
 | `Microsoft.Azure.Cosmos.GlobalEndpointManagerTest.ReadLocationRemoveAndAddMockTest` (GlobalEndpointManagerTest.cs:1091) | E1 | Asserts ReadEndpoints[0] switches from location1 to location2 after the region is removed from the account. | Microsoft.Azure.Cosmos.Tests, Microsoft.Azure.Cosmos.Tests Coverage, Preview Tests Release (PREVIEW Microsoft.Azure.Cosmos.Tests) |
 
 Gaps:
-- **GAP-REGION-002-a** (medium; unit #21; risk 5; in-memory blocked by EMU-NO-FAILOVER): Expiry/recovery assert only via helper; EndpointFailureMockTest is [Flaky].
+- **GAP-REGION-002-a** (medium; unit #55; risk 5; in-memory blocked by EMU-NO-FAILOVER): Expiry/recovery assert only via helper; EndpointFailureMockTest is [Flaky].
 
 ### B-AVAIL-001: Hedging: after threshold/step hedges to next regions; first final response wins; transient-only returns last
 
@@ -654,7 +1726,7 @@ Components: `core.availability-strategy`. Best evidence: **E1**. Concepts: none
 | `Microsoft.Azure.Cosmos.Tests.AvailabilityStrategyUnitTests.HedgeTriggered_HedgeContextContainsMultipleRegions` (AvailabilityStrategyUnitTests.cs:726) | E1 | Asserts hedge fires and diagnostics Hedge Context lists >=2 regions. | Microsoft.Azure.Cosmos.Tests, Microsoft.Azure.Cosmos.Tests Coverage, Preview Tests Release (PREVIEW Microsoft.Azure.Cosmos.Tests) |
 
 Gaps:
-- **GAP-AVAIL-001-a** (medium; unit #25; risk 4): Non-final 4xx (e.g. 404/1002, 429) treated as transient is not asserted; threshold step timing only checked in multiregion emulator job.
+- **GAP-AVAIL-001-a** (medium; unit #64; risk 4): Non-final 4xx (e.g. 404/1002, 429) treated as transient is not asserted; threshold step timing only checked in multiregion emulator job.
 
 ### B-AVAIL-002: Hedging applies only to document requests; writes hedge only with enableMultiWriteRegionHedge on multi-write accounts; DTX excluded
 
@@ -668,7 +1740,7 @@ Components: `core.availability-strategy`. Best evidence: **E1**. Concepts: cosmo
 | `Microsoft.Azure.Cosmos.SDK.EmulatorTests.CosmosAvailabilityStrategyTests.AvailabilityStrategyMultiMasterWriteAfterTest` (CosmosAvailabilityStrategyTests.cs:1026) | V1 | MM emulator with 6s delay on region1 create: asserts Hedge Context [region1,region2] but only inside catch(CosmosException) - success path asserts nothing. Job pr.emulator.multimaster. | EmulatorTests Release - MultiMaster |
 
 Gaps:
-- **GAP-AVAIL-002-a** (high; unit #7; risk 6; partial on unmerged SDK branch `kushagrathapar-in-memory-emulator-gap-tests` @8642d9ee): No test asserts that single-master writes (or MM writes without enableMultiWriteRegionHedge) are NOT hedged; a regression would duplicate non-idempotent writes undetected.
+- **GAP-AVAIL-002-a** (high; unit #17; risk 6; partial on unmerged SDK branch `kushagrathapar-in-memory-emulator-gap-tests` @8642d9ee): No test asserts that single-master writes (or MM writes without enableMultiWriteRegionHedge) are NOT hedged; a regression would duplicate non-idempotent writes undetected.
 
 ### B-AVAIL-003: Per-partition circuit breaker: reads and multi-master writes fail over a partition after consecutive failures; single-master writes do not; failback in background
 
@@ -684,7 +1756,7 @@ Components: `core.availability-strategy`, `core.regional-routing`. Best evidence
 | `Microsoft.Azure.Cosmos.SDK.EmulatorTests.CosmosItemIntegrationTests.CreateItemAsync_WithCircuitBreakerEnabledAndSingleMasterAccountAndServiceUnavailableReceived_ShouldNotApplyPartitionLevelOverride` (CosmosItemIntegrationTests.cs:1105) | V2 | Emulator SM account with injected 503: asserts create fails and only region1 contacted. Job pr.emulator.multiregion. | EmulatorTests Release - MultiRegion |
 
 Gaps:
-- **GAP-AVAIL-003-a** (medium; unit #20; risk 5): Read threshold (10) boundary not asserted in unit tests; IncrementRequestFailureCounter..._WithSingleMasterWriteAccount test actually mocks multi-write support (name mismatch). Thin-client CB emulator tests have no PR job.
+- **GAP-AVAIL-003-a** (medium; unit #54; risk 5): Read threshold (10) boundary not asserted in unit tests; IncrementRequestFailureCounter..._WithSingleMasterWriteAccount test actually mocks multi-write support (name mismatch). Thin-client CB emulator tests have no PR job.
 
 
 ## Consistency and session state (F-09) (`behaviors/session.json`)
@@ -705,7 +1777,7 @@ Components: `core.session`. Best evidence: **E1**. Concepts: cosmosdb-design-doc
 | `Microsoft.Azure.Cosmos.GatewayStoreModelTest.GatewayStoreModel_OnSplitRefreshesPKRanges` (GatewayStoreModelTest.cs:1293) | E1 | Mock HTTP handler returns 200 with a session token; asserts the SessionContainer now holds the response token for the collection (also verifies PK-range refresh when range id differs). Gateway path only. | Microsoft.Azure.Cosmos.Tests, Microsoft.Azure.Cosmos.Tests Coverage, Preview Tests Release (PREVIEW Microsoft.Azure.Cosmos.Tests) |
 
 Gaps:
-- **B-SESSION-001-G1** (medium; unit #16; risk 5): No unit test identified in this pass that the Direct StoreClient path captures a response token into SessionContainer end to end (capture tests call SetSessionToken directly).
+- **B-SESSION-001-G1** (medium; unit #36; risk 5): No unit test identified in this pass that the Direct StoreClient path captures a response token into SessionContainer end to end (capture tests call SetSessionToken directly).
 
 ### B-014: A captured session token never moves backwards: a lower LSN does not overwrite a higher one
 
@@ -719,7 +1791,7 @@ Components: `core.session`. Best evidence: **E1**. Concepts: cosmosdb-design-doc
 | `Microsoft.Azure.Cosmos.SessionContainerTest.TestSetSessionTokenOverwritesLowerLSN` (SessionContainerTest.cs:713) | E1 | Captures LSN 100 then 105; asserts LSN 105 stored. Same version/regions only. | Microsoft.Azure.Cosmos.Tests, Microsoft.Azure.Cosmos.Tests Coverage, Preview Tests Release (PREVIEW Microsoft.Azure.Cosmos.Tests) |
 
 Gaps:
-- **B-014-G1** (medium; unit #8; risk 6): Container-level capture is only tested with same-version, same-region tokens; version change (failover) and the InternalServerError on same-version region mismatch are only tested on VectorSessionToken directly, not through SessionContainer.SetSessionToken (where an exception would surface on a response path).
+- **B-014-G1** (medium; unit #18; risk 6): Container-level capture is only tested with same-version, same-region tokens; version change (failover) and the InternalServerError on same-version region mismatch are only tested on VectorSessionToken directly, not through SessionContainer.SetSessionToken (where an exception would surface on a response path).
 
 ### B-SESSION-003: Vector session token parsing, Merge and IsValid follow version/global-LSN/region rules, including false-progress handling and same-version region mismatch rejection
 
@@ -735,7 +1807,7 @@ Components: `core.session`. Best evidence: **E1**. Concepts: cosmosdb-design-doc
 | `Microsoft.Azure.Cosmos.Client.Test.SessionTokenTests.ValidateSessionTokenParsingWithInvalidRegionProgress` (SessionTokenTests.cs:38) | E1 | Asserts malformed region progress fails TryCreate. | Microsoft.Azure.Cosmos.Tests, Microsoft.Azure.Cosmos.Tests Coverage, Preview Tests Release (PREVIEW Microsoft.Azure.Cosmos.Tests) |
 
 Gaps:
-- **B-SESSION-003-G1** (low; unit #28; risk 3; in-memory blocked by EMU-GATEWAY-ONLY): The env-var read that initialises isFalseProgressMergeDisabled (static field) is not tested; tests set the field by reflection.
+- **B-SESSION-003-G1** (low; unit #73; risk 3; in-memory blocked by EMU-GATEWAY-ONLY): The env-var read that initialises isFalseProgressMergeDisabled (static field) is not tested; tests set the field by reflection.
 
 ### B-013: Clearing session state for one collection (by RID or by name) removes only that collection's tokens
 
@@ -750,7 +1822,7 @@ Components: `core.session`. Best evidence: **E1**. Concepts: cosmosdb-design-doc
 | `Microsoft.Azure.Cosmos.SessionContainerTest.TestClearTokenByCollectionFullnameRemovesToken` (SessionContainerTest.cs:326) | E1 | Asserts token present then null by RID and name after ClearTokenByCollectionFullname. | Microsoft.Azure.Cosmos.Tests, Microsoft.Azure.Cosmos.Tests Coverage, Preview Tests Release (PREVIEW Microsoft.Azure.Cosmos.Tests) |
 
 Gaps:
-- **B-013-G1** (medium; unit #15; risk 5): No test identified that a Gateway Collection Delete response triggers ClearTokenByResourceId (GatewayStoreModel.CaptureSessionTokenAndHandleSplitAsync delete branch).
+- **B-013-G1** (medium; unit #35; risk 5): No test identified that a Gateway Collection Delete response triggers ClearTokenByResourceId (GatewayStoreModel.CaptureSessionTokenAndHandleSplitAsync delete branch).
 
 ### B-SESSION-002: When a collection name maps to a new RID (container recreated), tokens for the old RID are dropped
 
@@ -778,7 +1850,7 @@ Components: `core.session`, `core.partitioning`. Best evidence: **E1**. Concepts
 | `Microsoft.Azure.Cosmos.GatewayStoreModelTest.GatewayStoreModel_ObtainsSessionFromParents_AfterMerge` (GatewayStoreModelTest.cs:1406) | E1 | Asserts the request header for the merge target is the all-max merge of parent tokens. | Microsoft.Azure.Cosmos.Tests, Microsoft.Azure.Cosmos.Tests Coverage, Preview Tests Release (PREVIEW Microsoft.Azure.Cosmos.Tests) |
 
 Gaps:
-- **B-SESSION-004-G1** (high; unit #1; risk 8; in-memory blocked by EMU-GATEWAY-ONLY): No test identified that a Direct-mode request (ConsistencyReader/SetPartitionLocalSessionToken) to a post-split child range sends the parent-derived token on the wire; only the resolver is unit-tested.
+- **B-SESSION-004-G1** (high; unit #2; risk 8; in-memory blocked by EMU-GATEWAY-ONLY): No test identified that a Direct-mode request (ConsistencyReader/SetPartitionLocalSessionToken) to a post-split child range sends the parent-derived token on the wire; only the resolver is unit-tested.
 - **B-SESSION-004-G2** (medium; product-decision; risk 5): Concept doc 16 (historical chapter, 'Partition Merges') says source tokens must NOT be merged before sending to the merge target, while the .NET gateway resolver merges parents to an all-max token and tests assert that. Divergence needs adjudication; tests lock in current behavior only.
 
 ### B-SESSION-005: Gateway mode sends only the partition-local token for the resolved range and strips session tokens from master / query-plan operations
@@ -809,7 +1881,7 @@ Components: `core.session`, `core.direct-consistency`, `core.gateway-transport`,
 | `Microsoft.Azure.Cosmos.Test.ConsistencyWriterTests.WriteWithReadConsistencyStrategy_SessionStrategyRequiresSessionToken` (ConsistencyWriterTests.cs:1926) | I1 | Name claims session-token use but the flag asserted at 2010 is set when RequestContext.ReadConsistencyStrategy==Session (1975), not from the request header; does not check the token is sent or stripped. | Microsoft.Azure.Cosmos.Tests, Microsoft.Azure.Cosmos.Tests Coverage, Preview Tests Release (PREVIEW Microsoft.Azure.Cosmos.Tests) |
 
 Gaps:
-- **B-SESSION-006-G1** (high; unit #2; risk 8): No Direct-mode test identified asserting the wire request: (a) single-master non-batch writes carry no session token, (b) Strong/Bounded reads carry none, (c) multi-write writes carry the partition-local token. A regression here changes server-side session gating silently.
+- **B-SESSION-006-G1** (high; unit #3; risk 8): No Direct-mode test identified asserting the wire request: (a) single-master non-batch writes carry no session token, (b) Strong/Bounded reads carry none, (c) multi-write writes carry the partition-local token. A regression here changes server-side session gating silently.
 
 ### B-SESSION-007: An explicit SessionToken request option is passed through instead of the SDK-managed token (scoped to the target range on thin-client)
 
@@ -825,7 +1897,7 @@ Components: `core.request-options`, `core.session`, `core.gateway-transport`, `c
 | `Microsoft.Azure.Cosmos.SDK.EmulatorTests.CosmosItemTests.VerifySessionTokenPassThrough` (CosmosItemTests.cs:3368) | V1 | Emulator: read with explicit token succeeds and response token equals it; does not observe the request header. | EmulatorTests Release - Others |
 
 Gaps:
-- **B-SESSION-007-G1** (medium; unit #9; risk 6; in-memory blocked by EMU-GATEWAY-ONLY): Direct-mode conversion of an explicit compound token via SessionTokenHelper.GetLocalSessionToken (range + parents) has no test identified in this pass.
+- **B-SESSION-007-G1** (medium; unit #19; risk 6; in-memory blocked by EMU-GATEWAY-ONLY): Direct-mode conversion of an explicit compound token via SessionTokenHelper.GetLocalSessionToken (range + parents) has no test identified in this pass.
 
 ### B-SESSION-008: Request/client ConsistencyLevel may only relax the account level (request > client); stronger values are rejected except the local-quorum upgrade
 
@@ -842,8 +1914,8 @@ Components: `core.request-options`, `core.client-options`, `core.handler-pipelin
 | `Microsoft.Azure.Cosmos.Tests.ValidationHelpersTest.TestIsValidConsistencyLevelOverwrite_AllCombinations` (ValidationHelpersTests.cs:15) | V1 | Despite the name, only exercises desired=Strong across backends; asserts the local-quorum exception per operation. | Microsoft.Azure.Cosmos.Tests, Microsoft.Azure.Cosmos.Tests Coverage, Preview Tests Release (PREVIEW Microsoft.Azure.Cosmos.Tests) |
 
 Gaps:
-- **B-SESSION-008-G1** (high; unit #14; risk 5; partial on unmerged SDK branch `kushagrathapar-in-memory-emulator-gap-tests` @8642d9ee): No test identified that RequestInvokerHandler throws ArgumentException when the request/client level is stronger than the account (e.g. Strong on a Session account); handler tests all use a Strong account. A regression that silently forwards an invalid level would ship.
-- **B-SESSION-008-G2** (medium; unit #27; risk 3; partial on unmerged SDK branch `kushagrathapar-in-memory-emulator-gap-tests` @8642d9ee): Weaker-than-account allowed matrix for Session/Bounded accounts (e.g. Bounded->Session, Session->Eventual) is not tested through ValidationHelpers or the handler.
+- **B-SESSION-008-G1** (high; unit #34; risk 5; partial on unmerged SDK branch `kushagrathapar-in-memory-emulator-gap-tests` @8642d9ee): No test identified that RequestInvokerHandler throws ArgumentException when the request/client level is stronger than the account (e.g. Strong on a Session account); handler tests all use a Strong account. A regression that silently forwards an invalid level would ship.
+- **B-SESSION-008-G2** (medium; unit #69; risk 3; partial on unmerged SDK branch `kushagrathapar-in-memory-emulator-gap-tests` @8642d9ee): Weaker-than-account allowed matrix for Session/Bounded accounts (e.g. Bounded->Session, Session->Eventual) is not tested through ValidationHelpers or the handler.
 
 ### B-SESSION-009: Direct store model parses ReadConsistencyStrategy / ConsistencyLevel headers into the request context and maps the strategy to a read mode
 
@@ -860,7 +1932,7 @@ Components: `core.direct-consistency`. Best evidence: **E1**. Concepts: cosmosdb
 | `Microsoft.Azure.Documents.QuorumReaderTests.ReadQuorum_WithReadConsistencyStrategy_SelectsCorrectReadModeAsync` (QuorumReaderTests.cs:1351) | I1 | Name claims read-mode selection, but the test passes the expected ReadMode into ReadStrongAsync itself and only asserts status 200; the strategy->ReadMode mapping is not exercised. | Microsoft.Azure.Cosmos.Tests, Microsoft.Azure.Cosmos.Tests Coverage, Preview Tests Release (PREVIEW Microsoft.Azure.Cosmos.Tests) |
 
 Gaps:
-- **B-SESSION-009-G1** (high; unit #3; risk 7): No test identified that asserts the strategy->ReadMode mapping in RequestHelper/ConsistencyReader.DeduceReadMode (incl. GlobalStrong on non-Strong account -> BadRequest, Session strategy -> session token used). A wrong mapping would change read guarantees silently.
+- **B-SESSION-009-G1** (high; unit #6; risk 7): No test identified that asserts the strategy->ReadMode mapping in RequestHelper/ConsistencyReader.DeduceReadMode (incl. GlobalStrong on non-Strong account -> BadRequest, Session strategy -> session token used). A wrong mapping would change read guarantees silently.
 
 ### B-SESSION-010: 404/1002 ReadSessionNotAvailable is retried (local first, bounded by SessionRetryOptions) and name-based requests clear the container's session state once retries are exhausted
 
@@ -875,8 +1947,8 @@ Components: `core.retry-policies`, `core.session`, `core.direct-consistency`. Be
 | `Microsoft.Azure.Cosmos.SDK.EmulatorTests.SessionRetryOptionsTest.ReadOperationWithReadSessionUnavailableTest` (SessionRetryOptionsTest.cs:105) | V1 | Fault-injected 404/1002 in first region; only the remote-preferred branch asserts a hit-count range; result checks in helper ValidateOperationExecutionResult (outside span). Requires COSMOSDB_MULTI_REGION. | EmulatorTests Release - MultiMaster |
 
 Gaps:
-- **B-SESSION-010-G1** (high; unit #4; risk 7): ClearingSessionContainerClientRetryPolicy has no test referencing it in Microsoft.Azure.Cosmos.Tests; the name-based token clear on 404/1002 (container-recreate recovery) could regress undetected.
-- **B-SESSION-010-G2** (medium; unit #10; risk 6): SessionRetryOptions behavior is only witnessed by multi-region emulator tests (MultiMaster category) and not by unit tests of SessionTokenMismatchRetryPolicy budget/backoff.
+- **B-SESSION-010-G1** (high; unit #7; risk 7): ClearingSessionContainerClientRetryPolicy has no test referencing it in Microsoft.Azure.Cosmos.Tests; the name-based token clear on 404/1002 (container-recreate recovery) could regress undetected.
+- **B-SESSION-010-G2** (medium; unit #20; risk 6): SessionRetryOptions behavior is only witnessed by multi-region emulator tests (MultiMaster category) and not by unit tests of SessionTokenMismatchRetryPolicy budget/backoff.
 
 ### B-SESSION-011: Gateway captures session tokens from failed responses only for 409/412/404 (not 404/1002), never for master resources or throttled responses
 
@@ -892,7 +1964,7 @@ Components: `core.session`, `core.gateway-transport`. Best evidence: **V2**. Con
 | `Microsoft.Azure.Cosmos.SDK.EmulatorTests.CosmosItemSessionTokenTests.NoSessionTokenCaptureForThrottledUpsertRequestsTest` (CosmosItemSessionTokenTests.cs:203) | V2 | Emulator with intercepted Direct transport returning 429 with a session token; asserts 429 and no LSN captured. | EmulatorTests Release - Others |
 
 Gaps:
-- **B-SESSION-011-G1** (medium; unit #11; risk 6): No gateway test identified that 404/1002 responses do not update the session container (the substatus exclusion).
+- **B-SESSION-011-G1** (medium; unit #21; risk 6): No gateway test identified that 404/1002 responses do not update the session container (the substatus exclusion).
 
 
 ## Gap classification (`gaps/gap-classification.json`)
@@ -902,54 +1974,121 @@ Gaps:
 | closed | - | G-CF-007E-1 | B-CHANGEFEED-007 | closed | 2 | - | - |
 | closed | - | GAP-REGION-001-a | B-REGION-001 | closed | 2 | - | - |
 | inmemory | - | G-B003-01 | B-003 | closed-on-branch | 3 | `ReadConsistencyStrategyWireTests.RequestReadConsistencyStrategyOverridesClientOnGatewayWire` | - |
+| inmemory | 1 | G-BATCH-012-1 | B-BATCH-012 | open | 5 | `ItemTests.PatchWithStaleIfMatchReturns412` | - |
+| inmemory | 2 | G-DIAG-002-1 | B-DIAG-002 | partially-covered | 4 | `ReplicationRoutingTests.SessionReadRetryRecordsBothContactedRegions` | - |
+| inmemory | 3 | G-DIAG-005-1 | B-DIAG-005 | partially-covered | 3 | `ItemTests.ThrottledCreateExceptionCarriesRetryAfterAndDiagnostics` | - |
+| inmemory | 4 | G-DIAG-011-1 | B-DIAG-011 | partially-covered | 3 | `MetricsTests.MetricValuesMatchResponseHeaders` | - |
+| inmemory | 5 | G-DIAG-001-2 | B-DIAG-001 | partially-covered | 2 | `DiagnosticsTests.GatewayCreateDiagnosticsJsonContainsGatewayStatistics` | - |
 | unit | - | G-OPTIONS-006-02 | B-OPTIONS-006 | closed-on-branch | 6 | `HandlerTests.InvalidRequestConsistencyOverrideThrowsBeforeDispatch` | - |
-| unit | 1 | B-SESSION-004-G1 | B-SESSION-004 | open | 8 | `ConsistencyReaderSessionTokenTests.DirectRead_ChildRangeAfterSplit_SendsParentDerivedToken` | - |
-| unit | 2 | B-SESSION-006-G1 | B-SESSION-006 | partially-covered | 8 | `ConsistencyWriterTests.DirectWrite_SessionTokenHeaderMatrix` | - |
-| unit | 3 | B-SESSION-009-G1 | B-SESSION-009 | partially-covered | 7 | `RequestHelperTests.GetReadConsistencyStrategyToUse_MappingAndGlobalStrongValidation` | - |
-| unit | 4 | B-SESSION-010-G1 | B-SESSION-010 | open | 7 | `ClearingSessionContainerClientRetryPolicyTests.NameBased404_1002_ClearsSessionOnceAndPassesThroughInnerResult` | - |
-| unit | 5 | G-OPTIONS-006-01 | B-OPTIONS-006 | partially-covered | 7 | `HandlerTests.RequestConsistencyLevelOverridesNonNullClientConsistencyLevel` | - |
-| unit | 6 | GAP-RETRY-004-a | B-RETRY-004 | partially-covered | 7 | `RetryHandlerTests.CosmosClient_WriteForbidden_RefreshesAccountAndRetriesOnNewWriteRegion` | - |
-| unit | 7 | GAP-AVAIL-002-a | B-AVAIL-002 | open | 6 | `AvailabilityStrategyUnitTests.ShouldHedge_Writes_OnlyWithMultiWriteAndFlag` | - |
-| unit | 8 | B-014-G1 | B-014 | partially-covered | 6 | `SessionContainerTest.SetSessionToken_VersionChangeAndRegionMismatch` | - |
-| unit | 9 | B-SESSION-007-G1 | B-SESSION-007 | open | 6 | `SessionTokenHelperTests.SetPartitionLocalSessionToken_ExplicitCompoundToken_UsesRangeAndParents` | - |
-| unit | 10 | B-SESSION-010-G2 | B-SESSION-010 | partially-covered | 6 | `SessionTokenMismatchRetryPolicyTests.RemoteRegionPreferred_MaxInRegionRetryCount_BudgetAndBackoff` | - |
-| unit | 11 | B-SESSION-011-G1 | B-SESSION-011 | open | 6 | `GatewayStoreModelTest.GatewayStoreModel_NotUpdateSessionTokenOn404_1002` | - |
-| unit | 12 | G-OPTIONS-001-01 | B-OPTIONS-001 | partially-covered | 6 | `CosmosClientOptionsUnitTests.DefaultConnectionPolicyPinsDocumentedAbsoluteValues` | - |
-| unit | 13 | G-CF-010-1 | B-CHANGEFEED-010 | partially-covered | 6 | `Microsoft.Azure.Cosmos.ChangeFeed.Tests.AutoCheckPointTests.ProcessChanges_WhenObserverThrows_ShouldNotCheckpoint` | - |
-| unit | 14 | B-SESSION-008-G1 | B-SESSION-008 | open | 5 | `HandlerTests.RequestOptionsConsistencyLevel_StrongerThanAccount_Throws` | - |
-| unit | 15 | B-013-G1 | B-013 | open | 5 | `GatewayStoreModelTest.CollectionDelete_ClearsSessionTokensOnlyForDeletedCollection` | - |
-| unit | 16 | B-SESSION-001-G1 | B-SESSION-001 | partially-covered | 5 | `StoreClientSessionCaptureTests.DirectRead_CapturesResponseSessionTokenIntoSessionContainer` | - |
-| unit | 17 | G-B004-01 | B-004 | partially-covered | 5 | `BulkThroughputBucketTests.PublicPointOperationWithRequestThroughputBucketRejectedUnderBulk` | - |
-| unit | 18 | G-CF-005-1 | B-CHANGEFEED-005 | partially-covered | 5 | `Microsoft.Azure.Cosmos.Tests.ChangeFeed.ChangeFeedModeTests.FullFidelity_SetsGatewayModeAndWireFormatVersion` | - |
-| unit | 19 | G-OPTIONS-009-01 | B-OPTIONS-009 | partially-covered | 5 | `BarrierEarlyYieldOn429Tests.DocumentClientCombinesOptionAndEnvKillSwitch` | - |
-| unit | 20 | GAP-AVAIL-003-a | B-AVAIL-003 | partially-covered | 5 | `GlobalPartitionEndpointManagerUnitTests.CircuitBreaker_ReadAndWriteThresholdBoundaries` | - |
-| unit | 21 | GAP-REGION-002-a | B-REGION-002 | partially-covered | 5 | `LocationCacheTests.UnavailableEndpoint_MovedLast_ThenRestoredAfterExpiry` | - |
-| unit | 22 | GAP-RETRY-002-a | B-RETRY-002 | partially-covered | 5 | `LocationCacheTests.ClientRetryPolicy_ValidateRetryOn500ReadAnd410_1022` | - |
-| unit | 23 | GAP-RETRY-006-a | B-RETRY-006 | partially-covered | 5 | `ClientRetryPolicyTests.HttpRequestException_DelayScheduleAndRetryCap` | - |
-| unit | 24 | GAP-RETRY-001-a | B-RETRY-001 | partially-covered | 4 | `RetryHandlerTests.CosmosClient_NonDtx429_HonorsConfiguredMaxRetryAttemptsAndWaitTime` | - |
-| unit | 25 | GAP-AVAIL-001-a | B-AVAIL-001 | partially-covered | 4 | `AvailabilityStrategyUnitTests.NonFinalStatus_HedgeWins` | - |
-| unit | 26 | G-CF-009-1 | B-CHANGEFEED-009 | partially-covered | 4 | `Microsoft.Azure.Cosmos.ChangeFeed.Tests.LeaseRenewerCoreTests.RenewLoop_ContinuesOnTransientErrors_StopsOnLeaseLost` | - |
-| unit | 27 | B-SESSION-008-G2 | B-SESSION-008 | partially-covered | 3 | `ValidationHelpersTest.TestIsValidConsistencyLevelOverwrite_FullMatrix` | - |
-| unit | 28 | B-SESSION-003-G1 | B-SESSION-003 | partially-covered | 3 | `DirectSessionTokenTests.FalseProgressMergeDisabled_EnvVarReadAtTypeInit` | - |
-| unit | 29 | G-CF-004-1 | B-CHANGEFEED-004 | open | 3 | `Microsoft.Azure.Cosmos.Tests.ChangeFeed.ChangeFeedStartFromRequestOptionPopulatorTests.StartFromTime_SetsIfModifiedSinceAtSecondPrecision` | - |
-| unit | 30 | G-CF-023-1 | B-023 | partially-covered | 3 | `Microsoft.Azure.Cosmos.ChangeFeed.Tests.ChangeFeedProcessorCoreTests.StopAsync_ShutsDownLeaseStoreBeforeStoppingPartitionManager` | - |
-| unit | 31 | G-OPTIONS-006-03 | B-OPTIONS-006 | partially-covered | 3 | `HandlerTests.ClientPriorityAndThroughputBucketFlowThroughClientPipeline` | - |
-| unit | 32 | G-OPTIONS-009-02 | B-OPTIONS-009 | partially-covered | 3 | `ConfigurationManagerTests.ReplicaValidationOptionOverridesEnvAndCircuitBreakerEnvSetsDefault` | - |
-| unit | 33 | GAP-005-a | B-005 | partially-covered | 3 | `BarrierEarlyYieldOn429Tests.RequestTimeout_ByOperationAndSubStatus` | - |
-| unit | 34 | GAP-RETRY-003-a | B-RETRY-003 | open | 3 | `ClientRetryPolicyTests.ShouldRetryAsync_ResponseMessage_429_3092_MultiMasterWrite_RetriesNextRegion` | - |
-| unit | 35 | GAP-RETRY-005-a | B-RETRY-005 | partially-covered | 3 | `RetryHandlerTests.RetryHandlerRetriesOnSessionNotAvailable / RetryHandlerNoRetryOnAuthError (fixed)` | - |
-| unit | 36 | G-B001-01 | B-001 | partially-covered | 2 | `CosmosClientOptionsUnitTests.SerializerSettingsConflictPreservesFirstSelectionAndAllowsReselectAfterNull` | - |
-| unit | 37 | G-CF-003-1 | B-CHANGEFEED-003 | open | 2 | `Microsoft.Azure.Cosmos.Tests.ChangeFeed.CrossPartitionChangeFeedAsyncEnumeratorTests.ShouldReturnAccumulatedChargeThenBufferedException` | - |
-| unit | 38 | G-OPTIONS-001-02 | B-OPTIONS-001 | open | 2 | `CosmosClientOptionsUnitTests.MaxRetryWaitTimeOnRateLimitedRequestsTruncatesSubSecond` | - |
-| unit | 39 | G-OPTIONS-002-01 | B-OPTIONS-002 | partially-covered | 2 | `CosmosClientOptionsUnitTests.DirectTcpSettingsRejectedAfterSwitchToGatewayAndForPortReuseMode` | - |
-| unit | 40 | G-OPTIONS-003-01 | B-OPTIONS-003 | partially-covered | 2 | `CosmosClientOptionsUnitTests.RegionEndpointConflictsFailAtPolicyBuildWithSpecificMessage` | - |
-| unit | 41 | G-OPTIONS-004-01 | B-OPTIONS-004 | partially-covered | 2 | `CosmosClientOptionsUnitTests.GatewayConnectionLimitNonPositiveAndBuilderProxyFactoryConflictRejected` | - |
-| unit | 42 | G-OPTIONS-005-01 | B-OPTIONS-005 | partially-covered | 2 | `CosmosClientOptionsUnitTests.BuilderSettingsReachLiveDocumentClientConnectionPolicy` | - |
-| unit | 43 | G-OPTIONS-008-01 | B-OPTIONS-008 | partially-covered | 2 | `CosmosClientOptionsUnitTests.GatewayModeMaxConnectionLimitRejectsNonPositive` | - |
-| unit | 44 | G-OPTIONS-009-03 | B-OPTIONS-009 | partially-covered | 2 | `ConfigurationManagerTests.GetMaxOperationsInDirectModeBatchRequest_RangeValidated` | - |
-| unit | 45 | GAP-RETRY-001-b | B-RETRY-001 | open | 2 | `ResourceThrottleRetryPolicyTests.BackoffFactorAndCumulativeBoundary` | - |
-| unit | 46 | GAP-RETRY-002-b | B-RETRY-002 | partially-covered | 1 | `ClientRetryPolicyTests.ClientRetryPolicy_Retry_SingleMaster_Read_NoPreferredLocationsAsync (rename of 3 tests)` | - |
+| unit | 1 | G-DIRECT-001-1 | B-DIRECT-001 | open | 9 | `TrasnportClientTests.SentWriteTimeout_MapsTo408_NotGone` | - |
+| unit | 2 | B-SESSION-004-G1 | B-SESSION-004 | open | 8 | `ConsistencyReaderSessionTokenTests.DirectRead_ChildRangeAfterSplit_SendsParentDerivedToken` | - |
+| unit | 3 | B-SESSION-006-G1 | B-SESSION-006 | partially-covered | 8 | `ConsistencyWriterTests.DirectWrite_SessionTokenHeaderMatrix` | - |
+| unit | 4 | G-QUERY-003-1 | B-QUERY-003 | partially-covered | 8 | `ParallelCrossPartitionQueryPipelineStageTests.TestDrainWithStateSplitsAndMerge_ExactIdSet` | - |
+| unit | 5 | G-QUERY-004-1 | B-QUERY-004 | partially-covered | 8 | `OrderByCrossPartitionQueryPipelineStageTests.TestDrainWithStateSplitsAndMerge_OrderAndExactSet` | - |
+| unit | 6 | B-SESSION-009-G1 | B-SESSION-009 | partially-covered | 7 | `RequestHelperTests.GetReadConsistencyStrategyToUse_MappingAndGlobalStrongValidation` | - |
+| unit | 7 | B-SESSION-010-G1 | B-SESSION-010 | open | 7 | `ClearingSessionContainerClientRetryPolicyTests.NameBased404_1002_ClearsSessionOnceAndPassesThroughInnerResult` | - |
+| unit | 8 | G-BATCH-009-1 | B-BATCH-009 | open | 7 | `BatchAsyncStreamerTests.CongestionControlDecreasesOnThrottle` | - |
+| unit | 9 | G-DIAG-009-1 | B-DIAG-009 | partially-covered | 7 | `OpenTelemetryRecorderTests.QueryTextEmissionHonorsQueryTextMode` | - |
+| unit | 10 | G-DIRECT-005-1 | B-DIRECT-005 | partially-covered | 7 | `DirectStoreReaderTests.ReadMultipleReplica_QuorumShortfall_ForcesAddressRefreshSecondPass` | - |
+| unit | 11 | G-DIRECT-011-1 | B-DIRECT-011 | open | 7 | `GoneAndRetryWithRequestRetryPolicyTests.RetryWith449_BackoffAndBudgetExhaustion` | - |
+| unit | 12 | G-PART-013-1 | B-PART-013 | partially-covered | 7 | `InvalidPartitionExceptionRetryPolicyTests.TwoConsecutive410_1000_RetryOnceThenStop` | - |
+| unit | 13 | G-PART-014-1 | B-PART-014 | partially-covered | 7 | `ContainerCoreItemsTests.CreateItemStream_PkMismatch_RefreshesAndRetriesOnce` | - |
+| unit | 14 | G-QUERY-012-1 | B-QUERY-012 | open | 7 | `NameCacheStaleRetryQueryPipelineStageTests.RetriesOnceOnNameCacheStale` | - |
+| unit | 15 | G-OPTIONS-006-01 | B-OPTIONS-006 | partially-covered | 7 | `HandlerTests.RequestConsistencyLevelOverridesNonNullClientConsistencyLevel` | - |
+| unit | 16 | GAP-RETRY-004-a | B-RETRY-004 | partially-covered | 7 | `RetryHandlerTests.CosmosClient_WriteForbidden_RefreshesAccountAndRetriesOnNewWriteRegion` | - |
+| unit | 17 | GAP-AVAIL-002-a | B-AVAIL-002 | open | 6 | `AvailabilityStrategyUnitTests.ShouldHedge_Writes_OnlyWithMultiWriteAndFlag` | - |
+| unit | 18 | B-014-G1 | B-014 | partially-covered | 6 | `SessionContainerTest.SetSessionToken_VersionChangeAndRegionMismatch` | - |
+| unit | 19 | B-SESSION-007-G1 | B-SESSION-007 | open | 6 | `SessionTokenHelperTests.SetPartitionLocalSessionToken_ExplicitCompoundToken_UsesRangeAndParents` | - |
+| unit | 20 | B-SESSION-010-G2 | B-SESSION-010 | partially-covered | 6 | `SessionTokenMismatchRetryPolicyTests.RemoteRegionPreferred_MaxInRegionRetryCount_BudgetAndBackoff` | - |
+| unit | 21 | B-SESSION-011-G1 | B-SESSION-011 | open | 6 | `GatewayStoreModelTest.GatewayStoreModel_NotUpdateSessionTokenOn404_1002` | - |
+| unit | 22 | G-BATCH-002-1 | B-BATCH-002 | open | 6 | `BatchUnitTests.BatchResponseWithFewerResultsThanOperationsIsInvalidServerResponseAsync` | - |
+| unit | 23 | G-BATCH-004-1 | B-BATCH-004 | open | 6 | `BatchUnitTests.BatchThrottledIsRetriedAndPropagatesRetryAfterAsync` | - |
+| unit | 24 | G-BATCH-008-1 | B-BATCH-008 | partially-covered | 6 | `BulkPartitionKeyRangeGoneRetryPolicyTests.GoneSubstatusesForcePartitionKeyRangeRefresh` | - |
+| unit | 25 | G-DIRECT-001-2 | B-DIRECT-001 | open | 6 | `TrasnportClientTests.UnsentWriteFailure_MapsTo410` | - |
+| unit | 26 | G-DIRECT-008-1 | B-DIRECT-008 | partially-covered | 6 | `QuorumReaderTests.ReadQuorum_NeverConverges_ThrowsGoneWithReadQuorumNotMet` | - |
+| unit | 27 | G-DIRECT-010-1 | B-DIRECT-010 | open | 6 | `ConsistencyWriterTests.ConsistencyWriter_BarrierRequest_PropagatesExceptionlessFlagsAsync` | - |
+| unit | 28 | G-OPTIONS-001-01 | B-OPTIONS-001 | partially-covered | 6 | `CosmosClientOptionsUnitTests.DefaultConnectionPolicyPinsDocumentedAbsoluteValues` | - |
+| unit | 29 | G-PART-002-1 | B-PART-002 | open | 6 | `RequestInvokerHandlerTests.PartitionKeyNone_SerializesHeaderPerContainerShape` | - |
+| unit | 30 | G-PART-006-1 | B-PART-006 | partially-covered | 6 | `CollectionRoutingMapTest.TryCombine_MergeAndSplit_ResultingRangesAndGoneSet` | - |
+| unit | 31 | G-QUERY-001-1 | B-QUERY-001 | partially-covered | 6 | `QueryPlanRetrieverTests.ServiceInteropMode_NeverCallsGatewayQueryPlan` | - |
+| unit | 32 | G-QUERY-004-2 | B-QUERY-004 | partially-covered | 6 | `OrderByCrossPartitionQueryPipelineStageTests.TiesAcrossPagesAndPartitions_NotSkippedOrRepeated` | - |
+| unit | 33 | G-CF-010-1 | B-CHANGEFEED-010 | partially-covered | 6 | `Microsoft.Azure.Cosmos.ChangeFeed.Tests.AutoCheckPointTests.ProcessChanges_WhenObserverThrows_ShouldNotCheckpoint` | - |
+| unit | 34 | B-SESSION-008-G1 | B-SESSION-008 | open | 5 | `HandlerTests.RequestOptionsConsistencyLevel_StrongerThanAccount_Throws` | - |
+| unit | 35 | B-013-G1 | B-013 | open | 5 | `GatewayStoreModelTest.CollectionDelete_ClearsSessionTokensOnlyForDeletedCollection` | - |
+| unit | 36 | B-SESSION-001-G1 | B-SESSION-001 | partially-covered | 5 | `StoreClientSessionCaptureTests.DirectRead_CapturesResponseSessionTokenIntoSessionContainer` | - |
+| unit | 37 | G-B004-01 | B-004 | partially-covered | 5 | `BulkThroughputBucketTests.PublicPointOperationWithRequestThroughputBucketRejectedUnderBulk` | - |
+| unit | 38 | G-BATCH-002-2 | B-BATCH-002 | open | 5 | `BatchUnitTests.BatchCorruptHybridRowResponseReturns500Async` | - |
+| unit | 39 | G-BATCH-011-1 | B-BATCH-011 | open | 5 | `PatchOperationTests.PatchSpecSerializesConditionAndOperations` | - |
+| unit | 40 | G-CF-005-1 | B-CHANGEFEED-005 | partially-covered | 5 | `Microsoft.Azure.Cosmos.Tests.ChangeFeed.ChangeFeedModeTests.FullFidelity_SetsGatewayModeAndWireFormatVersion` | - |
+| unit | 41 | G-DIAG-006-1 | B-DIAG-006 | partially-covered | 5 | `ExtensionsTests.ToCosmosResponseMessageFloorsRequestChargeToTrackerTotal` | - |
+| unit | 42 | G-DIRECT-002-1 | B-DIRECT-002 | partially-covered | 5 | `LoadBalancingPartitionTests.RequestAsync_WhenChannelBecomesUnhealthy_ReplacesChannel` | - |
+| unit | 43 | G-DIRECT-004-1 | B-DIRECT-004 | open | 5 | `DispatcherTests.ServerClose_NoPendingCalls_NotifiesConnectionStateListener` | - |
+| unit | 44 | G-OPTIONS-009-01 | B-OPTIONS-009 | partially-covered | 5 | `BarrierEarlyYieldOn429Tests.DocumentClientCombinesOptionAndEnvKillSwitch` | - |
+| unit | 45 | G-PART-003-1 | B-PART-003 | partially-covered | 5 | `PartitionKeyInternalTest.TestPartitionKeyBinaryEncoding (fix helper)` | - |
+| unit | 46 | G-PART-005-1 | B-PART-005 | partially-covered | 5 | `FeedRangeTests.FeedRange_GoldenJsonStrings` | - |
+| unit | 47 | G-PART-008-1 | B-PART-008 | open | 5 | `PartitionKeyRangeCacheTests.TryLookupAsync_ConcurrentForceRefresh_Coalesces` | - |
+| unit | 48 | G-PART-009-1 | B-PART-009 | open | 5 | `GatewayStoreModelTest.ProcessMessage_PartitionMoved_RefreshesRoutingCache` | - |
+| unit | 49 | G-QUERY-002-1 | B-QUERY-002 | open | 5 | `OptimisticDirectExecutionQueryBaselineTests.TestQueryExecutionUsingODEWithSplitMultiPartitionFallsBack` | - |
+| unit | 50 | G-QUERY-003-2 | B-QUERY-003 | open | 5 | `CrossPartitionPartitionRangeEnumeratorTests.SplitWithStaleChildLookup_RefreshesAndRetries` | - |
+| unit | 51 | G-QUERY-005-1 | B-QUERY-005 | partially-covered | 5 | `CrossPartitionQueryResumeTests.ResumeWithNonExistentRangeInContinuation` | - |
+| unit | 52 | G-QUERY-007-1 | B-QUERY-007 | partially-covered | 5 | `GroupByQueryPipelineStageTests.MultiplePagesAcrossRanges` | - |
+| unit | 53 | G-QUERY-014-1 | B-QUERY-014 | partially-covered | 5 | `LinqTranslationUnitTests.RepresentativeExpressionsTranslate` | - |
+| unit | 54 | GAP-AVAIL-003-a | B-AVAIL-003 | partially-covered | 5 | `GlobalPartitionEndpointManagerUnitTests.CircuitBreaker_ReadAndWriteThresholdBoundaries` | - |
+| unit | 55 | GAP-REGION-002-a | B-REGION-002 | partially-covered | 5 | `LocationCacheTests.UnavailableEndpoint_MovedLast_ThenRestoredAfterExpiry` | - |
+| unit | 56 | GAP-RETRY-002-a | B-RETRY-002 | partially-covered | 5 | `LocationCacheTests.ClientRetryPolicy_ValidateRetryOn500ReadAnd410_1022` | - |
+| unit | 57 | GAP-RETRY-006-a | B-RETRY-006 | partially-covered | 5 | `ClientRetryPolicyTests.HttpRequestException_DelayScheduleAndRetryCap` | - |
+| unit | 58 | G-DIAG-007-1 | B-DIAG-007 | partially-covered | 4 | `OpenTelemetryRecorderTests.OperationActivityGatedByDisableDistributedTracing` | - |
+| unit | 59 | G-DIRECT-003-1 | B-DIRECT-003 | open | 4 | `DispatcherTests.IdleTimer_ClosesIdleConnection_KeepsBusyConnection` | - |
+| unit | 60 | G-DIRECT-005-2 | B-DIRECT-005 | partially-covered | 4 | `CosmosBadReplicaTests.TestGoneFromServiceScenario_Deterministic` | - |
+| unit | 61 | G-DIRECT-011-2 | B-DIRECT-011 | open | 4 | `GoneAndRetryWithRequestRetryPolicyTests.Gone410_BackoffProgression_AndDefaultBudget` | - |
+| unit | 62 | G-QUERY-009-1 | B-QUERY-009 | open | 4 | `QueryOptionsWireTests.MaxItemCountHeaderAndBufferingBound` | - |
+| unit | 63 | G-QUERY-010-1 | B-QUERY-010 | partially-covered | 4 | `QueryHeadersTests.ItemQuery_SetsQueryHeaders` | - |
+| unit | 64 | GAP-AVAIL-001-a | B-AVAIL-001 | partially-covered | 4 | `AvailabilityStrategyUnitTests.NonFinalStatus_HedgeWins` | - |
+| unit | 65 | GAP-RETRY-001-a | B-RETRY-001 | partially-covered | 4 | `RetryHandlerTests.CosmosClient_NonDtx429_HonorsConfiguredMaxRetryAttemptsAndWaitTime` | - |
+| unit | 66 | G-CF-009-1 | B-CHANGEFEED-009 | partially-covered | 4 | `Microsoft.Azure.Cosmos.ChangeFeed.Tests.LeaseRenewerCoreTests.RenewLoop_ContinuesOnTransientErrors_StopsOnLeaseLost` | - |
+| unit | 67 | G-DIAG-013-1 | B-DIAG-013 | partially-covered | 4 | `DocumentClientEventSourceTests.EmittedRequestEventRedactsAuthorization` | - |
+| unit | 68 | G-QUERY-008-1 | B-QUERY-008 | partially-covered | 4 | `TakeQueryPipelineStageTests.ResumeFromContinuation_RespectsRemainingTake` | - |
+| unit | 69 | B-SESSION-008-G2 | B-SESSION-008 | partially-covered | 3 | `ValidationHelpersTest.TestIsValidConsistencyLevelOverwrite_FullMatrix` | - |
+| unit | 70 | G-DIAG-001-1 | B-DIAG-001 | partially-covered | 3 | `TraceWriterBaselineTests.QueryTraceShapeMatchesBaseline` | - |
+| unit | 71 | G-DIAG-004-2 | B-DIAG-004 | partially-covered | 3 | `CosmosDiagnosticsUnitTests.FailedRequestCountMatchesDirectFailures` | - |
+| unit | 72 | G-DIAG-010-1 | B-DIAG-010 | partially-covered | 3 | `CosmosDbEventSourceTests.RecordDiagnosticsSelectsEventByStatusAndThresholds` | - |
+| unit | 73 | B-SESSION-003-G1 | B-SESSION-003 | partially-covered | 3 | `DirectSessionTokenTests.FalseProgressMergeDisabled_EnvVarReadAtTypeInit` | - |
+| unit | 74 | G-CF-004-1 | B-CHANGEFEED-004 | open | 3 | `Microsoft.Azure.Cosmos.Tests.ChangeFeed.ChangeFeedStartFromRequestOptionPopulatorTests.StartFromTime_SetsIfModifiedSinceAtSecondPrecision` | - |
+| unit | 75 | G-CF-023-1 | B-023 | partially-covered | 3 | `Microsoft.Azure.Cosmos.ChangeFeed.Tests.ChangeFeedProcessorCoreTests.StopAsync_ShutsDownLeaseStoreBeforeStoppingPartitionManager` | - |
+| unit | 76 | G-DIRECT-003-2 | B-DIRECT-003 | open | 3 | `ConnectionTests.Dispose_WithPendingCall_FaultsCallAndClosesSocket` | - |
+| unit | 77 | G-OPTIONS-006-03 | B-OPTIONS-006 | partially-covered | 3 | `HandlerTests.ClientPriorityAndThroughputBucketFlowThroughClientPipeline` | - |
+| unit | 78 | G-OPTIONS-009-02 | B-OPTIONS-009 | partially-covered | 3 | `ConfigurationManagerTests.ReplicaValidationOptionOverridesEnvAndCircuitBreakerEnvSetsDefault` | - |
+| unit | 79 | G-PART-004-1 | B-PART-004 | partially-covered | 3 | `PartitionKeyInternalTest.PrefixPartitionKey_MultiHash_EpkRangeLiteral` | - |
+| unit | 80 | G-QUERY-001-2 | B-QUERY-001 | open | 3 | `QueryPlanRetrieverTests.NonWindowsDefault_UsesGatewayUnlessInteropEnabled` | - |
+| unit | 81 | GAP-005-a | B-005 | partially-covered | 3 | `BarrierEarlyYieldOn429Tests.RequestTimeout_ByOperationAndSubStatus` | - |
+| unit | 82 | GAP-RETRY-003-a | B-RETRY-003 | open | 3 | `ClientRetryPolicyTests.ShouldRetryAsync_ResponseMessage_429_3092_MultiMasterWrite_RetriesNextRegion` | - |
+| unit | 83 | GAP-RETRY-005-a | B-RETRY-005 | partially-covered | 3 | `RetryHandlerTests.RetryHandlerRetriesOnSessionNotAvailable / RetryHandlerNoRetryOnAuthError (fixed)` | - |
+| unit | 84 | G-B001-01 | B-001 | partially-covered | 2 | `CosmosClientOptionsUnitTests.SerializerSettingsConflictPreservesFirstSelectionAndAllowsReselectAfterNull` | - |
+| unit | 85 | G-BATCH-001-1 | B-BATCH-001 | partially-covered | 2 | `RequestInvokerHandlerTests.BatchUsesPostAndPatchUsesPatchVerbWithJsonPatchContentType` | - |
+| unit | 86 | G-BATCH-005-1 | B-BATCH-005 | partially-covered | 2 | `BatchAsyncContainerExecutorTests.ValidateEachUnsupportedOptionThrows` | - |
+| unit | 87 | G-BATCH-006-1 | B-BATCH-006 | open | 2 | `BatchAsyncContainerExecutorCacheTests.MaxOperationsEnvVarControlsBulkBatchSize` | - |
+| unit | 88 | G-BATCH-008-2 | B-BATCH-008 | open | 2 | `BatchAsyncBatcherTests.RetrierGetsCalledOn413_3402` | - |
+| unit | 89 | G-CF-003-1 | B-CHANGEFEED-003 | open | 2 | `Microsoft.Azure.Cosmos.Tests.ChangeFeed.CrossPartitionChangeFeedAsyncEnumeratorTests.ShouldReturnAccumulatedChargeThenBufferedException` | - |
+| unit | 90 | G-DIAG-003-1 | B-DIAG-003 | partially-covered | 2 | `CosmosDiagnosticsUnitTests.ClientElapsedTimeIncludesRetryDelayAndEqualsRootDuration` | - |
+| unit | 91 | G-DIAG-008-1 | B-DIAG-008 | partially-covered | 2 | `TracesStabilityFactoryTests.UnknownStabilityModeFallsBackToDatabase` | - |
+| unit | 92 | G-DIAG-012-1 | B-DIAG-012 | partially-covered | 2 | `ClientTelemetryTests.UploadPayloadContainsAggregatedOperationInfo` | - |
+| unit | 93 | G-DIRECT-007-1 | B-DIRECT-007 | partially-covered | 2 | `GatewayAddressCacheTests.SuboptimalPartition_TriggersSingleBackgroundRefresh_Deterministic` | - |
+| unit | 94 | G-OPTIONS-001-02 | B-OPTIONS-001 | open | 2 | `CosmosClientOptionsUnitTests.MaxRetryWaitTimeOnRateLimitedRequestsTruncatesSubSecond` | - |
+| unit | 95 | G-OPTIONS-002-01 | B-OPTIONS-002 | partially-covered | 2 | `CosmosClientOptionsUnitTests.DirectTcpSettingsRejectedAfterSwitchToGatewayAndForPortReuseMode` | - |
+| unit | 96 | G-OPTIONS-003-01 | B-OPTIONS-003 | partially-covered | 2 | `CosmosClientOptionsUnitTests.RegionEndpointConflictsFailAtPolicyBuildWithSpecificMessage` | - |
+| unit | 97 | G-OPTIONS-004-01 | B-OPTIONS-004 | partially-covered | 2 | `CosmosClientOptionsUnitTests.GatewayConnectionLimitNonPositiveAndBuilderProxyFactoryConflictRejected` | - |
+| unit | 98 | G-OPTIONS-005-01 | B-OPTIONS-005 | partially-covered | 2 | `CosmosClientOptionsUnitTests.BuilderSettingsReachLiveDocumentClientConnectionPolicy` | - |
+| unit | 99 | G-OPTIONS-008-01 | B-OPTIONS-008 | partially-covered | 2 | `CosmosClientOptionsUnitTests.GatewayModeMaxConnectionLimitRejectsNonPositive` | - |
+| unit | 100 | G-OPTIONS-009-03 | B-OPTIONS-009 | partially-covered | 2 | `ConfigurationManagerTests.GetMaxOperationsInDirectModeBatchRequest_RangeValidated` | - |
+| unit | 101 | G-PART-013-2 | B-PART-013 | partially-covered | 2 | `PartitionKeyRangeHandlerTests.InvalidPartitionRetryPolicyWithNextRetryPolicy (fix asserts)` | - |
+| unit | 102 | GAP-RETRY-001-b | B-RETRY-001 | open | 2 | `ResourceThrottleRetryPolicyTests.BackoffFactorAndCumulativeBoundary` | - |
+| unit | 103 | GAP-RETRY-002-b | B-RETRY-002 | partially-covered | 1 | `ClientRetryPolicyTests.ClientRetryPolicy_Retry_SingleMaster_Read_NoPreferredLocationsAsync (rename of 3 tests)` | - |
 | real-emulator-or-live | - | B-SESSION-005-G1 | B-SESSION-005 | open | 5 | `SessionIsolationTests.TokenFromContainerA_NotSentToContainerB` | - |
+| real-emulator-or-live | - | G-BATCH-006-2 | B-BATCH-006 | open | 4 | `BulkTests.BulkCreatesAcrossPartitionsSucceed` | - |
+| real-emulator-or-live | - | G-BATCH-007-1 | B-BATCH-007 | partially-covered | 4 | `CosmosItemBulkTests.BulkUnderThrottlingCompletesWithRetries` | - |
+| real-emulator-or-live | - | G-BATCH-008-3 | B-BATCH-008 | open | 6 | `FaultInjectionBulkTests.BulkSurvivesPartitionKeyRangeGone` | - |
+| real-emulator-or-live | - | G-BATCH-012-2 | B-BATCH-012 | open | 3 | `CosmosItemBulkTests.PatchItemWithFilterPredicate_WithBulk` | - |
+| real-emulator-or-live | - | G-BATCH-019-1 | B-019 | partially-covered | 3 | `BatchTests.FailedBatchRollsBack` | - |
 | real-emulator-or-live | - | G-CF-001-2 | B-CHANGEFEED-001 | partially-covered | 8 | `ChangeFeedSplitTests.TokenTakenBeforeSplitResumesAfterSplitWithoutLossOrDuplicates` | - |
 | real-emulator-or-live | - | G-CF-002-1 | B-CHANGEFEED-002 | partially-covered | 9 | `ChangeFeedSplitTests.SplitDuringPullDrainFansOutWithParentContinuation` | - |
 | real-emulator-or-live | - | G-CF-002-2 | B-CHANGEFEED-002 | open | 7 | `ChangeFeedSplitTests.ManualSplitPhasesInterleavedWithPullDrain` | - |
@@ -958,10 +2097,22 @@ Gaps:
 | real-emulator-or-live | - | G-CF-008-1 | B-008 | partially-covered | 7 | `ChangeFeedContinuationTests.ResumeFrom304ReturnsExactlyNewWrites` | - |
 | real-emulator-or-live | - | G-CF-008L-1 | B-CHANGEFEED-008 | partially-covered | 7 | `ChangeFeedProcessorLeaseTests.ExpiredLeasesAreTakenOverBySecondInstance` | - |
 | real-emulator-or-live | - | G-CF-011-1 | B-CHANGEFEED-011 | partially-covered | 9 | `ChangeFeedProcessorSplitTests.ProcessorHandlesRealSplitWithChildLeases` | - |
+| real-emulator-or-live | - | G-DIRECT-009-1 | B-DIRECT-009 | partially-covered | 3 | `BarrierRequestReplicaRetryTests.ReadBarrier_QuorumReplicaLeaseNotFound_RetriesOnPrimary` | - |
+| real-emulator-or-live | - | G-DIRECT-010-2 | B-DIRECT-010 | partially-covered | 3 | `BarrierRequestReplicaRetryTests.WriteBarrier_SecondaryReplicaLeaseNotFound_RetriesOnPrimary` | - |
+| real-emulator-or-live | - | G-PART-007-1 | B-PART-007 | partially-covered | 6 | `PartitionKeyRangeCacheTests.IncrementalRefresh_AfterMerge_ProducesMergedRange` | - |
+| real-emulator-or-live | - | G-PART-012-1 | B-PART-012 | partially-covered | 8 | `CosmosItemTests.ContainerRecreate_OtherClient_StaleClientRecovers` | - |
+| real-emulator-or-live | - | G-QUERY-011-1 | B-QUERY-011 | partially-covered | 6 | `PartitionTopologyTests.ManualSplitPreservesCrossPartitionReadFeedContinuation` | - |
+| real-emulator-or-live | - | G-QUERY-013-1 | B-QUERY-013 | partially-covered | 4 | `HybridSearchQueryTests.CrossPartitionRrfTopK` | - |
 | product-decision | - | B-SESSION-004-G2 | B-SESSION-004 | open | 5 | `GatewayStoreModelTest.MergeTarget_SendsAgreedSourceTokenShape` | - |
+| product-decision | - | G-BATCH-003-1 | B-BATCH-003 | open | 2 | `BatchUnitTests.BatchOverServiceOperationLimitIsSentToServerAsync` | - |
+| product-decision | - | G-BATCH-011-2 | B-BATCH-011 | open | 4 | `PatchRetryTests.LostResponsePatchRetryBehavior` | - |
 | product-decision | - | G-CF-001-1 | B-CHANGEFEED-001 | partially-covered | 4 | `Microsoft.Azure.Cosmos.Tests.FeedRange.ChangeFeedIteratorCoreTests.ChangeFeedIteratorCore_MalformedOrUnknownVersionToken_Returns400AndStops` | - |
 | product-decision | - | G-CF-006-1 | B-CHANGEFEED-006 | partially-covered | 3 | `ChangeFeedModeTests.AllVersionsAndDeletesFromBeginningSurfacesServiceBadRequest` | - |
+| product-decision | - | G-DIAG-004-1 | B-DIAG-004 | partially-covered | 4 | `CosmosDiagnosticsUnitTests.FailedRequestCountGatewayAndExclusions` | - |
+| product-decision | - | G-DIAG-006-2 | B-DIAG-006 | partially-covered | 5 | `ItemTests.RetriedOperationRequestChargeMatchesContract` | - |
+| product-decision | - | G-DIRECT-008-2 | B-DIRECT-008 | partially-covered | 2 | `QuorumReaderTests.ValidatesReadMultipleReplicaAsyncExcludesGoneReplicas` | - |
 | product-decision | - | G-OPTIONS-007-01 | B-OPTIONS-007 | partially-covered | 4 | `CosmosClientOptionsUnitTests.ReferenceMembersAfterConstructionFollowDocumentedSnapshotSemantics` | - |
+| product-decision | - | G-QUERY-002-2 | B-QUERY-002 | open | 3 | `OptimisticDirectExecutionQueryBaselineTests.OdeContinuationAfterSplit_ErrorContract` | - |
 | product-decision | - | GAP-016-a | B-016 | open | 2 | `GlobalPartitionEndpointManagerUnitTests.(conditional) INTERNAL-flavor hub cache absent` | - |
 
 ### Evidence on unmerged SDK branches
@@ -982,7 +2133,16 @@ Not coverage at the pin. Run evidence is as reported; re-read the assertions whe
 
 | Id | Host | Kind | Limitation | Gaps |
 |---|---|---|---|---|
-| EMU-RID-METADATA-404 | 13b9707 | missing-capability | The pinned host returns 404 for RID-addressed metadata reads, including /dbs/{rid}/colls/{rid}/pkranges and collection reads by RID. | B-SESSION-005-G1, G-CF-001-2, G-CF-002-1, G-CF-002-2, G-CF-007-1, G-CF-007-2, G-CF-008-1, G-CF-008L-1, G-CF-011-1 |
+| EMU-RID-METADATA-404 | 13b9707 | missing-capability | The pinned host returns 404 for RID-addressed metadata reads, including /dbs/{rid}/colls/{rid}/pkranges and collection reads by RID. | B-SESSION-005-G1, G-BATCH-006-2, G-BATCH-007-1, G-BATCH-008-3, G-BATCH-012-2, G-CF-001-2, G-CF-002-1, G-CF-002-2, G-CF-007-1, G-CF-007-2, G-CF-008-1, G-CF-008L-1, G-CF-011-1, G-PART-007-1, G-PART-012-1, G-QUERY-011-1 |
 | EMU-NO-FAILOVER | 13b9707 | missing-capability | The host has no control routes to take a region offline or fail over the write region. | GAP-REGION-002-a, GAP-RETRY-002-a, GAP-RETRY-004-a |
-| EMU-GATEWAY-ONLY | 13b9707 | missing-capability | The host serves Gateway (HTTP) mode only; there is no Direct (RNTBD/TCP) endpoint. | B-SESSION-003-G1, B-SESSION-004-G1, B-SESSION-007-G1, GAP-016-a, GAP-RETRY-002-b, GAP-RETRY-005-a |
+| EMU-GATEWAY-ONLY | 13b9707 | missing-capability | The host serves Gateway (HTTP) mode only; there is no Direct (RNTBD/TCP) endpoint. | B-SESSION-003-G1, B-SESSION-004-G1, B-SESSION-007-G1, G-DIRECT-009-1, G-DIRECT-010-2, G-PART-012-1, GAP-016-a, GAP-RETRY-002-b, GAP-RETRY-005-a |
 | EMU-SM-SESSION-REGION-ID | 13b9707 | fidelity | On single-write accounts the host stamps the serving region's id into the session token, so a read-region token differs from the write-region token at the same version. | - |
+| EMU-QUERY-NO-AGGREGATE-REWRITE | 13b9707 | missing-capability | The host QueryPlan (handle_query_plan -> emulator_query_info_to_dataflow) synthesizes rewrittenQuery only for ORDER BY and OFFSET/LIMIT; for aggregate queries (COUNT/SUM/MIN/MAX/AVG) rewrittenQuery is an empty string, so partitions do not return the service's partial-aggregate envelope that the .NET aggregate stage expects. Whether .NET then combines partial results correctly is unverified. | G-QUERY-007-1 |
+| EMU-QUERY-GROUPBY-METADATA | 13b9707 | missing-capability | The host QueryPlan sets groupByAliases empty, groupByAliasToAggregateType empty and dCountInfo null, so GROUP BY (with aggregates) and DCOUNT queries cannot be driven through the .NET full pipeline as on the service. | G-QUERY-007-1 |
+| EMU-QUERY-NO-VECTOR-HYBRID | 13b9707 | missing-capability | The host QueryPlan sets hybridSearchQueryInfo to None and hasNonStreamingOrderBy false, so vector/full-text/hybrid (non-streaming ORDER BY) queries cannot be planned or executed as on the service. | G-QUERY-013-1 |
+| EMU-QUERY-OFFSET-CONTINUATION | 13b9707 | missing-capability | Query continuation is a resumable cursor only for plain (non-ORDER BY/aggregate) queries; other queries are fully re-evaluated per page and resumed by an offset, which is not stable if documents are written or topology changes between pages, so ORDER BY/TOP/OFFSET resume and resume-across-split tests are not service-faithful. | G-QUERY-004-1, G-QUERY-004-2, G-QUERY-008-1, G-QUERY-011-1 |
+| EMU-BATCH-JSON-ONLY | 13b9707 | missing-capability | The host parses transactional batch bodies as JSON only and returns 400 'Invalid batch JSON body' otherwise. | G-BATCH-001-1, G-BATCH-006-2, G-BATCH-019-1 |
+| EMU-BATCH-NO-PATCH-OP | 13b9707 | missing-capability | The host's BatchOperation enum has Create, Upsert, Replace, Read and Delete only. | G-BATCH-012-2 |
+| EMU-NO-BULK-NONATOMIC | 13b9707 | missing-capability | The host treats every batch as atomic; x-ms-cosmos-batch-atomic=false and x-ms-cosmos-batch-continue-on-error are not handled. | G-BATCH-006-2, G-BATCH-007-1, G-BATCH-008-3, G-BATCH-012-2 |
+| EMU-PATCH-FILTER-PREDICATE-IGNORED | 13b9707 | fidelity | PatchInstructions has no condition field, so a non-matching predicate still applies the patch (200 instead of 412). The DTX path does honor condition. | G-BATCH-011-1, G-BATCH-012-2 |
+| EMU-PK-MISMATCH-NO-SUBSTATUS | 13b9707 | fidelity | When the partition key extracted from the document body does not match the request x-ms-documentdb-partitionkey header, the in-memory host returns 400 BadRequest without x-ms-substatus 1001 (PartitionKeyMismatch); .NET PartitionKeyMismatchRetryPolicy triggers only on 400/1001, so its refresh-and-retry path cannot be driven on the host. | G-PART-014-1 |

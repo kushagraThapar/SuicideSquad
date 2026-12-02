@@ -1,0 +1,2058 @@
+{
+  "schema_version": "0.1.0",
+  "kind": "dotnet-traceability-behaviors",
+  "sdk_commit": "417ca338e09e7174c3f4d1a701ff2932d65aa844",
+  "lane": "diagnostics",
+  "title": "Diagnostics, tracing and telemetry (F-28)",
+  "scope": "CosmosDiagnostics/ITrace JSON contract and baselines, contacted regions, elapsed time and failed request count, CosmosException diagnostic fields, request-charge aggregation, OpenTelemetry tracing gating/attributes/query-text privacy, threshold EventSource events, OTel metrics, client telemetry aggregation, ETW redaction and ActivityId scope.",
+  "not_covered": [
+    "Contract-test public API baselines (options lane)",
+    "Query metrics (GetQueryMetrics / ServerSideCumulativeMetrics) content",
+    "Hedging/availability-strategy diagnostics nesting (CosmosMultiRegionDiagnosticsTests, multiregion job)",
+    "Fault-injection diagnostics beyond failed request count",
+    "Encryption package diagnostics",
+    "Performance of trace serialization (benchmarks)"
+  ],
+  "behaviors": [
+    {
+      "behavior_id": "B-DIAG-001",
+      "title": "CosmosDiagnostics.ToString() emits the ITrace tree as JSON whose shape is pinned by baseline XML files",
+      "lane_ids": [
+        "F-28"
+      ],
+      "component_ids": [
+        "core.diagnostics-telemetry"
+      ],
+      "source_refs": [
+        "Microsoft.Azure.Cosmos/src/Diagnostics/CosmosTraceDiagnostics.cs:41-49",
+        "Microsoft.Azure.Cosmos/src/Diagnostics/CosmosTraceDiagnostics.cs:118-129",
+        "Microsoft.Azure.Cosmos/src/Tracing/TraceWriter.TraceJsonWriter.cs:1-626"
+      ],
+      "statement": "ToString() serializes the root ITrace (name, start, duration, children, datums such as Client Side Request Stats, Client Configuration, Summary) via TraceWriter's JSON writer. The exact text is pinned by TestBaseline XML files compared with whitespace stripped and exact equality (BaselineTests.cs:136); a PR that changes trace or OTel output must regenerate the baselines with UpdateContracts.ps1 (TestCategory UpdateContract) and commit them. Serialization must be thread-safe under concurrent ToString calls and must not grow super-linearly with retries.",
+      "cells": {
+        "transport": "unit traces (none) + Direct emulator E2E",
+        "operation": "point, query, read feed, change feed, batch, bulk, read many, exceptions",
+        "build": "GA and PREVIEW (pr.preview.unit)"
+      },
+      "authority": "SDK source at the pin (current behavior, not a documented contract); the baselines are the de-facto output contract reviewers check.",
+      "concept_ref_waiver": "No canonical concept doc section covers SDK client-side diagnostics/telemetry surfaces at concept-doc commit 2248410.",
+      "cosmos_concept_refs": [],
+      "interacts_with": [
+        "B-DIAG-002",
+        "B-DIAG-005",
+        "B-DIAG-008"
+      ],
+      "tests": [
+        {
+          "test_id": "Microsoft.Azure.Cosmos.Tests::Microsoft.Azure.Cosmos.Tests.Tracing.TraceWriterBaselineTests.ScenariosAsync",
+          "file": "Microsoft.Azure.Cosmos/tests/Microsoft.Azure.Cosmos.Tests/Tracing/TraceWriterBaselineTests.cs",
+          "line": 514,
+          "end_line": 616,
+          "kind": "unit",
+          "categories": [],
+          "evidence_level": "I1",
+          "assertion_lines": [],
+          "assertion_summary": "In-span asserts (545, 582, 608) only check root child counts. The JSON text equality against TraceWriterBaselineTests.ScenariosAsync.xml is done by the base helper BaselineTests.cs:136 (outside the span), so capped at I1 by the in-span rule even though a real baseline comparison runs.",
+          "ci_jobs": [
+            {
+              "job_id": "pr.unit",
+              "selection": "declared-filter-match",
+              "compiled": "yes",
+              "advisory": false,
+              "execution": "unknown",
+              "required": "unknown"
+            },
+            {
+              "job_id": "pr.unit.coverage",
+              "selection": "declared-filter-match",
+              "compiled": "yes",
+              "advisory": false,
+              "execution": "unknown",
+              "required": "unknown"
+            },
+            {
+              "job_id": "pr.preview.unit",
+              "selection": "declared-filter-match",
+              "compiled": "yes",
+              "advisory": false,
+              "execution": "unknown",
+              "required": "unknown"
+            }
+          ],
+          "transport": "none",
+          "covers_cells": [
+            "synthetic trace tree"
+          ]
+        },
+        {
+          "test_id": "Microsoft.Azure.Cosmos.EmulatorTests::Microsoft.Azure.Cosmos.SDK.EmulatorTests.CosmosItemTests.CreateDropItemTest",
+          "file": "Microsoft.Azure.Cosmos/tests/Microsoft.Azure.Cosmos.EmulatorTests/CosmosItemTests.cs",
+          "line": 144,
+          "end_line": 193,
+          "kind": "emulator",
+          "categories": [],
+          "evidence_level": "V1",
+          "assertion_lines": [
+            164,
+            166,
+            175
+          ],
+          "assertion_summary": "Asserts ToString contains 'Response Serialization' and is non-empty for create/read. Proxy only; does not pin JSON shape. Default (Direct) emulator client.",
+          "ci_jobs": [
+            {
+              "job_id": "pr.emulator.2",
+              "selection": "declared-filter-match",
+              "compiled": "yes",
+              "advisory": false,
+              "execution": "unknown",
+              "required": "unknown"
+            }
+          ],
+          "data_driven": true,
+          "transport": "direct",
+          "covers_cells": [
+            "point op ToString"
+          ]
+        },
+        {
+          "test_id": "Microsoft.Azure.Cosmos.Tests::Microsoft.Azure.Cosmos.Tests.CosmosDiagnosticsUnitTests.ValidateConcurrentToStringCalls",
+          "file": "Microsoft.Azure.Cosmos/tests/Microsoft.Azure.Cosmos.Tests/CosmosDiagnosticsUnitTests.cs",
+          "line": 146,
+          "end_line": 216,
+          "kind": "unit",
+          "categories": [],
+          "evidence_level": "V1",
+          "assertion_lines": [
+            195,
+            214
+          ],
+          "assertion_summary": "Calls ToString concurrently while the trace is mutated; asserts non-null strings and (Assert.Fail in catch) no exception. Does not check content.",
+          "ci_jobs": [
+            {
+              "job_id": "pr.unit",
+              "selection": "declared-filter-match",
+              "compiled": "yes",
+              "advisory": false,
+              "execution": "unknown",
+              "required": "unknown"
+            },
+            {
+              "job_id": "pr.unit.coverage",
+              "selection": "declared-filter-match",
+              "compiled": "yes",
+              "advisory": false,
+              "execution": "unknown",
+              "required": "unknown"
+            },
+            {
+              "job_id": "pr.preview.unit",
+              "selection": "declared-filter-match",
+              "compiled": "yes",
+              "advisory": false,
+              "execution": "unknown",
+              "required": "unknown"
+            }
+          ],
+          "transport": "none",
+          "covers_cells": [
+            "concurrent ToString"
+          ]
+        },
+        {
+          "test_id": "Microsoft.Azure.Cosmos.EmulatorTests::Microsoft.Azure.Cosmos.EmulatorTests.Tracing.EndToEndTraceWriterBaselineTests.PointOperationsExceptionsAsync",
+          "file": "Microsoft.Azure.Cosmos/tests/Microsoft.Azure.Cosmos.EmulatorTests/Tracing/EndToEndTraceWriterBaselineTests.cs",
+          "line": 1065,
+          "end_line": 1300,
+          "kind": "emulator",
+          "categories": [
+            "UpdateContract"
+          ],
+          "evidence_level": "V1",
+          "assertion_lines": [
+            1248,
+            1253
+          ],
+          "assertion_summary": "In-span asserts check the forbidden-retry diagnostic string length grows less than 2x per retry step (no exponential growth). Baseline XML equality and OTel attribute baselines run in helper ExecuteTestSuite/BaselineTests (outside span). [UpdateContract], pr.emulator.2, Direct.",
+          "ci_jobs": [
+            {
+              "job_id": "pr.emulator.2",
+              "selection": "declared-filter-match",
+              "compiled": "yes",
+              "advisory": false,
+              "execution": "unknown",
+              "required": "unknown"
+            }
+          ],
+          "transport": "direct",
+          "covers_cells": [
+            "exceptions with retries",
+            "string growth"
+          ]
+        }
+      ],
+      "gaps": [
+        {
+          "gap_id": "G-DIAG-001-1",
+          "severity": "medium",
+          "summary": "EndToEndTraceWriterBaselineTests.QueryAsync and TypedPointOperationsAsync are [Flaky] and only selected by pr.emulator.flaky, so query/typed-point trace and OTel baselines (including QueryTextMode cells) are not enforced by the main emulator jobs.",
+          "suggested_test": "De-flake QueryAsync (deterministic partition count / single page) and drop [Flaky] so it runs in pr.emulator.2; or add a unit TraceWriter baseline for a query trace built from a mock pipeline."
+        },
+        {
+          "gap_id": "G-DIAG-001-2",
+          "severity": "low",
+          "summary": "No gateway-mode E2E trace baseline: the E2E baseline class pins Direct mode, so gateway trace shape (GatewayStoreModel datums) is pinned only via unit synthetic traces.",
+          "suggested_test": "In-memory (gateway) test asserting ToString JSON parses and contains 'Client Side Request Stats' with a GatewayStatistics entry carrying the host endpoint and status 201."
+        }
+      ],
+      "peer_sdk_refs": []
+    },
+    {
+      "behavior_id": "B-DIAG-002",
+      "title": "GetContactedRegions returns the de-duplicated union of (region, endpoint) pairs from every request in the operation, including retries",
+      "lane_ids": [
+        "F-28"
+      ],
+      "component_ids": [
+        "core.diagnostics-telemetry"
+      ],
+      "source_refs": [
+        "Microsoft.Azure.Cosmos/src/Diagnostics/CosmosTraceDiagnostics.cs:56-64",
+        "Microsoft.Azure.Cosmos/src/Tracing/TraceSummary.cs:48-96",
+        "Microsoft.Azure.Cosmos/src/Tracing/TraceData/ClientSideRequestStatisticsTraceDatum.cs:265-310"
+      ],
+      "statement": "Contacted regions are accumulated into a HashSet on the root TraceSummary by store and HTTP request recording, so the list contains each (region name, Uri) once, across child traces and retries; client telemetry flattens it to a comma-separated region list.",
+      "cells": {
+        "transport": "direct and gateway",
+        "topology": "single region (emulator) and multi-region (unit synthetic, multiregion job)",
+        "operation": "point"
+      },
+      "authority": "SDK source at the pin (current behavior, not a documented contract)",
+      "concept_ref_waiver": "No canonical concept doc section covers SDK client-side diagnostics/telemetry surfaces at concept-doc commit 2248410.",
+      "cosmos_concept_refs": [],
+      "interacts_with": [
+        "B-DIAG-001",
+        "B-DIAG-012"
+      ],
+      "tests": [
+        {
+          "test_id": "Microsoft.Azure.Cosmos.Tests::Microsoft.Azure.Cosmos.Tests.Tracing.ContactedRegionsTests.ContactedRegionsWithNameTest",
+          "file": "Microsoft.Azure.Cosmos/tests/Microsoft.Azure.Cosmos.Tests/Tracing/ContactedRegionsTests.cs",
+          "line": 16,
+          "end_line": 23,
+          "kind": "unit",
+          "categories": [],
+          "evidence_level": "V2",
+          "assertion_lines": [
+            21,
+            22
+          ],
+          "assertion_summary": "Synthetic trace with duplicated regions across children: asserts 4 distinct contacted regions (dedup/union). No transport.",
+          "ci_jobs": [
+            {
+              "job_id": "pr.unit",
+              "selection": "declared-filter-match",
+              "compiled": "yes",
+              "advisory": false,
+              "execution": "unknown",
+              "required": "unknown"
+            },
+            {
+              "job_id": "pr.unit.coverage",
+              "selection": "declared-filter-match",
+              "compiled": "yes",
+              "advisory": false,
+              "execution": "unknown",
+              "required": "unknown"
+            },
+            {
+              "job_id": "pr.preview.unit",
+              "selection": "declared-filter-match",
+              "compiled": "yes",
+              "advisory": false,
+              "execution": "unknown",
+              "required": "unknown"
+            }
+          ],
+          "transport": "none",
+          "covers_cells": [
+            "dedup across children"
+          ]
+        },
+        {
+          "test_id": "Microsoft.Azure.Cosmos.Tests::Microsoft.Azure.Cosmos.Tests.Tracing.ContactedRegionsTests.ContactedRegionsWithNameForClientTelemetryTest",
+          "file": "Microsoft.Azure.Cosmos/tests/Microsoft.Azure.Cosmos.Tests/Tracing/ContactedRegionsTests.cs",
+          "line": 69,
+          "end_line": 78,
+          "kind": "unit",
+          "categories": [],
+          "evidence_level": "V2",
+          "assertion_lines": [
+            75,
+            76
+          ],
+          "assertion_summary": "Asserts the client-telemetry flattening yields 'Central US,Central India,East US 2,France Central'.",
+          "ci_jobs": [
+            {
+              "job_id": "pr.unit",
+              "selection": "declared-filter-match",
+              "compiled": "yes",
+              "advisory": false,
+              "execution": "unknown",
+              "required": "unknown"
+            },
+            {
+              "job_id": "pr.unit.coverage",
+              "selection": "declared-filter-match",
+              "compiled": "yes",
+              "advisory": false,
+              "execution": "unknown",
+              "required": "unknown"
+            },
+            {
+              "job_id": "pr.preview.unit",
+              "selection": "declared-filter-match",
+              "compiled": "yes",
+              "advisory": false,
+              "execution": "unknown",
+              "required": "unknown"
+            }
+          ],
+          "transport": "none",
+          "covers_cells": [
+            "client telemetry string"
+          ]
+        },
+        {
+          "test_id": "Microsoft.Azure.Cosmos.EmulatorTests::Microsoft.Azure.Cosmos.SDK.EmulatorTests.CosmosItemTests.RegionsContactedTest",
+          "file": "Microsoft.Azure.Cosmos/tests/Microsoft.Azure.Cosmos.EmulatorTests/CosmosItemTests.cs",
+          "line": 3583,
+          "end_line": 3607,
+          "kind": "emulator",
+          "categories": [],
+          "evidence_level": "V2",
+          "assertion_lines": [
+            3599,
+            3600,
+            3601
+          ],
+          "assertion_summary": "Real emulator create: asserts exactly 1 contacted region equal to South Central US with a non-null Uri. Single-region only; default (Direct) client.",
+          "ci_jobs": [
+            {
+              "job_id": "pr.emulator.2",
+              "selection": "declared-filter-match",
+              "compiled": "yes",
+              "advisory": false,
+              "execution": "unknown",
+              "required": "unknown"
+            }
+          ],
+          "data_driven": true,
+          "transport": "direct",
+          "covers_cells": [
+            "single region point op"
+          ]
+        },
+        {
+          "test_id": "Microsoft.Azure.Cosmos.EmulatorTests::Microsoft.Azure.Cosmos.SDK.EmulatorTests.SummaryDiagnosticsTest.PointOperationSummaryTest",
+          "file": "Microsoft.Azure.Cosmos/tests/Microsoft.Azure.Cosmos.EmulatorTests/SummaryDiagnosticsTests.cs",
+          "line": 38,
+          "end_line": 57,
+          "kind": "emulator",
+          "categories": [],
+          "evidence_level": "V1",
+          "assertion_lines": [
+            56
+          ],
+          "assertion_summary": "Asserts trace.Summary.RegionsContacted.Count == 1 on Direct emulator point ops (plus status summary). Count only.",
+          "ci_jobs": [
+            {
+              "job_id": "pr.emulator.2",
+              "selection": "declared-filter-match",
+              "compiled": "yes",
+              "advisory": false,
+              "execution": "unknown",
+              "required": "unknown"
+            }
+          ],
+          "transport": "direct",
+          "covers_cells": [
+            "single region"
+          ]
+        }
+      ],
+      "gaps": [
+        {
+          "gap_id": "G-DIAG-002-1",
+          "severity": "medium",
+          "summary": "No PR-selected test asserts contacted regions grow to two entries after a real cross-region retry (e.g. session 404/1002 retry to the write region) and that gateway-mode requests populate contacted regions.",
+          "suggested_test": "In-memory 2-region account, pause replication to the read region, session read after write from the read region; assert GetContactedRegions has both regions once each."
+        }
+      ],
+      "peer_sdk_refs": []
+    },
+    {
+      "behavior_id": "B-DIAG-003",
+      "title": "GetClientElapsedTime is the root trace duration and GetStartTimeUtc is the root start time",
+      "lane_ids": [
+        "F-28"
+      ],
+      "component_ids": [
+        "core.diagnostics-telemetry"
+      ],
+      "source_refs": [
+        "Microsoft.Azure.Cosmos/src/Diagnostics/CosmosTraceDiagnostics.cs:51-54",
+        "Microsoft.Azure.Cosmos/src/Diagnostics/CosmosTraceDiagnostics.cs:142-150"
+      ],
+      "statement": "GetClientElapsedTime() returns the root ITrace Duration (end-to-end client time including retries); GetStartTimeUtc() returns the root trace start time.",
+      "cells": {
+        "transport": "direct emulator",
+        "operation": "point"
+      },
+      "authority": "SDK source at the pin (current behavior, not a documented contract)",
+      "concept_ref_waiver": "No canonical concept doc section covers SDK client-side diagnostics/telemetry surfaces at concept-doc commit 2248410.",
+      "cosmos_concept_refs": [],
+      "interacts_with": [
+        "B-DIAG-001",
+        "B-DIAG-010"
+      ],
+      "tests": [
+        {
+          "test_id": "Microsoft.Azure.Cosmos.EmulatorTests::Microsoft.Azure.Cosmos.SDK.EmulatorTests.CosmosItemTests.CreateDropItemTest",
+          "file": "Microsoft.Azure.Cosmos/tests/Microsoft.Azure.Cosmos.EmulatorTests/CosmosItemTests.cs",
+          "line": 144,
+          "end_line": 193,
+          "kind": "emulator",
+          "categories": [],
+          "evidence_level": "V1",
+          "assertion_lines": [
+            167,
+            176,
+            178,
+            186
+          ],
+          "assertion_summary": "Asserts elapsed > 0 and start time not null. Does not compare with the root trace duration or check it includes retry/backoff time.",
+          "ci_jobs": [
+            {
+              "job_id": "pr.emulator.2",
+              "selection": "declared-filter-match",
+              "compiled": "yes",
+              "advisory": false,
+              "execution": "unknown",
+              "required": "unknown"
+            }
+          ],
+          "data_driven": true,
+          "transport": "direct",
+          "covers_cells": [
+            "point op success"
+          ]
+        }
+      ],
+      "gaps": [
+        {
+          "gap_id": "G-DIAG-003-1",
+          "severity": "low",
+          "summary": "No test asserts GetClientElapsedTime equals the root trace Duration and covers retry delays (e.g. >= injected 429 RetryAfter).",
+          "suggested_test": "Unit: mock handler returns 429 RetryAfter 50ms then 200; assert GetClientElapsedTime >= 50ms and == ((CosmosTraceDiagnostics)d).Value.Duration."
+        }
+      ],
+      "peer_sdk_refs": []
+    },
+    {
+      "behavior_id": "B-DIAG-004",
+      "title": "GetFailedRequestCount counts failed Direct store responses only (excluding 404/0, 409/0, 412/0); gateway failures are not counted",
+      "lane_ids": [
+        "F-28"
+      ],
+      "component_ids": [
+        "core.diagnostics-telemetry"
+      ],
+      "source_refs": [
+        "Microsoft.Azure.Cosmos/src/Diagnostics/CosmosTraceDiagnostics.cs:152-160",
+        "Microsoft.Azure.Cosmos/src/Tracing/TraceSummary.cs:26-43",
+        "Microsoft.Azure.Cosmos/src/Tracing/TraceData/ClientSideRequestStatisticsTraceDatum.cs:265-310",
+        "Microsoft.Azure.Cosmos/src/Tracing/TraceData/ClientSideRequestStatisticsTraceDatum.cs:421-475"
+      ],
+      "statement": "RecordResponse increments the root summary failed count for every non-success Direct StoreResult except 404/0, 409/0 and 412/0. RecordHttpResponse/RecordHttpException never increment it, so in Gateway mode (and for metadata calls) GetFailedRequestCount() stays 0 even for failed operations.",
+      "cells": {
+        "transport": "direct (counted), gateway (always 0)",
+        "status": "400, 410, 404/0 etc."
+      },
+      "authority": "SDK source at the pin (current behavior, not a documented contract); FaultInjectionMetadataTests comments (lines 161, 464, 537, 573) document the gateway=0 behavior as known.",
+      "concept_ref_waiver": "No canonical concept doc section covers SDK client-side diagnostics/telemetry surfaces at concept-doc commit 2248410.",
+      "cosmos_concept_refs": [],
+      "interacts_with": [
+        "B-DIAG-001"
+      ],
+      "tests": [
+        {
+          "test_id": "Microsoft.Azure.Cosmos.EmulatorTests::Microsoft.Azure.Cosmos.SDK.EmulatorTests.CosmosItemTests.NegativeCreateDropItemTest",
+          "file": "Microsoft.Azure.Cosmos/tests/Microsoft.Azure.Cosmos.EmulatorTests/CosmosItemTests.cs",
+          "line": 292,
+          "end_line": 315,
+          "kind": "emulator",
+          "categories": [],
+          "evidence_level": "V1",
+          "assertion_lines": [
+            308,
+            309
+          ],
+          "assertion_summary": "400 create on the emulator: asserts GetFailedRequestCount != 0 (not an exact count). Default Direct client.",
+          "ci_jobs": [
+            {
+              "job_id": "pr.emulator.2",
+              "selection": "declared-filter-match",
+              "compiled": "yes",
+              "advisory": false,
+              "execution": "unknown",
+              "required": "unknown"
+            }
+          ],
+          "data_driven": true,
+          "transport": "direct",
+          "covers_cells": [
+            "direct 400"
+          ]
+        },
+        {
+          "test_id": "Microsoft.Azure.Cosmos.EmulatorTests::Microsoft.Azure.Cosmos.SDK.EmulatorTests.CosmosItemTests.CreateDropItemTest",
+          "file": "Microsoft.Azure.Cosmos/tests/Microsoft.Azure.Cosmos.EmulatorTests/CosmosItemTests.cs",
+          "line": 144,
+          "end_line": 193,
+          "kind": "emulator",
+          "categories": [],
+          "evidence_level": "V1",
+          "assertion_lines": [
+            168,
+            177
+          ],
+          "assertion_summary": "Asserts 0 failed requests on success only.",
+          "ci_jobs": [
+            {
+              "job_id": "pr.emulator.2",
+              "selection": "declared-filter-match",
+              "compiled": "yes",
+              "advisory": false,
+              "execution": "unknown",
+              "required": "unknown"
+            }
+          ],
+          "data_driven": true,
+          "transport": "direct",
+          "covers_cells": [
+            "success"
+          ]
+        }
+      ],
+      "gaps": [
+        {
+          "gap_id": "G-DIAG-004-1",
+          "severity": "medium",
+          "summary": "Gateway-mode GetFailedRequestCount is always 0 for failed HTTP responses; undocumented whether intended. Exclusion set (404/0, 409/0, 412/0) is not asserted either.",
+          "suggested_test": "Decide contract; then unit-test RecordResponse/RecordHttpResponse with 404/0, 409/0, 412/0, 429 and gateway 503 asserting the expected counts."
+        },
+        {
+          "gap_id": "G-DIAG-004-2",
+          "severity": "medium",
+          "summary": "Exact failed-count == fault-hit-count assertions exist only in FaultInjection tests (FaultInjectionDirectModeTests.cs:1964/1974/1987), which no PR job selects.",
+          "suggested_test": "Unit: Direct mock transport returning 410 twice then 201; assert GetFailedRequestCount()==2 and that a 404/0 response does not increment."
+        }
+      ],
+      "peer_sdk_refs": []
+    },
+    {
+      "behavior_id": "B-DIAG-005",
+      "title": "CosmosException exposes StatusCode, SubStatusCode, ActivityId, RequestCharge, RetryAfter and Diagnostics; Message and ToString include diagnostics",
+      "lane_ids": [
+        "F-28"
+      ],
+      "component_ids": [
+        "core.diagnostics-telemetry"
+      ],
+      "source_refs": [
+        "Microsoft.Azure.Cosmos/src/Resource/CosmosExceptions/CosmosException.cs:100-135",
+        "Microsoft.Azure.Cosmos/src/Resource/CosmosExceptions/CosmosException.cs:283-308"
+      ],
+      "statement": "CosmosException reads SubStatusCode, ActivityId, RequestCharge and RetryAfter from its Headers; Diagnostics is attached; ToString always appends '--- Cosmos Diagnostics ---'; Message ends with the diagnostics for 408/500/503 (and 404/1002) but not for a plain 404. RecordOtelAttributes reports unsuccessful exceptions to the diagnostics EventSource.",
+      "cells": {
+        "status": "400, 404, 404/1002, 408, 429, 500, 503",
+        "transport": "none (unit) + direct E2E (401)"
+      },
+      "authority": "SDK source at the pin (current behavior, not a documented contract)",
+      "cosmos_concept_refs": [
+        "cosmosdb-design-docs:src/content/docs/17-status-codes-and-sdk-retries.mdx#429-evaluate-the-wait-budget"
+      ],
+      "interacts_with": [
+        "B-DIAG-001",
+        "B-DIAG-010",
+        "B-DIAG-014"
+      ],
+      "tests": [
+        {
+          "test_id": "Microsoft.Azure.Cosmos.Tests::Microsoft.Azure.Cosmos.CosmosExceptionTests.VerifyDiagnosticsInTimeoutAndServerError",
+          "file": "Microsoft.Azure.Cosmos/tests/Microsoft.Azure.Cosmos.Tests/CosmosExceptionTests.cs",
+          "line": 47,
+          "end_line": 100,
+          "kind": "unit",
+          "categories": [],
+          "evidence_level": "V2",
+          "assertion_lines": [
+            62,
+            63,
+            74,
+            75,
+            86,
+            87,
+            98,
+            99
+          ],
+          "assertion_summary": "Asserts Message ends with diagnostics for 408/500/503, not for 404, and ToString always contains diagnostics.",
+          "ci_jobs": [
+            {
+              "job_id": "pr.unit",
+              "selection": "declared-filter-match",
+              "compiled": "yes",
+              "advisory": false,
+              "execution": "unknown",
+              "required": "unknown"
+            },
+            {
+              "job_id": "pr.unit.coverage",
+              "selection": "declared-filter-match",
+              "compiled": "yes",
+              "advisory": false,
+              "execution": "unknown",
+              "required": "unknown"
+            },
+            {
+              "job_id": "pr.preview.unit",
+              "selection": "declared-filter-match",
+              "compiled": "yes",
+              "advisory": false,
+              "execution": "unknown",
+              "required": "unknown"
+            }
+          ],
+          "transport": "none",
+          "covers_cells": [
+            "408",
+            "500",
+            "503",
+            "404"
+          ]
+        },
+        {
+          "test_id": "Microsoft.Azure.Cosmos.Tests::Microsoft.Azure.Cosmos.CosmosExceptionTests.VerifyNullHeaderLogic",
+          "file": "Microsoft.Azure.Cosmos/tests/Microsoft.Azure.Cosmos.Tests/CosmosExceptionTests.cs",
+          "line": 102,
+          "end_line": 138,
+          "kind": "unit",
+          "categories": [],
+          "evidence_level": "V2",
+          "assertion_lines": [
+            131,
+            132,
+            133,
+            134,
+            135,
+            136
+          ],
+          "assertion_summary": "Asserts SubStatusCode 42, ActivityId and RequestCharge 4 surface on the exception and its Headers.",
+          "ci_jobs": [
+            {
+              "job_id": "pr.unit",
+              "selection": "declared-filter-match",
+              "compiled": "yes",
+              "advisory": false,
+              "execution": "unknown",
+              "required": "unknown"
+            },
+            {
+              "job_id": "pr.unit.coverage",
+              "selection": "declared-filter-match",
+              "compiled": "yes",
+              "advisory": false,
+              "execution": "unknown",
+              "required": "unknown"
+            },
+            {
+              "job_id": "pr.preview.unit",
+              "selection": "declared-filter-match",
+              "compiled": "yes",
+              "advisory": false,
+              "execution": "unknown",
+              "required": "unknown"
+            }
+          ],
+          "transport": "none",
+          "covers_cells": [
+            "400 with headers"
+          ]
+        },
+        {
+          "test_id": "Microsoft.Azure.Cosmos.Tests::Microsoft.Azure.Cosmos.CosmosExceptionTests.EnsureCorrectStatusCode",
+          "file": "Microsoft.Azure.Cosmos/tests/Microsoft.Azure.Cosmos.Tests/CosmosExceptionTests.cs",
+          "line": 317,
+          "end_line": 357,
+          "kind": "unit",
+          "categories": [],
+          "evidence_level": "I1",
+          "assertion_lines": [],
+          "assertion_summary": "All asserts (SubStatusCode, ActivityId, RequestCharge, RetryAfter from ms, exact Message format and '; Diagnostics:' suffix) are in helper ValidateExceptionInfo (CosmosExceptionTests.cs ~562-612, outside span).",
+          "ci_jobs": [
+            {
+              "job_id": "pr.unit",
+              "selection": "declared-filter-match",
+              "compiled": "yes",
+              "advisory": false,
+              "execution": "unknown",
+              "required": "unknown"
+            },
+            {
+              "job_id": "pr.unit.coverage",
+              "selection": "declared-filter-match",
+              "compiled": "yes",
+              "advisory": false,
+              "execution": "unknown",
+              "required": "unknown"
+            },
+            {
+              "job_id": "pr.preview.unit",
+              "selection": "declared-filter-match",
+              "compiled": "yes",
+              "advisory": false,
+              "execution": "unknown",
+              "required": "unknown"
+            }
+          ],
+          "transport": "none",
+          "covers_cells": [
+            "all exception types"
+          ]
+        },
+        {
+          "test_id": "Microsoft.Azure.Cosmos.EmulatorTests::Microsoft.Azure.Cosmos.EmulatorTests.Tracing.EndToEndTraceWriterBaselineTests.ValidateInvalidCredentialsTraceAsync",
+          "file": "Microsoft.Azure.Cosmos/tests/Microsoft.Azure.Cosmos.EmulatorTests/Tracing/EndToEndTraceWriterBaselineTests.cs",
+          "line": 771,
+          "end_line": 818,
+          "kind": "emulator",
+          "categories": [
+            "UpdateContract"
+          ],
+          "evidence_level": "V1",
+          "assertion_lines": [
+            806,
+            809
+          ],
+          "assertion_summary": "401 with bad key: asserts status and that diagnostics contain 'AuthProvider LifeSpan InSec'. pr.emulator.2.",
+          "ci_jobs": [
+            {
+              "job_id": "pr.emulator.2",
+              "selection": "declared-filter-match",
+              "compiled": "yes",
+              "advisory": false,
+              "execution": "unknown",
+              "required": "unknown"
+            }
+          ],
+          "transport": "direct",
+          "covers_cells": [
+            "401 diagnostics"
+          ]
+        }
+      ],
+      "gaps": [
+        {
+          "gap_id": "G-DIAG-005-1",
+          "severity": "low",
+          "summary": "RetryAfter mapping from x-ms-retry-after-ms on a real 429 exception is asserted only inside a helper (validator-capped), not on an exception produced by the pipeline.",
+          "suggested_test": "In-memory account with throttling enabled and retries disabled (MaxRetryAttemptsOnRateLimitedRequests=0): assert CosmosException 429/3200 has RetryAfter > 0, RequestCharge, ActivityId and Diagnostics."
+        }
+      ],
+      "peer_sdk_refs": []
+    },
+    {
+      "behavior_id": "B-DIAG-006",
+      "title": "Response RequestCharge aggregates all backend charges of the operation (store quorum/replica calls, multi-request operations, NotModified change-feed pages, cross-partition query pages)",
+      "lane_ids": [
+        "F-28"
+      ],
+      "component_ids": [
+        "core.diagnostics-telemetry"
+      ],
+      "source_refs": [
+        "Microsoft.Azure.Cosmos/src/Util/Extensions.cs:63-80",
+        "Microsoft.Azure.Cosmos/src/Handler/TransportHandler.cs:160-185",
+        "Microsoft.Azure.Cosmos/src/CosmosClient.cs:873-913",
+        "Microsoft.Azure.Cosmos/src/ChangeFeed/Pagination/CrossPartitionChangeFeedAsyncEnumerator.cs:72-111"
+      ],
+      "statement": "ToCosmosResponseMessage floors the response RequestCharge header to RequestChargeTracker.TotalRequestCharge so replica/quorum calls in one transport call are summed; CreateDatabaseIfNotExists sums the charges of its read/create calls; change-feed NotModified pages' charges are summed into the returned page; summing FeedResponse.RequestCharge over a cross-partition query equals the transport-level total. Whether SDK-level retries (429, cross-region) add earlier attempts' RU is not implemented in the retry handlers (assumption from source reading; not asserted anywhere).",
+      "cells": {
+        "transport": "direct + gateway in-memory (CreateIfNotExists), direct (query), mock (change feed, ReadMany)",
+        "operation": "CreateDatabaseIfNotExists, ORDER BY query, change feed, ReadMany"
+      },
+      "authority": "SDK source at the pin (current behavior, not a documented contract)",
+      "cosmos_concept_refs": [
+        "cosmosdb-design-docs:src/content/docs/11-request-units-throttling.mdx#diagnose-demand-allocation-and-outcomes-separately"
+      ],
+      "interacts_with": [
+        "B-DIAG-005",
+        "B-DIAG-011"
+      ],
+      "tests": [
+        {
+          "test_id": "Microsoft.Azure.Cosmos.EmulatorTests::Microsoft.Azure.Cosmos.SDK.EmulatorTests.CosmosDatabaseTests.CreateIfNotExists",
+          "file": "Microsoft.Azure.Cosmos/tests/Microsoft.Azure.Cosmos.EmulatorTests/CosmosDatabaseTests.cs",
+          "line": 199,
+          "end_line": 251,
+          "kind": "emulator",
+          "categories": [],
+          "evidence_level": "V2",
+          "assertion_lines": [
+            210,
+            216,
+            245
+          ],
+          "assertion_summary": "Custom RequestChargeHandlerHelper sums the charge of every response passing through the handler pipeline; asserts DatabaseResponse.RequestCharge equals that sum for the create (201), already-exists read (200) and simulated-409-then-read (200) paths of CreateDatabaseIfNotExistsAsync (CosmosClient.cs:873-913). Default client (Direct on the Windows emulator in pr.emulator.2; Gateway on the in-memory host in pr.inmemory.items). The handler sits above TransportHandler, so it observes the already-floored per-response header and does not witness the RequestChargeTracker floor.",
+          "ci_jobs": [
+            {
+              "job_id": "pr.emulator.2",
+              "selection": "declared-filter-match",
+              "compiled": "yes",
+              "advisory": false,
+              "execution": "unknown",
+              "required": "unknown"
+            },
+            {
+              "job_id": "pr.inmemory.items",
+              "selection": "manifest-exact",
+              "compiled": "yes",
+              "advisory": false,
+              "execution": "unknown",
+              "required": "unknown"
+            }
+          ],
+          "transport": "both",
+          "covers_cells": [
+            "CreateDatabaseIfNotExists create/exists/conflict charge sum"
+          ]
+        },
+        {
+          "test_id": "Microsoft.Azure.Cosmos.Tests::Microsoft.Azure.Cosmos.Tests.ChangeFeed.CrossPartitionChangeFeedAsyncEnumeratorTests.ShouldSkipNotModifiedAndReturnResults",
+          "file": "Microsoft.Azure.Cosmos/tests/Microsoft.Azure.Cosmos.Tests/ChangeFeed/CrossPartitionChangeFeedAsyncEnumeratorTests.cs",
+          "line": 279,
+          "end_line": 378,
+          "kind": "unit",
+          "categories": [],
+          "evidence_level": "V2",
+          "assertion_lines": [
+            352
+          ],
+          "assertion_summary": "Mock document container: asserts RU of skipped NotModified pages is summed into the returned page.",
+          "ci_jobs": [
+            {
+              "job_id": "pr.unit",
+              "selection": "declared-filter-match",
+              "compiled": "yes",
+              "advisory": false,
+              "execution": "unknown",
+              "required": "unknown"
+            },
+            {
+              "job_id": "pr.unit.coverage",
+              "selection": "declared-filter-match",
+              "compiled": "yes",
+              "advisory": false,
+              "execution": "unknown",
+              "required": "unknown"
+            },
+            {
+              "job_id": "pr.preview.unit",
+              "selection": "declared-filter-match",
+              "compiled": "yes",
+              "advisory": false,
+              "execution": "unknown",
+              "required": "unknown"
+            }
+          ],
+          "transport": "mock",
+          "covers_cells": [
+            "change feed NotModified pages"
+          ]
+        },
+        {
+          "test_id": "Microsoft.Azure.Cosmos.EmulatorTests::Microsoft.Azure.Cosmos.EmulatorTests.Query.OrderByQueryTests.TestQueryCrossPartitionRequestChargesAsync",
+          "file": "Microsoft.Azure.Cosmos/tests/Microsoft.Azure.Cosmos.EmulatorTests/Query/OrderByQueryTests.cs",
+          "line": 1458,
+          "end_line": 1509,
+          "kind": "emulator",
+          "categories": [
+            "Query"
+          ],
+          "evidence_level": "I1",
+          "assertion_lines": [],
+          "assertion_summary": "Sum-of-pages == DirectRequestChargeHandler total is asserted in helper TestQueryCrossPartitionRequestChargesHelper (OrderByQueryTests.cs:1532, outside span). Direct, multi-partition, [Query], pr.emulator.1.",
+          "ci_jobs": [
+            {
+              "job_id": "pr.emulator.1",
+              "selection": "declared-filter-match",
+              "compiled": "yes",
+              "advisory": false,
+              "execution": "unknown",
+              "required": "unknown"
+            }
+          ],
+          "transport": "direct",
+          "covers_cells": [
+            "ORDER BY cross-partition pages"
+          ]
+        },
+        {
+          "test_id": "Microsoft.Azure.Cosmos.Tests::Microsoft.Azure.Cosmos.Tests.ReadManyQueryHelperUnitTests.BuildSyntheticQueryResponseHeaders_ForwardsRequestChargeActivityIdAndSubStatusCode_FromUpstream",
+          "file": "Microsoft.Azure.Cosmos/tests/Microsoft.Azure.Cosmos.Tests/ReadManyQueryHelperUnitTests.cs",
+          "line": 500,
+          "end_line": 521,
+          "kind": "unit",
+          "categories": [],
+          "evidence_level": "V1",
+          "assertion_lines": [
+            518,
+            519,
+            520
+          ],
+          "assertion_summary": "Asserts synthetic ReadMany headers forward RequestCharge 12.5, ActivityId and substatus. Forwarding only, not summation.",
+          "ci_jobs": [
+            {
+              "job_id": "pr.unit",
+              "selection": "declared-filter-match",
+              "compiled": "yes",
+              "advisory": false,
+              "execution": "unknown",
+              "required": "unknown"
+            },
+            {
+              "job_id": "pr.unit.coverage",
+              "selection": "declared-filter-match",
+              "compiled": "yes",
+              "advisory": false,
+              "execution": "unknown",
+              "required": "unknown"
+            },
+            {
+              "job_id": "pr.preview.unit",
+              "selection": "declared-filter-match",
+              "compiled": "yes",
+              "advisory": false,
+              "execution": "unknown",
+              "required": "unknown"
+            }
+          ],
+          "transport": "none",
+          "covers_cells": [
+            "ReadMany synthetic headers"
+          ]
+        }
+      ],
+      "gaps": [
+        {
+          "gap_id": "G-DIAG-006-1",
+          "severity": "medium",
+          "summary": "The ToCosmosResponseMessage floor (header RequestCharge raised to RequestChargeTracker.TotalRequestCharge) has no direct unit test; store tests use the tracker but not this mapping, and CosmosDatabaseTests.CreateIfNotExists reaches it in Direct mode but compares against the already-floored header, so removing the floor would not fail it. Also the warning trace logs the header after overwriting it (both values equal).",
+          "suggested_test": "Unit: DocumentServiceResponse with RequestCharge 1 and tracker total 3 -> ToCosmosResponseMessage header RequestCharge == 3; tracker 0.5 -> stays 1."
+        },
+        {
+          "gap_id": "G-DIAG-006-2",
+          "severity": "medium",
+          "summary": "Whether RequestCharge of an operation that was retried by the SDK (429 throttle retry, cross-region 503/404-1002 retry) includes the failed attempts' RU is undocumented and untested.",
+          "suggested_test": "Decide contract; in-memory throttled account: create succeeds after a 429; assert response RequestCharge vs sum of per-attempt charges recorded by an observing handler."
+        }
+      ],
+      "peer_sdk_refs": []
+    },
+    {
+      "behavior_id": "B-DIAG-007",
+      "title": "OpenTelemetry operation activities are created only when DisableDistributedTracing is false (GA default true, PREVIEW default false)",
+      "lane_ids": [
+        "F-28"
+      ],
+      "component_ids": [
+        "core.diagnostics-telemetry"
+      ],
+      "source_refs": [
+        "Microsoft.Azure.Cosmos/src/CosmosClientTelemetryOptions.cs:30-60",
+        "Microsoft.Azure.Cosmos/src/Telemetry/OpenTelemetry/OpenTelemetryRecorderFactory.cs:29-88"
+      ],
+      "statement": "CreateRecorder returns a no-op recorder unless CosmosClientTelemetryOptions.DisableDistributedTracing is false (default true in GA builds, false in PREVIEW). When enabled it starts a DiagnosticScope 'Operation.<name>' on source Azure.Cosmos.Operation, kind Internal for Gateway and Client otherwise, applying CosmosThresholdOptions for event emission.",
+      "cells": {
+        "build": "GA vs PREVIEW defaults",
+        "transport": "gateway (Internal kind) vs direct (Client kind)",
+        "config": "enabled/disabled"
+      },
+      "authority": "SDK source at the pin (current behavior, not a documented contract)",
+      "concept_ref_waiver": "No canonical concept doc section covers SDK client-side diagnostics/telemetry surfaces at concept-doc commit 2248410.",
+      "cosmos_concept_refs": [],
+      "interacts_with": [
+        "B-DIAG-008",
+        "B-DIAG-009",
+        "B-DIAG-010"
+      ],
+      "tests": [
+        {
+          "test_id": "Microsoft.Azure.Cosmos.Tests::Microsoft.Azure.Cosmos.Tests.CosmosClientOptionsUnitTests.VerifyCosmosConfigurationPropertiesGetUpdated",
+          "file": "Microsoft.Azure.Cosmos/tests/Microsoft.Azure.Cosmos.Tests/CosmosClientOptionsUnitTests.cs",
+          "line": 191,
+          "end_line": 387,
+          "kind": "unit",
+          "categories": [],
+          "evidence_level": "V1",
+          "assertion_lines": [
+            271,
+            273
+          ],
+          "assertion_summary": "Preprocessor-guarded asserts: DisableDistributedTracing default false under PREVIEW, true otherwise (pr.preview.unit covers PREVIEW). Option default only; does not observe activity creation.",
+          "ci_jobs": [
+            {
+              "job_id": "pr.unit",
+              "selection": "declared-filter-match",
+              "compiled": "yes",
+              "advisory": false,
+              "execution": "unknown",
+              "required": "unknown"
+            },
+            {
+              "job_id": "pr.unit.coverage",
+              "selection": "declared-filter-match",
+              "compiled": "yes",
+              "advisory": false,
+              "execution": "unknown",
+              "required": "unknown"
+            },
+            {
+              "job_id": "pr.preview.unit",
+              "selection": "declared-filter-match",
+              "compiled": "yes",
+              "advisory": false,
+              "execution": "unknown",
+              "required": "unknown"
+            }
+          ],
+          "transport": "none",
+          "covers_cells": [
+            "GA default",
+            "PREVIEW default"
+          ]
+        },
+        {
+          "test_id": "Microsoft.Azure.Cosmos.EmulatorTests::Microsoft.Azure.Cosmos.EmulatorTests.Tracing.EndToEndTraceWriterBaselineTests.ReadFeedAsync",
+          "file": "Microsoft.Azure.Cosmos/tests/Microsoft.Azure.Cosmos.EmulatorTests/Tracing/EndToEndTraceWriterBaselineTests.cs",
+          "line": 164,
+          "end_line": 292,
+          "kind": "emulator",
+          "categories": [
+            "UpdateContract"
+          ],
+          "evidence_level": "I1",
+          "assertion_lines": [],
+          "assertion_summary": "Distributed tracing enabled in ClassInit; recorded activity attributes go into the baseline compared by the helper (outside span) and AssertActivity.AreEqualAcrossListeners in TestCleanup (line 158, outside span). Enabled+Direct only.",
+          "ci_jobs": [
+            {
+              "job_id": "pr.emulator.2",
+              "selection": "declared-filter-match",
+              "compiled": "yes",
+              "advisory": false,
+              "execution": "unknown",
+              "required": "unknown"
+            }
+          ],
+          "transport": "direct",
+          "covers_cells": [
+            "enabled, direct"
+          ]
+        }
+      ],
+      "gaps": [
+        {
+          "gap_id": "G-DIAG-007-1",
+          "severity": "medium",
+          "summary": "No test asserts that no Activity is started on Azure.Cosmos.Operation when DisableDistributedTracing is true (GA default), nor that one is started when false; nor the Gateway=Internal / Direct=Client ActivityKind split.",
+          "suggested_test": "Unit with ActivityListener on 'Azure.Cosmos.Operation': mock client ReadItem with DisableDistributedTracing true -> 0 activities; false + Gateway -> 1 activity kind Internal named 'read_item <container>'."
+        }
+      ],
+      "peer_sdk_refs": []
+    },
+    {
+      "behavior_id": "B-DIAG-008",
+      "title": "OTel span attributes follow the semantic-convention mode selected by OTEL_SEMCONV_STABILITY_OPT_IN (database default, database/dup, appinsightssdk)",
+      "lane_ids": [
+        "F-28"
+      ],
+      "component_ids": [
+        "core.diagnostics-telemetry"
+      ],
+      "source_refs": [
+        "Microsoft.Azure.Cosmos/src/Telemetry/OpenTelemetry/TracesStabilityFactory.cs:16-27",
+        "Microsoft.Azure.Cosmos/src/Telemetry/OpenTelemetry/OpenTelemetryAttributeKeys.cs:241-282",
+        "Microsoft.Azure.Cosmos/src/Telemetry/OpenTelemetry/AppInsightClassicAttributeKeys.cs:154-176"
+      ],
+      "statement": "The env var selects the attribute populator: default/database emits new names (db.operation.name, db.namespace, db.collection.name, azure.cosmosdb.*, server.address, error.type ...), database/dup emits new+old, appinsightssdk emits classic App Insights names and never db.query.text. Exceptions recorded on spans must be registered OTel-compatible types.",
+      "cells": {
+        "mode": "database, database/dup, appinsightssdk, unset"
+      },
+      "authority": "SDK source at the pin (current behavior, not a documented contract)",
+      "concept_ref_waiver": "No canonical concept doc section covers SDK client-side diagnostics/telemetry surfaces at concept-doc commit 2248410.",
+      "cosmos_concept_refs": [],
+      "interacts_with": [
+        "B-DIAG-007",
+        "B-DIAG-009"
+      ],
+      "tests": [
+        {
+          "test_id": "Microsoft.Azure.Cosmos.Tests::Microsoft.Azure.Cosmos.Tests.Telemetry.TracesStabilityFactoryTests.SetAttributeBasedOnStabilityModeTest",
+          "file": "Microsoft.Azure.Cosmos/tests/Microsoft.Azure.Cosmos.Tests/Telemetry/TracesStabilityFactoryTests.cs",
+          "line": 38,
+          "end_line": 54,
+          "kind": "unit",
+          "categories": [],
+          "evidence_level": "I1",
+          "assertion_lines": [],
+          "assertion_summary": "4 DataRows; all asserts (tag counts 23/40/20/23, names/values incl. db.query.text only under QueryTextMode.All, region) are in helpers VerifyTagCollection/VerifyNewAttributesOnly/VerifyOldAttributes (TracesStabilityFactoryTests.cs:130-223, outside span). Real coverage, validator-capped.",
+          "ci_jobs": [
+            {
+              "job_id": "pr.unit",
+              "selection": "declared-filter-match",
+              "compiled": "yes",
+              "advisory": false,
+              "execution": "unknown",
+              "required": "unknown"
+            },
+            {
+              "job_id": "pr.unit.coverage",
+              "selection": "declared-filter-match",
+              "compiled": "yes",
+              "advisory": false,
+              "execution": "unknown",
+              "required": "unknown"
+            },
+            {
+              "job_id": "pr.preview.unit",
+              "selection": "declared-filter-match",
+              "compiled": "yes",
+              "advisory": false,
+              "execution": "unknown",
+              "required": "unknown"
+            }
+          ],
+          "data_driven": true,
+          "transport": "none",
+          "covers_cells": [
+            "database",
+            "database/dup",
+            "appinsightssdk",
+            "unset"
+          ]
+        },
+        {
+          "test_id": "Microsoft.Azure.Cosmos.Tests::Microsoft.Azure.Cosmos.Tests.Telemetry.OpenTelemetryRecorderTests.CheckExceptionsCompatibility",
+          "file": "Microsoft.Azure.Cosmos/tests/Microsoft.Azure.Cosmos.Tests/Telemetry/OpenTelemetryRecorderTests.cs",
+          "line": 36,
+          "end_line": 51,
+          "kind": "unit",
+          "categories": [],
+          "evidence_level": "V2",
+          "assertion_lines": [
+            48
+          ],
+          "assertion_summary": "Reflection: asserts every Cosmos *Exception type is in OTelCompatibleExceptions.",
+          "ci_jobs": [
+            {
+              "job_id": "pr.unit",
+              "selection": "declared-filter-match",
+              "compiled": "yes",
+              "advisory": false,
+              "execution": "unknown",
+              "required": "unknown"
+            },
+            {
+              "job_id": "pr.unit.coverage",
+              "selection": "declared-filter-match",
+              "compiled": "yes",
+              "advisory": false,
+              "execution": "unknown",
+              "required": "unknown"
+            },
+            {
+              "job_id": "pr.preview.unit",
+              "selection": "declared-filter-match",
+              "compiled": "yes",
+              "advisory": false,
+              "execution": "unknown",
+              "required": "unknown"
+            }
+          ],
+          "transport": "none",
+          "covers_cells": [
+            "exception registration"
+          ]
+        }
+      ],
+      "gaps": [
+        {
+          "gap_id": "G-DIAG-008-1",
+          "severity": "low",
+          "summary": "Attribute-name assertions live only in helpers (unit) and baselines (E2E); unrecognized OTEL_SEMCONV_STABILITY_OPT_IN values are not tested to fall back to 'database'.",
+          "suggested_test": "DataRow 'bogus' in SetAttributeBasedOnStabilityModeTest with an in-method assert of 23 tags and presence of db.namespace."
+        }
+      ],
+      "peer_sdk_refs": []
+    },
+    {
+      "behavior_id": "B-DIAG-009",
+      "title": "Privacy: query text is not emitted on spans by default (QueryTextMode None); ParameterizedOnly emits it only for parameterized queries; request option overrides client option",
+      "lane_ids": [
+        "F-28"
+      ],
+      "component_ids": [
+        "core.diagnostics-telemetry"
+      ],
+      "source_refs": [
+        "Microsoft.Azure.Cosmos/src/Telemetry/OpenTelemetry/QueryTextMode.cs:1-27",
+        "Microsoft.Azure.Cosmos/src/Telemetry/OpenTelemetry/OpenTelemetryRecorderFactory.cs:90-104",
+        "Microsoft.Azure.Cosmos/src/Telemetry/OpenTelemetry/OpenTelemetryAttributeKeys.cs:266-273",
+        "Microsoft.Azure.Cosmos/src/CosmosClientTelemetryOptions.cs:50-60"
+      ],
+      "statement": "GetQueryTextMode takes RequestOptions.QueryTextMode if set, else the client option, default None. db.query.text is set only for All, or for ParameterizedOnly when the QueryDefinition has parameters; AppInsights classic mode never emits it.",
+      "cells": {
+        "mode": "None (default), ParameterizedOnly with/without parameters, All",
+        "scope": "client vs request override"
+      },
+      "authority": "SDK source at the pin (current behavior, not a documented contract); privacy-sensitive (query literals may contain PII).",
+      "concept_ref_waiver": "No canonical concept doc section covers SDK client-side diagnostics/telemetry surfaces at concept-doc commit 2248410.",
+      "cosmos_concept_refs": [],
+      "interacts_with": [
+        "B-DIAG-007",
+        "B-DIAG-008"
+      ],
+      "tests": [
+        {
+          "test_id": "Microsoft.Azure.Cosmos.Tests::Microsoft.Azure.Cosmos.Tests.Telemetry.TracesStabilityFactoryTests.SetAttributeBasedOnStabilityModeTest",
+          "file": "Microsoft.Azure.Cosmos/tests/Microsoft.Azure.Cosmos.Tests/Telemetry/TracesStabilityFactoryTests.cs",
+          "line": 38,
+          "end_line": 54,
+          "kind": "unit",
+          "categories": [],
+          "evidence_level": "I1",
+          "assertion_lines": [],
+          "assertion_summary": "Only exercises QueryTextMode.All (asserts db.query.text 'SELECT * FROM c' in helper, outside span). None/ParameterizedOnly not covered.",
+          "ci_jobs": [
+            {
+              "job_id": "pr.unit",
+              "selection": "declared-filter-match",
+              "compiled": "yes",
+              "advisory": false,
+              "execution": "unknown",
+              "required": "unknown"
+            },
+            {
+              "job_id": "pr.unit.coverage",
+              "selection": "declared-filter-match",
+              "compiled": "yes",
+              "advisory": false,
+              "execution": "unknown",
+              "required": "unknown"
+            },
+            {
+              "job_id": "pr.preview.unit",
+              "selection": "declared-filter-match",
+              "compiled": "yes",
+              "advisory": false,
+              "execution": "unknown",
+              "required": "unknown"
+            }
+          ],
+          "data_driven": true,
+          "transport": "none",
+          "covers_cells": [
+            "All"
+          ]
+        },
+        {
+          "test_id": "Microsoft.Azure.Cosmos.EmulatorTests::Microsoft.Azure.Cosmos.EmulatorTests.Tracing.EndToEndTraceWriterBaselineTests.QueryAsync",
+          "file": "Microsoft.Azure.Cosmos/tests/Microsoft.Azure.Cosmos.EmulatorTests/Tracing/EndToEndTraceWriterBaselineTests.cs",
+          "line": 495,
+          "end_line": 716,
+          "kind": "emulator",
+          "categories": [
+            "Flaky",
+            "UpdateContract"
+          ],
+          "evidence_level": "I1",
+          "assertion_lines": [],
+          "assertion_summary": "Sets request QueryTextMode None and ParameterizedOnly (lines 536-597) and records attributes into the baseline (helper comparison, outside span). [Flaky] -> only pr.emulator.flaky.",
+          "ci_jobs": [
+            {
+              "job_id": "pr.emulator.flaky",
+              "selection": "declared-filter-match",
+              "compiled": "yes",
+              "advisory": false,
+              "execution": "unknown",
+              "required": "unknown"
+            }
+          ],
+          "transport": "direct",
+          "covers_cells": [
+            "None",
+            "ParameterizedOnly"
+          ]
+        }
+      ],
+      "gaps": [
+        {
+          "gap_id": "G-DIAG-009-1",
+          "severity": "high",
+          "summary": "No PR-required test asserts that db.query.text is absent by default (None) and for ParameterizedOnly with a non-parameterized query, or that a request-level QueryTextMode overrides the client one. A regression leaking query literals into traces would ship undetected (the only E2E witness is flaky-only).",
+          "suggested_test": "Unit with ActivityListener: tracing enabled, client QueryTextMode default; run a query; assert no 'db.query.text' tag; ParameterizedOnly with/without parameters; request None overriding client All."
+        }
+      ],
+      "peer_sdk_refs": []
+    },
+    {
+      "behavior_id": "B-DIAG-010",
+      "title": "Diagnostics EventSource (Azure-Cosmos-Operation-Request-Diagnostics) emits FailedRequest for failures and ThresholdViolation when latency/RU/payload thresholds are crossed",
+      "lane_ids": [
+        "F-28"
+      ],
+      "component_ids": [
+        "core.diagnostics-telemetry"
+      ],
+      "source_refs": [
+        "Microsoft.Azure.Cosmos/src/Telemetry/OpenTelemetry/CosmosDbEventSource.cs:17-73",
+        "Microsoft.Azure.Cosmos/src/Telemetry/OpenTelemetry/Filters/DiagnosticsFilterHelper.cs:20-98",
+        "Microsoft.Azure.Cosmos/src/CosmosThresholdOptions.cs:20-54"
+      ],
+      "statement": "At Warning level, a failed response (not 2xx and not 404/304/409/412 with substatus 0) emits event 3 FailedRequest; otherwise event 2 ThresholdViolation is emitted when latency exceeds PointOperationLatencyThreshold (1s, point ops) or NonPointOperationLatencyThreshold (3s), or RU/payload exceed RequestChargeThreshold/PayloadSizeThresholdInBytes (null = off). Unsuccessful CosmosExceptions emit event 1.",
+      "cells": {
+        "operation": "point vs non-point",
+        "trigger": "latency, payload, RU, failed status, exception"
+      },
+      "authority": "SDK source at the pin (current behavior, not a documented contract)",
+      "concept_ref_waiver": "No canonical concept doc section covers SDK client-side diagnostics/telemetry surfaces at concept-doc commit 2248410.",
+      "cosmos_concept_refs": [],
+      "interacts_with": [
+        "B-DIAG-005",
+        "B-DIAG-007"
+      ],
+      "tests": [
+        {
+          "test_id": "Microsoft.Azure.Cosmos.Tests::Microsoft.Azure.Cosmos.Tests.Telemetry.DiagnosticsFilterHelperTest.CheckedDefaultThresholdBasedOnOperationType",
+          "file": "Microsoft.Azure.Cosmos/tests/Microsoft.Azure.Cosmos.Tests/Telemetry/DiagnosticsFilterHelperTest.cs",
+          "line": 102,
+          "end_line": 120,
+          "kind": "unit",
+          "categories": [],
+          "evidence_level": "V2",
+          "assertion_lines": [
+            116,
+            118
+          ],
+          "assertion_summary": "Asserts default point (1s) vs non-point (3s) latency thresholds by operation type.",
+          "ci_jobs": [
+            {
+              "job_id": "pr.unit",
+              "selection": "declared-filter-match",
+              "compiled": "yes",
+              "advisory": false,
+              "execution": "unknown",
+              "required": "unknown"
+            },
+            {
+              "job_id": "pr.unit.coverage",
+              "selection": "declared-filter-match",
+              "compiled": "yes",
+              "advisory": false,
+              "execution": "unknown",
+              "required": "unknown"
+            },
+            {
+              "job_id": "pr.preview.unit",
+              "selection": "declared-filter-match",
+              "compiled": "yes",
+              "advisory": false,
+              "execution": "unknown",
+              "required": "unknown"
+            }
+          ],
+          "transport": "none",
+          "covers_cells": [
+            "defaults"
+          ]
+        },
+        {
+          "test_id": "Microsoft.Azure.Cosmos.Tests::Microsoft.Azure.Cosmos.Tests.Telemetry.DiagnosticsFilterHelperTest.CheckReturnFalseOnSuccessAndLowerPayloadSizeThanConfiguredConfig",
+          "file": "Microsoft.Azure.Cosmos/tests/Microsoft.Azure.Cosmos.Tests/Telemetry/DiagnosticsFilterHelperTest.cs",
+          "line": 54,
+          "end_line": 83,
+          "kind": "unit",
+          "categories": [],
+          "evidence_level": "V2",
+          "assertion_lines": [
+            80
+          ],
+          "assertion_summary": "12 DataRows: payload threshold 100 uses max(request, response) length; invalid/null lengths count as 0.",
+          "ci_jobs": [
+            {
+              "job_id": "pr.unit",
+              "selection": "declared-filter-match",
+              "compiled": "yes",
+              "advisory": false,
+              "execution": "unknown",
+              "required": "unknown"
+            },
+            {
+              "job_id": "pr.unit.coverage",
+              "selection": "declared-filter-match",
+              "compiled": "yes",
+              "advisory": false,
+              "execution": "unknown",
+              "required": "unknown"
+            },
+            {
+              "job_id": "pr.preview.unit",
+              "selection": "declared-filter-match",
+              "compiled": "yes",
+              "advisory": false,
+              "execution": "unknown",
+              "required": "unknown"
+            }
+          ],
+          "data_driven": true,
+          "transport": "none",
+          "covers_cells": [
+            "payload threshold"
+          ]
+        },
+        {
+          "test_id": "Microsoft.Azure.Cosmos.Tests::Microsoft.Azure.Cosmos.Tests.Telemetry.DiagnosticsFilterHelperTest.CheckReturnTrueOnFailedStatusCode",
+          "file": "Microsoft.Azure.Cosmos/tests/Microsoft.Azure.Cosmos.Tests/Telemetry/DiagnosticsFilterHelperTest.cs",
+          "line": 85,
+          "end_line": 100,
+          "kind": "unit",
+          "categories": [],
+          "evidence_level": "V2",
+          "assertion_lines": [
+            95
+          ],
+          "assertion_summary": "Asserts failed status code is treated as not successful.",
+          "ci_jobs": [
+            {
+              "job_id": "pr.unit",
+              "selection": "declared-filter-match",
+              "compiled": "yes",
+              "advisory": false,
+              "execution": "unknown",
+              "required": "unknown"
+            },
+            {
+              "job_id": "pr.unit.coverage",
+              "selection": "declared-filter-match",
+              "compiled": "yes",
+              "advisory": false,
+              "execution": "unknown",
+              "required": "unknown"
+            },
+            {
+              "job_id": "pr.preview.unit",
+              "selection": "declared-filter-match",
+              "compiled": "yes",
+              "advisory": false,
+              "execution": "unknown",
+              "required": "unknown"
+            }
+          ],
+          "transport": "none",
+          "covers_cells": [
+            "failed status"
+          ]
+        },
+        {
+          "test_id": "Microsoft.Azure.Cosmos.Tests::Microsoft.Azure.Cosmos.CosmosExceptionTests.GenerateEventWithDiagnosticWithFilterOnStatusCodeTest",
+          "file": "Microsoft.Azure.Cosmos/tests/Microsoft.Azure.Cosmos.Tests/CosmosExceptionTests.cs",
+          "line": 426,
+          "end_line": 458,
+          "kind": "unit",
+          "categories": [],
+          "evidence_level": "V2",
+          "assertion_lines": [
+            442,
+            456
+          ],
+          "assertion_summary": "EventListener: 400 exception emits 1 event; 404/0 emits 0.",
+          "ci_jobs": [
+            {
+              "job_id": "pr.unit",
+              "selection": "declared-filter-match",
+              "compiled": "yes",
+              "advisory": false,
+              "execution": "unknown",
+              "required": "unknown"
+            },
+            {
+              "job_id": "pr.unit.coverage",
+              "selection": "declared-filter-match",
+              "compiled": "yes",
+              "advisory": false,
+              "execution": "unknown",
+              "required": "unknown"
+            },
+            {
+              "job_id": "pr.preview.unit",
+              "selection": "declared-filter-match",
+              "compiled": "yes",
+              "advisory": false,
+              "execution": "unknown",
+              "required": "unknown"
+            }
+          ],
+          "transport": "none",
+          "covers_cells": [
+            "exception event"
+          ]
+        }
+      ],
+      "gaps": [
+        {
+          "gap_id": "G-DIAG-010-1",
+          "severity": "medium",
+          "summary": "CosmosDbEventSource.RecordDiagnosticsForRequests is not unit-tested: event 3 vs event 2 selection, RequestChargeThreshold trigger, and no event below thresholds.",
+          "suggested_test": "EventListener at Warning: call RecordDiagnosticsForRequests with (a) 503 response -> event id 3, (b) 200 with RU 50 and RequestChargeThreshold 10 -> event id 2, (c) 200 under all thresholds -> none."
+        }
+      ],
+      "peer_sdk_refs": []
+    },
+    {
+      "behavior_id": "B-DIAG-011",
+      "title": "OpenTelemetry metrics: operation and network histograms with fixed names and dimensions per connection mode",
+      "lane_ids": [
+        "F-28"
+      ],
+      "component_ids": [
+        "core.diagnostics-telemetry"
+      ],
+      "source_refs": [
+        "Microsoft.Azure.Cosmos/src/Telemetry/OpenTelemetry/CosmosDbClientMetrics.cs:36-170"
+      ],
+      "statement": "With IsClientMetricsEnabled the client emits db.client.operation.duration, db.client.response.returned_rows, azure.cosmosdb.client.operation.request_charge and active_instance.count; Direct mode additionally emits azure.cosmosdb.client.request.* network metrics (duration, body sizes, service/channel/transit/received durations) while Gateway emits only duration and body sizes. Optional dimensions (region, routing id, custom) are opt-in.",
+      "cells": {
+        "transport": "direct, gateway",
+        "dimensions": "default, optional, custom"
+      },
+      "authority": "SDK source at the pin (current behavior, not a documented contract)",
+      "concept_ref_waiver": "No canonical concept doc section covers SDK client-side diagnostics/telemetry surfaces at concept-doc commit 2248410.",
+      "cosmos_concept_refs": [],
+      "interacts_with": [
+        "B-DIAG-006",
+        "B-DIAG-007"
+      ],
+      "tests": [
+        {
+          "test_id": "Microsoft.Azure.Cosmos.EmulatorTests::Microsoft.Azure.Cosmos.SDK.EmulatorTests.Metrics.OpenTelemetryMetricsTest.MetricsGenerationTest",
+          "file": "Microsoft.Azure.Cosmos/tests/Microsoft.Azure.Cosmos.EmulatorTests/Metrics/OpenTelemetryMetricsTest.cs",
+          "line": 81,
+          "end_line": 135,
+          "kind": "emulator",
+          "categories": [],
+          "evidence_level": "V2",
+          "assertion_lines": [
+            117,
+            124,
+            128,
+            132
+          ],
+          "assertion_summary": "Real emulator (Direct and Gateway DataRows): asserts exact metric name set per mode and dimension sets for instance, operation and network metrics. Values are not asserted. pr.emulator.2.",
+          "ci_jobs": [
+            {
+              "job_id": "pr.emulator.2",
+              "selection": "declared-filter-match",
+              "compiled": "yes",
+              "advisory": false,
+              "execution": "unknown",
+              "required": "unknown"
+            }
+          ],
+          "data_driven": true,
+          "transport": "both",
+          "covers_cells": [
+            "direct",
+            "gateway"
+          ]
+        },
+        {
+          "test_id": "Microsoft.Azure.Cosmos.EmulatorTests::Microsoft.Azure.Cosmos.SDK.EmulatorTests.Metrics.OpenTelemetryMetricsTest.MetricsWithOptionalDimensionTest",
+          "file": "Microsoft.Azure.Cosmos/tests/Microsoft.Azure.Cosmos.EmulatorTests/Metrics/OpenTelemetryMetricsTest.cs",
+          "line": 137,
+          "end_line": 235,
+          "kind": "emulator",
+          "categories": [],
+          "evidence_level": "V2",
+          "assertion_lines": [
+            207,
+            220,
+            228
+          ],
+          "assertion_summary": "Asserts optional region/routing-id and custom dimensions appear only when configured.",
+          "ci_jobs": [
+            {
+              "job_id": "pr.emulator.2",
+              "selection": "declared-filter-match",
+              "compiled": "yes",
+              "advisory": false,
+              "execution": "unknown",
+              "required": "unknown"
+            }
+          ],
+          "data_driven": true,
+          "transport": "both",
+          "covers_cells": [
+            "optional dimensions"
+          ]
+        }
+      ],
+      "gaps": [
+        {
+          "gap_id": "G-DIAG-011-1",
+          "severity": "low",
+          "summary": "Metric values are not asserted (e.g. request_charge histogram sum equals response RequestCharge; returned_rows equals item count).",
+          "suggested_test": "In-memory gateway test with MeterListener: create + query; assert request_charge sum == sum of response.RequestCharge and returned_rows == result count."
+        }
+      ],
+      "peer_sdk_refs": []
+    },
+    {
+      "behavior_id": "B-DIAG-012",
+      "title": "Client telemetry (service) aggregates latency/RU histograms into percentiles and serializes a stable payload contract",
+      "lane_ids": [
+        "F-28"
+      ],
+      "component_ids": [
+        "core.diagnostics-telemetry"
+      ],
+      "source_refs": [
+        "Microsoft.Azure.Cosmos/src/Telemetry/ClientTelemetry.cs:1-365"
+      ],
+      "statement": "Client telemetry aggregates per-operation metrics into MetricInfo (min/max/mean/count and P50..P99.9, with adjustment factor) and serializes ClientTelemetryProperties with camelCase names, omitting nulls, connectionMode upper-case. Disabled by default (DisableSendingMetricsToService true).",
+      "cells": {
+        "scope": "aggregation, serialization"
+      },
+      "authority": "SDK source at the pin (current behavior, not a documented contract)",
+      "concept_ref_waiver": "No canonical concept doc section covers SDK client-side diagnostics/telemetry surfaces at concept-doc commit 2248410.",
+      "cosmos_concept_refs": [],
+      "interacts_with": [
+        "B-DIAG-002"
+      ],
+      "tests": [
+        {
+          "test_id": "Microsoft.Azure.Cosmos.Tests::Microsoft.Azure.Cosmos.Tests.Telemetry.ClientTelemetryTests.CheckMetricsAggregationLogic",
+          "file": "Microsoft.Azure.Cosmos/tests/Microsoft.Azure.Cosmos.Tests/Telemetry/ClientTelemetryTests.cs",
+          "line": 30,
+          "end_line": 56,
+          "kind": "unit",
+          "categories": [],
+          "evidence_level": "V2",
+          "assertion_lines": [
+            46,
+            47,
+            48,
+            49,
+            51,
+            52,
+            53,
+            54,
+            55
+          ],
+          "assertion_summary": "Asserts min/max/count/mean and percentiles from a histogram of 10..40.",
+          "ci_jobs": [
+            {
+              "job_id": "pr.unit",
+              "selection": "declared-filter-match",
+              "compiled": "yes",
+              "advisory": false,
+              "execution": "unknown",
+              "required": "unknown"
+            },
+            {
+              "job_id": "pr.unit.coverage",
+              "selection": "declared-filter-match",
+              "compiled": "yes",
+              "advisory": false,
+              "execution": "unknown",
+              "required": "unknown"
+            },
+            {
+              "job_id": "pr.preview.unit",
+              "selection": "declared-filter-match",
+              "compiled": "yes",
+              "advisory": false,
+              "execution": "unknown",
+              "required": "unknown"
+            }
+          ],
+          "transport": "none",
+          "covers_cells": [
+            "aggregation"
+          ]
+        },
+        {
+          "test_id": "Microsoft.Azure.Cosmos.Tests::Microsoft.Azure.Cosmos.Tests.Telemetry.ClientTelemetryTests.CheckJsonSerializerContractWithPreferredRegions",
+          "file": "Microsoft.Azure.Cosmos/tests/Microsoft.Azure.Cosmos.Tests/Telemetry/ClientTelemetryTests.cs",
+          "line": 100,
+          "end_line": 114,
+          "kind": "unit",
+          "categories": [],
+          "evidence_level": "V2",
+          "assertion_lines": [
+            113
+          ],
+          "assertion_summary": "Asserts exact JSON payload including preferred regions.",
+          "ci_jobs": [
+            {
+              "job_id": "pr.unit",
+              "selection": "declared-filter-match",
+              "compiled": "yes",
+              "advisory": false,
+              "execution": "unknown",
+              "required": "unknown"
+            },
+            {
+              "job_id": "pr.unit.coverage",
+              "selection": "declared-filter-match",
+              "compiled": "yes",
+              "advisory": false,
+              "execution": "unknown",
+              "required": "unknown"
+            },
+            {
+              "job_id": "pr.preview.unit",
+              "selection": "declared-filter-match",
+              "compiled": "yes",
+              "advisory": false,
+              "execution": "unknown",
+              "required": "unknown"
+            }
+          ],
+          "transport": "none",
+          "covers_cells": [
+            "serialization"
+          ]
+        },
+        {
+          "test_id": "Microsoft.Azure.Cosmos.EmulatorTests::Microsoft.Azure.Cosmos.SDK.EmulatorTests.ClientTelemetryTests.PointSuccessOperationsTest",
+          "file": "Microsoft.Azure.Cosmos/tests/Microsoft.Azure.Cosmos.EmulatorTests/ClientTelemetryTests.cs",
+          "line": 78,
+          "end_line": 87,
+          "kind": "emulator",
+          "categories": [
+            "ClientTelemetryEmulator"
+          ],
+          "evidence_level": "I1",
+          "assertion_lines": [],
+          "assertion_summary": "Emulator override (ClientTelemetryEmulator, pr.emulator.1; Direct/Gateway DataRows) delegating to ClientTelemetryTestsBase; the upload payload (operation count, RU/latency info, request info per mode) is asserted only in helper WaitAndAssert (ClientTelemetryTestsBase.cs:734-857), outside the span, with an intercepted telemetry endpoint.",
+          "ci_jobs": [
+            {
+              "job_id": "pr.emulator.1",
+              "selection": "declared-filter-match",
+              "compiled": "yes",
+              "advisory": false,
+              "execution": "unknown",
+              "required": "unknown"
+            }
+          ],
+          "data_driven": true,
+          "transport": "both",
+          "covers_cells": [
+            "telemetry upload payload"
+          ]
+        }
+      ],
+      "gaps": [
+        {
+          "gap_id": "G-DIAG-012-1",
+          "severity": "low",
+          "summary": "End-to-end collection/upload payload is asserted only inside helper ClientTelemetryTestsBase.WaitAndAssert (ClientTelemetryTestsBase.cs:734-857; EmulatorTests ClientTelemetryTests overrides run in pr.emulator.1 but are capped at I1) and in ClientTelemetryReleaseTests ([Quarantine], no PR job); no in-span assertion pins the uploaded operationInfo RU/latency percentiles.",
+          "suggested_test": "Unit: ClientTelemetry with a mock HTTP handler capturing the POST; record two operations with known RU; trigger one upload; assert in-method that the payload has one operationInfo with metricInfo count 2 and the expected RU max/percentiles."
+        }
+      ],
+      "peer_sdk_refs": []
+    },
+    {
+      "behavior_id": "B-DIAG-013",
+      "title": "ETW/EventSource request tracing redacts the Authorization header and truncates ETW events to the maximum length",
+      "lane_ids": [
+        "F-28"
+      ],
+      "component_ids": [
+        "core.diagnostics-telemetry"
+      ],
+      "source_refs": [
+        "Microsoft.Azure.Cosmos/src/DocumentClientEventSource.cs:40-50",
+        "Microsoft.Azure.Cosmos/src/DocumentClientEventSource.cs:325-362"
+      ],
+      "statement": "DocumentClientEventSource replaces the Authorization header value with 'REDACTED' (leaving empty/null untouched) before emitting request events; EtwTraceListener truncates formatted messages to MaxEtwEventLength and preserves formatting/levels.",
+      "cells": {
+        "platform": "any (redaction); Windows ETW session (listener)"
+      },
+      "authority": "SDK source at the pin (current behavior, not a documented contract); security-sensitive.",
+      "concept_ref_waiver": "No canonical concept doc section covers SDK client-side diagnostics/telemetry surfaces at concept-doc commit 2248410.",
+      "cosmos_concept_refs": [],
+      "interacts_with": [
+        "B-DIAG-009"
+      ],
+      "tests": [
+        {
+          "test_id": "Microsoft.Azure.Cosmos.Tests::Microsoft.Azure.Cosmos.Tests.DocumentClientEventSourceTests.RedactSensitiveHeaderValues_ReplacesAuthorizationWithRedacted",
+          "file": "Microsoft.Azure.Cosmos/tests/Microsoft.Azure.Cosmos.Tests/DocumentClientEventSourceTests.cs",
+          "line": 33,
+          "end_line": 61,
+          "kind": "unit",
+          "categories": [],
+          "evidence_level": "V2",
+          "assertion_lines": [
+            43,
+            57
+          ],
+          "assertion_summary": "Asserts Authorization slot becomes 'REDACTED' and no slot retains the secret. Calls the static helper directly.",
+          "ci_jobs": [
+            {
+              "job_id": "pr.unit",
+              "selection": "declared-filter-match",
+              "compiled": "yes",
+              "advisory": false,
+              "execution": "unknown",
+              "required": "unknown"
+            },
+            {
+              "job_id": "pr.unit.coverage",
+              "selection": "declared-filter-match",
+              "compiled": "yes",
+              "advisory": false,
+              "execution": "unknown",
+              "required": "unknown"
+            },
+            {
+              "job_id": "pr.preview.unit",
+              "selection": "declared-filter-match",
+              "compiled": "yes",
+              "advisory": false,
+              "execution": "unknown",
+              "required": "unknown"
+            }
+          ],
+          "transport": "none",
+          "covers_cells": [
+            "Authorization present"
+          ]
+        },
+        {
+          "test_id": "Microsoft.Azure.Cosmos.Tests::Microsoft.Azure.Cosmos.Tests.DocumentClientEventSourceTests.RedactSensitiveHeaderValues_LeavesEmptyAuthorizationUntouched",
+          "file": "Microsoft.Azure.Cosmos/tests/Microsoft.Azure.Cosmos.Tests/DocumentClientEventSourceTests.cs",
+          "line": 69,
+          "end_line": 84,
+          "kind": "unit",
+          "categories": [],
+          "evidence_level": "V2",
+          "assertion_lines": [
+            78,
+            83
+          ],
+          "assertion_summary": "Asserts empty and null values stay unchanged.",
+          "ci_jobs": [
+            {
+              "job_id": "pr.unit",
+              "selection": "declared-filter-match",
+              "compiled": "yes",
+              "advisory": false,
+              "execution": "unknown",
+              "required": "unknown"
+            },
+            {
+              "job_id": "pr.unit.coverage",
+              "selection": "declared-filter-match",
+              "compiled": "yes",
+              "advisory": false,
+              "execution": "unknown",
+              "required": "unknown"
+            },
+            {
+              "job_id": "pr.preview.unit",
+              "selection": "declared-filter-match",
+              "compiled": "yes",
+              "advisory": false,
+              "execution": "unknown",
+              "required": "unknown"
+            }
+          ],
+          "transport": "none",
+          "covers_cells": [
+            "empty/null"
+          ]
+        },
+        {
+          "test_id": "Microsoft.Azure.Cosmos.Tests::Microsoft.Azure.Cosmos.Core.Trace.Tests.Unit.EtwTraceListenerTests.TestMaxLength",
+          "file": "Microsoft.Azure.Cosmos/tests/Microsoft.Azure.Cosmos.Tests/Direct/Diagnostics/EtwTraceListenerTests.cs",
+          "line": 65,
+          "end_line": 75,
+          "kind": "unit",
+          "categories": [
+            "WindowsIntegration"
+          ],
+          "evidence_level": "V2",
+          "assertion_lines": [
+            74
+          ],
+          "assertion_summary": "Asserts formatted ETW message is truncated to MaxEtwEventLength. [WindowsIntegration]; requires an ETW session.",
+          "ci_jobs": [
+            {
+              "job_id": "pr.unit",
+              "selection": "declared-filter-match",
+              "compiled": "yes",
+              "advisory": false,
+              "execution": "unknown",
+              "required": "unknown"
+            },
+            {
+              "job_id": "pr.unit.coverage",
+              "selection": "declared-filter-match",
+              "compiled": "yes",
+              "advisory": false,
+              "execution": "unknown",
+              "required": "unknown"
+            },
+            {
+              "job_id": "pr.preview.unit",
+              "selection": "declared-filter-match",
+              "compiled": "yes",
+              "advisory": false,
+              "execution": "unknown",
+              "required": "unknown"
+            }
+          ],
+          "transport": "none",
+          "covers_cells": [
+            "truncation"
+          ]
+        }
+      ],
+      "gaps": [
+        {
+          "gap_id": "G-DIAG-013-1",
+          "severity": "low",
+          "summary": "No test shows the emitting Request(...) wrapper invokes the redaction before WriteEvent (tests call the static helper).",
+          "suggested_test": "EventListener on DocumentClientEventSource: trigger a request event with Authorization 'secret'; assert payload contains 'REDACTED' and not 'secret'."
+        }
+      ],
+      "peer_sdk_refs": []
+    },
+    {
+      "behavior_id": "B-DIAG-014",
+      "title": "Each operation runs under one ActivityId scope that is stable across its retries and restored afterwards",
+      "lane_ids": [
+        "F-28"
+      ],
+      "component_ids": [
+        "core.diagnostics-telemetry"
+      ],
+      "source_refs": [
+        "Microsoft.Azure.Cosmos/src/ActivityScope.cs:1-34"
+      ],
+      "statement": "OperationHelper wraps the operation in an ActivityScope that sets Trace.CorrelationManager.ActivityId to a new id when none exists, keeps it across SDK retries of the same operation and restores the previous id on dispose.",
+      "cells": {
+        "transport": "none (unit) + direct E2E retries"
+      },
+      "authority": "SDK source at the pin (current behavior, not a documented contract)",
+      "concept_ref_waiver": "No canonical concept doc section covers SDK client-side diagnostics/telemetry surfaces at concept-doc commit 2248410.",
+      "cosmos_concept_refs": [],
+      "interacts_with": [
+        "B-DIAG-005"
+      ],
+      "tests": [
+        {
+          "test_id": "Microsoft.Azure.Cosmos.Tests::Microsoft.Azure.Cosmos.Tests.CosmosDiagnosticsUnitTests.ValidateActivityScope",
+          "file": "Microsoft.Azure.Cosmos/tests/Microsoft.Azure.Cosmos.Tests/CosmosDiagnosticsUnitTests.cs",
+          "line": 26,
+          "end_line": 44,
+          "kind": "unit",
+          "categories": [],
+          "evidence_level": "V2",
+          "assertion_lines": [
+            34,
+            35,
+            36,
+            39,
+            41
+          ],
+          "assertion_summary": "Asserts a new non-empty id inside scope, CreateIfDefaultActivityId semantics, and restore on dispose.",
+          "ci_jobs": [
+            {
+              "job_id": "pr.unit",
+              "selection": "declared-filter-match",
+              "compiled": "yes",
+              "advisory": false,
+              "execution": "unknown",
+              "required": "unknown"
+            },
+            {
+              "job_id": "pr.unit.coverage",
+              "selection": "declared-filter-match",
+              "compiled": "yes",
+              "advisory": false,
+              "execution": "unknown",
+              "required": "unknown"
+            },
+            {
+              "job_id": "pr.preview.unit",
+              "selection": "declared-filter-match",
+              "compiled": "yes",
+              "advisory": false,
+              "execution": "unknown",
+              "required": "unknown"
+            }
+          ],
+          "transport": "none",
+          "covers_cells": [
+            "scope set/restore"
+          ]
+        },
+        {
+          "test_id": "Microsoft.Azure.Cosmos.EmulatorTests::Microsoft.Azure.Cosmos.EmulatorTests.Tracing.EndToEndTraceWriterBaselineTests.PointOperationsExceptionsAsync",
+          "file": "Microsoft.Azure.Cosmos/tests/Microsoft.Azure.Cosmos.EmulatorTests/Tracing/EndToEndTraceWriterBaselineTests.cs",
+          "line": 1065,
+          "end_line": 1300,
+          "kind": "emulator",
+          "categories": [
+            "UpdateContract"
+          ],
+          "evidence_level": "V1",
+          "assertion_lines": [
+            1184,
+            1194
+          ],
+          "assertion_summary": "Interceptor asserts a non-empty ActivityId and the same ActivityId across forbidden retries. Asserts run inside the transport interceptor; Direct. pr.emulator.2.",
+          "ci_jobs": [
+            {
+              "job_id": "pr.emulator.2",
+              "selection": "declared-filter-match",
+              "compiled": "yes",
+              "advisory": false,
+              "execution": "unknown",
+              "required": "unknown"
+            }
+          ],
+          "transport": "direct",
+          "covers_cells": [
+            "same id across retries"
+          ]
+        }
+      ],
+      "gaps": [],
+      "peer_sdk_refs": []
+    }
+  ]
+}

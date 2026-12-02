@@ -1,6 +1,6 @@
 # .NET SDK behavior-to-test traceability map
 
-**Status: first slice (v0.1.0), pinned to Azure/azure-cosmos-dotnet-v3
+**Status: first slice plus five-lane extension (v0.1.0 schema), pinned to Azure/azure-cosmos-dotnet-v3
 `417ca338e09e7174c3f4d1a701ff2932d65aa844`** (re-pinned from `5e78c411`; see
 `pin.json` `repin_log` for the drift). This is a project-owned assurance
 artifact. It is not a contract the SDK has accepted. It does not record CI
@@ -94,7 +94,12 @@ for core source changes.
    stale. Say so instead of trusting them.
 
 The tier starts at the highest `base_risk` among touched components. Rules can
-only raise it; see [risk-rules.json](risk-rules.json).
+only raise it; see [risk-rules.json](risk-rules.json). A rule with `path_globs`
+fires for every changed path that matches. `R-BASELINE-CHANGED` uses this to
+raise edits to `BaselineTest/TestBaseline/**` to medium. Baseline tests compare
+output in a helper (`BaselineTests.cs`), so editing an expected LINQ, query
+plan or trace baseline changes the asserted contract without touching an
+Assert line, and `R-TEST-WEAKENED` cannot see it.
 
 ## Commands
 
@@ -197,8 +202,9 @@ They are at the current pin, after the two gap closures below.
 
 ## Gap classification
 
-[gaps/gap-classification.json](gaps/gap-classification.json) records all 64
-first-slice gaps at the pin. For each gap, lane agents searched the whole SDK
+[gaps/gap-classification.json](gaps/gap-classification.json) records all 143
+gaps at the pin: 64 from the first slice and 79 from the five-lane extension
+(query 17, batch/bulk 18, Direct 16, partitioning/caches 12, diagnostics 16). For each gap, lane agents searched the whole SDK
 test tree, including the in-memory emulator tests, and recorded existing tests
 with the same evidence ladder. Test ids and locations were then normalised to
 the inventory, and 47 off-by-one assertion lines were snapped to the adjacent
@@ -206,20 +212,24 @@ assert. Each open gap gets the cheapest closure class that can fully close it:
 
 | Class | Meaning | Open gaps |
 |---|---|---|
-| (a) `inmemory` | Test in `Microsoft.Azure.Cosmos.InMemoryEmulatorTests` using only host capabilities at the pin (Gateway mode, split/merge, multi-region, replication pause/resume, throttling, consistency) | 0 |
-| (b) `unit` | Unit test with mocks or fakes in `Microsoft.Azure.Cosmos.Tests` | 46 (34 partially covered) |
-| (c) `real-emulator-or-live` | Windows emulator, Direct mode, live or multi-region account; also gaps the in-memory host cannot reach yet | 9 (6 partially covered) |
-| (d) `product-decision` | Expected behavior undecided, or a suspected product bug | 5 (1 suspected bug) |
+| (a) `inmemory` | Test in `Microsoft.Azure.Cosmos.InMemoryEmulatorTests` using only host capabilities at the pin (Gateway mode, split/merge, multi-region, replication pause/resume, throttling, consistency) | 5 (4 partially covered) |
+| (b) `unit` | Unit test with mocks or fakes in `Microsoft.Azure.Cosmos.Tests` | 103 (68 partially covered) |
+| (c) `real-emulator-or-live` | Windows emulator, Direct mode, live or multi-region account; also gaps the in-memory host cannot reach yet | 20 (14 partially covered) |
+| (d) `product-decision` | Expected behavior undecided, or a suspected product bug | 11 (2 suspected bugs) |
 
 Two gaps were closed by existing tests, spot-checked against the source:
 GAP-REGION-001-a (`LocationCacheTests.VerifyRegionExcludedTest`, single-master
 write rows) and G-CF-007E-1
 (`ChangeFeedIteratorCore_OnRetriableCosmosException_HasMoreResults`).
 
-Two more gaps are `closed-on-branch` (see below), so 2 + 2 + 46 + 9 + 5 = 64.
+Two more gaps are `closed-on-branch` (see below), so
+2 + 2 + 5 + 103 + 20 + 11 = 143.
 
 `inmemory` and `unit` gaps that still need work carry `rank_in_class` (risk
-score, then severity, then id). The original 10 `inmemory` gaps were routed to
+score, then severity, then id) across all lanes. The extension re-ranked the
+`unit` class globally; `routing.unit.previous_ranks` keeps each first-slice
+unit gap's earlier rank, because a parallel SDK session (branch
+`kushagrathapar-dotnet-unit-gap-tests`) works from that ranking. The original 10 `inmemory` gaps were routed to
 SDK session 8352f34d ("In-memory emulator gap tests"); each `proposed_test`
 names the `ci-scenarios.json` group (Items or Reads) it must be added to,
 because an unlisted test never runs in PR CI. `lookup.py` shows each gap's
@@ -264,6 +274,28 @@ reference by id; `validate.py` rejects an `inmemory` gap that references one.
   serving region's id, so merging East and West tokens throws in
   `VectorSessionToken.Merge`.
 
+The extension inspected the host source at 13b9707 for query and batch/bulk
+and added nine limitations:
+
+- EMU-RID-METADATA-404 also blocks most query and bulk testing: per the query
+  and batch lane agents, SQL queries and bulk resolve partition key ranges by
+  collection RID. So query and batch/bulk gaps are mostly (b) or (c). The
+  existing in-memory tests only run PK-scoped `GetItemQueryIterator` calls
+  without query text (`ItemTests.cs:167`, `PartitionTopologyTests.cs:159`),
+  so SQL-text query support on the host is unverified either way.
+- Query: EMU-QUERY-NO-AGGREGATE-REWRITE, EMU-QUERY-GROUPBY-METADATA,
+  EMU-QUERY-NO-VECTOR-HYBRID and EMU-QUERY-OFFSET-CONTINUATION.
+- Batch/bulk: EMU-BATCH-JSON-ONLY (no HybridRow batch bodies),
+  EMU-BATCH-NO-PATCH-OP, EMU-NO-BULK-NONATOMIC and the fidelity issue
+  EMU-PATCH-FILTER-PREDICATE-IGNORED.
+- Partitioning: EMU-PK-MISMATCH-NO-SUBSTATUS (fidelity).
+
+The five new (a) gaps, in rank order, are G-BATCH-012-1 (point patch with a
+stale If-Match returns 412; the host checks If-Match on patch), G-DIAG-002-1,
+G-DIAG-005-1, G-DIAG-011-1 and G-DIAG-001-2. G-DIAG-011-1 uses a PK-scoped SQL
+query; if the host fails it on RID metadata, move it to (c) under
+EMU-RID-METADATA-404.
+
 Other findings from the search:
 
 - B-SESSION-010's statement was corrected:
@@ -277,6 +309,37 @@ Other findings from the search:
 - Product decisions: B-SESSION-004-G2 (.NET merges parent tokens on a
   partition merge, which concept doc 16 says not to do), G-OPTIONS-007-01
   (options clone is shallow), G-CF-006-1, GAP-016-a.
+- Extension product decisions: G-QUERY-002-2 (ODE continuation after a split),
+  G-BATCH-003-1 (no client-side 100-operation or size limit:
+  `SinglePartitionKeyServerBatchRequest` passes `int.MaxValue`),
+  G-BATCH-011-2 (patch retried after a lost response may double-apply),
+  G-DIRECT-008-2, G-DIAG-006-2 (RequestCharge after retries: final attempt or
+  sum). G-DIAG-004-1 is a suspected bug: in Gateway mode
+  `GetFailedRequestCount` is always 0.
+
+### Test defects found in the extension
+
+These tests run but do not assert what their names say. Evidence is capped
+accordingly, and the defect is recorded on the behavior:
+
+- `SanityQueryTests.cs:540` discards the result of `Enumerable.Append`, so the
+  ServiceInterop half of the query-plan test never runs.
+- `QuorumReaderTests.cs:152` asserts that Gone replicas *are* included,
+  contradicting its name.
+- `PartitionKeyInternalTest.cs:564` uses `StringAssert.Equals` (object
+  equality, a no-op), so the V1 hash vectors are unchecked.
+- `BatchAsyncBatcherTests.cs:778` checks operation 2 twice and never
+  operation 3; `RetriesOn413_3204` actually tests substatus 3402.
+- Tests named `DoesNotRetryOn410` assert a retry; `PartitionKeyRangeHandlerTests`
+  has a copy-paste error.
+- `DispatcherIdleTimerFixTests` only check method signatures by reflection.
+- Ignored or outside PR CI: `TestQueryNonExistentRangeInContinuationToken`,
+  `FullPipelineTests.GroupBy`, `BatchRateLimitingAsync`, two
+  `ConsistencyWriterTests`; `FaultInjectionDirectModeTests` run in no PR job;
+  the QueryAsync and TypedPoint trace baselines run only in
+  `pr.emulator.flaky`.
+- Baseline equality is asserted in a helper (`BaselineTests.cs:136`), so
+  baseline tests rate at most I1 in this map.
 
 ### Lookup dry runs (nothing posted)
 
@@ -286,7 +349,7 @@ These are recent merged SDK PRs, run with `lookup.py --pr N --repo Azure/azure-c
 |---|---|---|
 | Azure/azure-cosmos-dotnet-v3#6214 (thin-client compound session tokens) | high | It touches the implementation files of B-SESSION-001/005/006/007/011; `R-HIGH-RISK-GAP` fires on B-SESSION-006 (no Direct wire-token test) |
 | Azure/azure-cosmos-dotnet-v3#6210 (pkrange cache 429) | high | The base risk of `core.metadata-caches`. The first version of `lookup.py` flagged moved asserts as weakening; moved or re-indented lines are now ignored |
-| Azure/azure-cosmos-dotnet-v3#6225 (hierarchical PK query plans) | high | `R-VERIFICATION-SURFACE` (pipeline YAML), `R-INSUFFICIENT-EVIDENCE` (query lane is L0), `R-CROSS-LANE`, and two removed asserts in `CosmosTargetsInteropPublishTests` that need justification |
+| Azure/azure-cosmos-dotnet-v3#6225 (hierarchical PK query plans) | high | `R-VERIFICATION-SURFACE` (pipeline YAML), `R-CROSS-LANE` (F-08, F-16, F-17), and two removed asserts in `CosmosTargetsInteropPublishTests` that need justification. Rerun after the extension: it now touches B-QUERY-002 and B-QUERY-010, so `R-INSUFFICIENT-EVIDENCE` (query was L0) no longer fires |
 | Azure/azure-cosmos-dotnet-v3#6228 (removes full-text test skips) | low | Test-only, no weakening |
 
 ## First slice and later lanes
@@ -298,16 +361,18 @@ The first slice maps the user-selected lanes:
 - change feed (F-22, F-23)
 - options (F-02)
 
+The extension maps five more lanes (66 behaviors, 121 in total):
+
+- query (F-16, F-17): `behaviors/query.json`
+- batch and bulk (F-19, F-20): `behaviors/batch-bulk.json`
+- Direct transport (F-13): `behaviors/direct.json`
+- partitioning and caches (F-07, F-08): `behaviors/partitioning-caches.json`
+- diagnostics (F-28): `behaviors/diagnostics.json`
+
 Every other component is L0 only, so a PR touching it gets
 `R-INSUFFICIENT-EVIDENCE`. See [generated/map.md](generated/map.md) for the
-current behaviors, evidence and gaps. Suggested next lanes:
-
-- query (F-16, F-17)
-- batch and bulk (F-19, F-20)
-- Direct transport (F-13)
-- partitioning and caches (F-07, F-08)
-- diagnostics (F-28)
-- the companions (N-04, N-05, N-06)
+current behaviors, evidence and gaps. Suggested next lanes: the companions
+(N-04, N-05, N-06).
 
 Peer-SDK parity (`peer_sdk_refs`) is not researched yet.
 

@@ -1,0 +1,2329 @@
+{
+  "schema_version": "0.1.0",
+  "kind": "dotnet-traceability-behaviors",
+  "sdk_commit": "417ca338e09e7174c3f4d1a701ff2932d65aa844",
+  "lane": "query",
+  "title": "Query, LINQ and pagination",
+  "scope": "SQL query plan retrieval (ServiceInterop vs gateway), pipeline selection (passthrough/full/ODE) and target-range routing, cross-partition parallel and ORDER BY drains across split/merge, continuation token parsing and resume, aggregates/DISTINCT/GROUP BY/TOP/OFFSET LIMIT, query options and request headers, read-feed paging, stale-name-cache retry, one hybrid-search behavior and LINQ translation (F-16, F-17 partial, F-18, N-01).",
+  "not_covered": [
+    "Full-text search and vector policy specifics beyond the single hybrid behavior (F-17)",
+    "Offline/secondary-index routing (SecondaryIndexRouting) and query metrics/index advisor",
+    "SqlObjects visitors, SQL parser baseline tests and query plan baseline/interop tests",
+    "LINQ serializer options, CosmosLinqExtensions helpers and per-function translation coverage",
+    "Change feed iterators (change-feed lane) and FeedRange APIs beyond read-feed paging",
+    "Query diagnostics/trace content and request charge aggregation"
+  ],
+  "behaviors": [
+    {
+      "behavior_id": "B-QUERY-001",
+      "title": "Query plan comes from ServiceInterop unless bypass is on (env var, unavailable interop, or Linux default), else from a gateway QueryPlan request; ServiceInterop failures surface as CosmosException 400 with the inner error",
+      "lane_ids": [
+        "F-16"
+      ],
+      "component_ids": [
+        "core.query"
+      ],
+      "source_refs": [
+        "Microsoft.Azure.Cosmos/src/Query/Core/Pipeline/CosmosQueryExecutionContextFactory.cs:575-620",
+        "Microsoft.Azure.Cosmos/src/Query/Core/QueryPlan/QueryPlanRetriever.cs:21-166",
+        "Microsoft.Azure.Cosmos/src/Query/Core/QueryPlan/LinuxQueryPlanInterop.cs:29-32"
+      ],
+      "statement": "GetPartitionedQueryExecutionInfoAsync asks QueryPlanRetriever for the plan. If BypassQueryParsing is true (AZURE_COSMOS_BYPASS_QUERY_PARSING, or the native interop is unavailable; on Linux this is the default unless UseQueryInterop is set and the library loads), the SDK sends an OperationType.QueryPlan request to the gateway with SupportedQueryFeatures, propagating excludeRegions. Otherwise it parses locally via ServiceInterop and converts a parse failure into a CosmosException 400 carrying the inner exception, trace and diagnostics.",
+      "cells": {
+        "transport": "any (plan source is independent of data transport)",
+        "platform": "Windows x64 = ServiceInterop by default; Linux/macOS = gateway plan by default",
+        "operation": "SQL query (non-null QueryDefinition)"
+      },
+      "authority": "SDK source at pin 417ca33 = current behavior, not a contract.",
+      "cosmos_concept_refs": [
+        "cosmosdb-design-docs:src/content/docs/07-query-engine.mdx#scoped-native-query-execution"
+      ],
+      "interacts_with": [
+        "B-QUERY-002",
+        "B-QUERY-010"
+      ],
+      "tests": [
+        {
+          "test_id": "Microsoft.Azure.Cosmos.Tests::Microsoft.Azure.Cosmos.Tests.Query.QueryPlanRetrieverTests.ServiceInterop_BadRequestContainsInnerException",
+          "file": "Microsoft.Azure.Cosmos/tests/Microsoft.Azure.Cosmos.Tests/Query/QueryPlanRetrieverTests.cs",
+          "line": 87,
+          "end_line": 124,
+          "kind": "unit",
+          "categories": [],
+          "evidence_level": "V2",
+          "assertion_lines": [
+            120,
+            121,
+            122,
+            123
+          ],
+          "assertion_summary": "Mocked ServiceInterop failure: asserts 400 status, inner exception present, trace and diagnostics attached.",
+          "ci_jobs": [
+            {
+              "job_id": "pr.unit",
+              "selection": "declared-filter-match",
+              "compiled": "yes",
+              "advisory": false,
+              "execution": "unknown",
+              "required": "unknown"
+            },
+            {
+              "job_id": "pr.unit.coverage",
+              "selection": "declared-filter-match",
+              "compiled": "yes",
+              "advisory": false,
+              "execution": "unknown",
+              "required": "unknown"
+            },
+            {
+              "job_id": "pr.qpi.linux",
+              "selection": "declared-filter-match",
+              "compiled": "yes",
+              "advisory": false,
+              "execution": "unknown",
+              "required": "unknown"
+            },
+            {
+              "job_id": "pr.preview.unit",
+              "selection": "declared-filter-match",
+              "compiled": "yes",
+              "advisory": false,
+              "execution": "unknown",
+              "required": "unknown"
+            }
+          ],
+          "transport": "none",
+          "covers_cells": [
+            "ServiceInterop failure"
+          ]
+        },
+        {
+          "test_id": "Microsoft.Azure.Cosmos.Tests::Microsoft.Azure.Cosmos.Tests.Query.QueryPlanRetrieverTests.TestBypassQueryParsing",
+          "file": "Microsoft.Azure.Cosmos/tests/Microsoft.Azure.Cosmos.Tests/Query/QueryPlanRetrieverTests.cs",
+          "line": 203,
+          "end_line": 274,
+          "kind": "unit",
+          "categories": [],
+          "evidence_level": "V2",
+          "assertion_lines": [
+            206,
+            233,
+            263,
+            272
+          ],
+          "assertion_summary": "Asserts default bypass false on this host, env-var values map to the expected bypass flag case-insensitively, and invalid values raise a FormatException. Does not test the Linux UseQueryInterop default.",
+          "ci_jobs": [
+            {
+              "job_id": "pr.unit",
+              "selection": "declared-filter-match",
+              "compiled": "yes",
+              "advisory": false,
+              "execution": "unknown",
+              "required": "unknown"
+            },
+            {
+              "job_id": "pr.unit.coverage",
+              "selection": "declared-filter-match",
+              "compiled": "yes",
+              "advisory": false,
+              "execution": "unknown",
+              "required": "unknown"
+            },
+            {
+              "job_id": "pr.qpi.linux",
+              "selection": "declared-filter-match",
+              "compiled": "yes",
+              "advisory": false,
+              "execution": "unknown",
+              "required": "unknown"
+            },
+            {
+              "job_id": "pr.preview.unit",
+              "selection": "declared-filter-match",
+              "compiled": "yes",
+              "advisory": false,
+              "execution": "unknown",
+              "required": "unknown"
+            }
+          ],
+          "transport": "none",
+          "covers_cells": [
+            "bypass env var"
+          ]
+        },
+        {
+          "test_id": "Microsoft.Azure.Cosmos.Tests::Microsoft.Azure.Cosmos.Tests.Query.QueryPlanRetrieverTests.GetQueryPlanThroughGatewayAsync_PropagatesExcludeRegionsToQueryPlanRequest",
+          "file": "Microsoft.Azure.Cosmos/tests/Microsoft.Azure.Cosmos.Tests/Query/QueryPlanRetrieverTests.cs",
+          "line": 276,
+          "end_line": 322,
+          "kind": "unit",
+          "categories": [],
+          "evidence_level": "V2",
+          "assertion_lines": [
+            321
+          ],
+          "assertion_summary": "Asserts the gateway QueryPlan request carries the ExcludeRegions from the request options.",
+          "ci_jobs": [
+            {
+              "job_id": "pr.unit",
+              "selection": "declared-filter-match",
+              "compiled": "yes",
+              "advisory": false,
+              "execution": "unknown",
+              "required": "unknown"
+            },
+            {
+              "job_id": "pr.unit.coverage",
+              "selection": "declared-filter-match",
+              "compiled": "yes",
+              "advisory": false,
+              "execution": "unknown",
+              "required": "unknown"
+            },
+            {
+              "job_id": "pr.qpi.linux",
+              "selection": "declared-filter-match",
+              "compiled": "yes",
+              "advisory": false,
+              "execution": "unknown",
+              "required": "unknown"
+            },
+            {
+              "job_id": "pr.preview.unit",
+              "selection": "declared-filter-match",
+              "compiled": "yes",
+              "advisory": false,
+              "execution": "unknown",
+              "required": "unknown"
+            }
+          ],
+          "transport": "mock",
+          "covers_cells": [
+            "gateway plan"
+          ]
+        },
+        {
+          "test_id": "Microsoft.Azure.Cosmos.EmulatorTests::Microsoft.Azure.Cosmos.EmulatorTests.Query.SanityQueryTests.TestQueryPlanGatewayAndServiceInteropAsync",
+          "file": "Microsoft.Azure.Cosmos/tests/Microsoft.Azure.Cosmos.EmulatorTests/Query/SanityQueryTests.cs",
+          "line": 508,
+          "end_line": 597,
+          "kind": "emulator",
+          "categories": [
+            "Query"
+          ],
+          "evidence_level": "V1",
+          "assertion_lines": [
+            577,
+            586
+          ],
+          "assertion_summary": "Gateway-plan path only: asserts drained count and that the mock gateway plan retriever was called (or not, for ODE single-partition). TEST BUG: line 540 calls isGatewayQueryPlanOptions.Append(false) and discards the LINQ result, so the ServiceInterop branch and its assert at line 590 never run.",
+          "ci_jobs": [
+            {
+              "job_id": "pr.emulator.1",
+              "selection": "declared-filter-match",
+              "compiled": "yes",
+              "advisory": false,
+              "execution": "unknown",
+              "required": "unknown"
+            }
+          ],
+          "transport": "both",
+          "covers_cells": [
+            "gateway plan"
+          ]
+        }
+      ],
+      "gaps": [
+        {
+          "gap_id": "G-QUERY-001-1",
+          "severity": "medium",
+          "summary": "The ServiceInterop half of TestQueryPlanGatewayAndServiceInteropAsync is dead code (discarded Enumerable.Append at SanityQueryTests.cs:540), so no test asserts that ServiceInterop mode never issues a gateway QueryPlan request.",
+          "suggested_test": "Unit: mock CosmosQueryClient with ByPassQueryParsing()=false and a canned TryGetPartitionedQueryExecutionInfoAsync; drain a cross-partition query and assert ExecuteQueryPlanRequestAsync is never called; also fix Append -> Add in the emulator test."
+        },
+        {
+          "gap_id": "G-QUERY-001-2",
+          "severity": "low",
+          "summary": "No test identified for the Linux default (LinuxQueryPlanInterop: bypass unless UseQueryInterop is set and the native library loads).",
+          "suggested_test": "Unit: with UseQueryInterop unset, assert the plan is requested via ExecuteQueryPlanRequestAsync on non-Windows; with it set but the library missing, assert fallback to gateway."
+        }
+      ],
+      "peer_sdk_refs": []
+    },
+    {
+      "behavior_id": "B-QUERY-002",
+      "title": "Pipeline selection: client-side passthrough, full distributed pipeline, or Optimistic Direct Execution (ODE); ODE continuation forces ODE and fails with InvalidOperationException after a split",
+      "lane_ids": [
+        "F-16",
+        "F-18"
+      ],
+      "component_ids": [
+        "core.query"
+      ],
+      "source_refs": [
+        "Microsoft.Azure.Cosmos/src/Query/Core/Pipeline/CosmosQueryExecutionContextFactory.cs:84-250",
+        "Microsoft.Azure.Cosmos/src/Query/Core/Pipeline/CosmosQueryExecutionContextFactory.cs:252-433",
+        "Microsoft.Azure.Cosmos/src/Query/Core/Pipeline/CosmosQueryExecutionContextFactory.cs:502-571",
+        "Microsoft.Azure.Cosmos/src/Query/Core/Pipeline/CosmosQueryExecutionContextFactory.cs:622-680",
+        "Microsoft.Azure.Cosmos/src/Query/Core/Pipeline/CosmosQueryExecutionContextFactory.cs:726-805"
+      ],
+      "statement": "The factory resolves target ranges (PK-scoped queries use the owning range; otherwise ranges overlapping the plan query ranges), then chooses: ODE for a single range when enabled (or whenever the continuation is an ODE token), passthrough (parallel stage with PrefetchSinglePage) when the plan needs no client-side operators, or the full pipeline. An ODE continuation that now maps to more than one range throws InvalidOperationException asking the user to restart without the token.",
+      "cells": {
+        "transport": "any",
+        "scope": "single-partition (PK), cross-partition, ODE",
+        "operation": "SQL query"
+      },
+      "authority": "SDK source at pin 417ca33 = current behavior, not a contract.",
+      "cosmos_concept_refs": [
+        "cosmosdb-design-docs:src/content/docs/04-partitioning.mdx#points-and-routing-intervals",
+        "cosmosdb-design-docs:src/content/docs/04-partitioning.mdx#feed-scopes-are-sdk-specific",
+        "cosmosdb-design-docs:src/content/docs/07-query-engine.mdx#scoped-native-query-execution"
+      ],
+      "interacts_with": [
+        "B-QUERY-001",
+        "B-QUERY-003",
+        "B-QUERY-005"
+      ],
+      "tests": [
+        {
+          "test_id": "Microsoft.Azure.Cosmos.Tests::Microsoft.Azure.Cosmos.Tests.Query.OptimisticDirectExecutionQueryBaselineTests.QueryWithODEContinuationTokenShouldUseODEPipelineRegardlessOfODESettings",
+          "file": "Microsoft.Azure.Cosmos/tests/Microsoft.Azure.Cosmos.Tests/Query/OptimisticDirectExecutionQueryBaselineTests.cs",
+          "line": 106,
+          "end_line": 152,
+          "kind": "unit",
+          "categories": [],
+          "evidence_level": "V2",
+          "assertion_lines": [
+            129,
+            145,
+            149
+          ],
+          "assertion_summary": "For all four ODE flag combinations, an ODE token resumes and drains 90 items on one range; with a multi-range container the same token fails with the partition-split InvalidOperationException message.",
+          "ci_jobs": [
+            {
+              "job_id": "pr.unit",
+              "selection": "declared-filter-match",
+              "compiled": "yes",
+              "advisory": false,
+              "execution": "unknown",
+              "required": "unknown"
+            },
+            {
+              "job_id": "pr.unit.coverage",
+              "selection": "declared-filter-match",
+              "compiled": "yes",
+              "advisory": false,
+              "execution": "unknown",
+              "required": "unknown"
+            },
+            {
+              "job_id": "pr.qpi.linux",
+              "selection": "declared-filter-match",
+              "compiled": "yes",
+              "advisory": false,
+              "execution": "unknown",
+              "required": "unknown"
+            },
+            {
+              "job_id": "pr.preview.unit",
+              "selection": "declared-filter-match",
+              "compiled": "yes",
+              "advisory": false,
+              "execution": "unknown",
+              "required": "unknown"
+            }
+          ],
+          "transport": "none",
+          "covers_cells": [
+            "ODE resume",
+            "ODE after split"
+          ]
+        },
+        {
+          "test_id": "Microsoft.Azure.Cosmos.Tests::Microsoft.Azure.Cosmos.Tests.Query.OptimisticDirectExecutionQueryBaselineTests.QueryWithoutODEContinuationTokenShouldHonorODESettings",
+          "file": "Microsoft.Azure.Cosmos/tests/Microsoft.Azure.Cosmos.Tests/Query/OptimisticDirectExecutionQueryBaselineTests.cs",
+          "line": 154,
+          "end_line": 175,
+          "kind": "unit",
+          "categories": [],
+          "evidence_level": "V1",
+          "assertion_lines": [
+            173
+          ],
+          "assertion_summary": "Asserts 100 items drained for each flag combination; the ODE-vs-not pipeline choice is checked inside helper GetPipelineAndDrainAsync (outside span), so capped at V1.",
+          "ci_jobs": [
+            {
+              "job_id": "pr.unit",
+              "selection": "declared-filter-match",
+              "compiled": "yes",
+              "advisory": false,
+              "execution": "unknown",
+              "required": "unknown"
+            },
+            {
+              "job_id": "pr.unit.coverage",
+              "selection": "declared-filter-match",
+              "compiled": "yes",
+              "advisory": false,
+              "execution": "unknown",
+              "required": "unknown"
+            },
+            {
+              "job_id": "pr.qpi.linux",
+              "selection": "declared-filter-match",
+              "compiled": "yes",
+              "advisory": false,
+              "execution": "unknown",
+              "required": "unknown"
+            },
+            {
+              "job_id": "pr.preview.unit",
+              "selection": "declared-filter-match",
+              "compiled": "yes",
+              "advisory": false,
+              "execution": "unknown",
+              "required": "unknown"
+            }
+          ],
+          "transport": "none",
+          "covers_cells": [
+            "ODE settings"
+          ]
+        },
+        {
+          "test_id": "Microsoft.Azure.Cosmos.Tests::Microsoft.Azure.Cosmos.Tests.Query.CosmosQueryClientCoreTests.OverlappingQueryPlan_InjectedGatewayRoutesWithoutOverlapsAsync",
+          "file": "Microsoft.Azure.Cosmos/tests/Microsoft.Azure.Cosmos.Tests/Query/CosmosQueryClientCoreTests.cs",
+          "line": 32,
+          "end_line": 49,
+          "kind": "unit",
+          "categories": [],
+          "evidence_level": "V1",
+          "assertion_lines": [
+            46,
+            48
+          ],
+          "assertion_summary": "Injected gateway plan with overlapping ranges; routing/no-overlap and plan request headers asserted in helpers (CosmosQueryClientCoreTests.cs:85-91 and FactoryTests.VerifyOverlappingQueryPlanExecutionAsync), outside the span.",
+          "ci_jobs": [
+            {
+              "job_id": "pr.unit",
+              "selection": "declared-filter-match",
+              "compiled": "yes",
+              "advisory": false,
+              "execution": "unknown",
+              "required": "unknown"
+            },
+            {
+              "job_id": "pr.unit.coverage",
+              "selection": "declared-filter-match",
+              "compiled": "yes",
+              "advisory": false,
+              "execution": "unknown",
+              "required": "unknown"
+            },
+            {
+              "job_id": "pr.preview.unit",
+              "selection": "declared-filter-match",
+              "compiled": "yes",
+              "advisory": false,
+              "execution": "unknown",
+              "required": "unknown"
+            }
+          ],
+          "data_driven": true,
+          "transport": "mock",
+          "covers_cells": [
+            "target range resolution"
+          ]
+        },
+        {
+          "test_id": "Microsoft.Azure.Cosmos.EmulatorTests::Microsoft.Azure.Cosmos.EmulatorTests.Query.BypassQueryParsingTests.TestBypassQueryParsing",
+          "file": "Microsoft.Azure.Cosmos/tests/Microsoft.Azure.Cosmos.EmulatorTests/Query/BypassQueryParsingTests.cs",
+          "line": 31,
+          "end_line": 54,
+          "kind": "emulator",
+          "categories": [
+            "Query"
+          ],
+          "evidence_level": "V1",
+          "assertion_lines": [
+            49
+          ],
+          "assertion_summary": "Expects the Passthrough pipeline for simple projections with bypass on, Direct+Gateway, non/single/multi-partition; assertions are in helper ValidateQueryBypass (outside span).",
+          "ci_jobs": [
+            {
+              "job_id": "pr.emulator.1",
+              "selection": "declared-filter-match",
+              "compiled": "yes",
+              "advisory": false,
+              "execution": "unknown",
+              "required": "unknown"
+            }
+          ],
+          "transport": "both",
+          "covers_cells": [
+            "passthrough"
+          ]
+        }
+      ],
+      "gaps": [
+        {
+          "gap_id": "G-QUERY-002-1",
+          "severity": "medium",
+          "summary": "ODE fallback on 410 for a multi-partition container is commented out (OptimisticDirectExecutionQueryBaselineTests.cs:524-531); only the single-partition case is asserted.",
+          "suggested_test": "Unit: fix the mock GetCachedContainerQueryPropertiesAsync to honor PK on a multi-range container, inject 410/1002 on the ODE request, assert the query falls back to the distributed pipeline and returns all items once."
+        },
+        {
+          "gap_id": "G-QUERY-002-2",
+          "severity": "low",
+          "summary": "An ODE continuation on a split container fails with a raw InvalidOperationException rather than a CosmosException (400); the error contract is undecided.",
+          "suggested_test": "Decide whether this should be a CosmosException BadRequest with a substatus; then assert the type in QueryWithODEContinuationTokenShouldUseODEPipelineRegardlessOfODESettings."
+        }
+      ],
+      "peer_sdk_refs": []
+    },
+    {
+      "behavior_id": "B-QUERY-003",
+      "title": "Cross-partition parallel drain handles 410/1002 by splitting into child ranges (refreshing the cache when only one child is known) or keeping the range on merge, returning every document once",
+      "lane_ids": [
+        "F-16",
+        "F-18"
+      ],
+      "component_ids": [
+        "core.query",
+        "core.pagination-readfeed"
+      ],
+      "source_refs": [
+        "Microsoft.Azure.Cosmos/src/Pagination/CrossPartitionRangePageAsyncEnumerator.cs:95-160",
+        "Microsoft.Azure.Cosmos/src/Pagination/CrossPartitionRangePageAsyncEnumerator.cs:217-222",
+        "Microsoft.Azure.Cosmos/src/Query/Core/Pipeline/CrossPartition/Parallel/ParallelCrossPartitionQueryPipelineStage.cs:1-275"
+      ],
+      "statement": "When a partition page fails with 410/PartitionKeyRangeGone, the cross-partition enumerator fetches child ranges; if it gets at most one it refreshes the range cache and retries. Two or more children replace the parent with the same state; one child (merge) re-enqueues the current enumerator with EPK filtering. Other failures are surfaced to the caller without advancing state.",
+      "cells": {
+        "transport": "any",
+        "topology": "split, merge during drain",
+        "operation": "cross-partition query and read feed"
+      },
+      "authority": "SDK source at pin 417ca33 = current behavior, not a contract.",
+      "cosmos_concept_refs": [
+        "cosmosdb-design-docs:src/content/docs/04-partitioning.mdx#topology-changes-the-serving-entries",
+        "cosmosdb-design-docs:src/content/docs/07-query-engine.mdx#paging-without-early-exit"
+      ],
+      "interacts_with": [
+        "B-QUERY-004",
+        "B-QUERY-005",
+        "B-QUERY-011"
+      ],
+      "tests": [
+        {
+          "test_id": "Microsoft.Azure.Cosmos.Tests::Microsoft.Azure.Cosmos.Tests.Query.Pipeline.ParallelCrossPartitionQueryPipelineStageTests.TestDrainWithStateSplitsAndMergeAsync",
+          "file": "Microsoft.Azure.Cosmos/tests/Microsoft.Azure.Cosmos.Tests/Query/Pipeline/ParallelCrossPartitionQueryPipelineStageTests.cs",
+          "line": 156,
+          "end_line": 249,
+          "kind": "unit",
+          "categories": [],
+          "evidence_level": "V1",
+          "assertion_lines": [
+            189,
+            248
+          ],
+          "assertion_summary": "Data-driven random splits/merges while draining with resumed state; asserts only that the total count equals 1000. No duplicate or missing-id check, so a lost item plus a duplicate would pass.",
+          "ci_jobs": [
+            {
+              "job_id": "pr.unit",
+              "selection": "declared-filter-match",
+              "compiled": "yes",
+              "advisory": false,
+              "execution": "unknown",
+              "required": "unknown"
+            },
+            {
+              "job_id": "pr.unit.coverage",
+              "selection": "declared-filter-match",
+              "compiled": "yes",
+              "advisory": false,
+              "execution": "unknown",
+              "required": "unknown"
+            },
+            {
+              "job_id": "pr.preview.unit",
+              "selection": "declared-filter-match",
+              "compiled": "yes",
+              "advisory": false,
+              "execution": "unknown",
+              "required": "unknown"
+            }
+          ],
+          "data_driven": true,
+          "transport": "none",
+          "covers_cells": [
+            "split",
+            "merge"
+          ]
+        },
+        {
+          "test_id": "Microsoft.Azure.Cosmos.Tests::Microsoft.Azure.Cosmos.Tests.FeedRange.ReadFeedIteratorCoreTests.ReadFeedIteratorCore_HandlesSplitsThroughPipeline",
+          "file": "Microsoft.Azure.Cosmos/tests/Microsoft.Azure.Cosmos.Tests/FeedRange/ReadFeedTokenIteratorCoreTests.cs",
+          "line": 123,
+          "end_line": 148,
+          "kind": "unit",
+          "categories": [],
+          "evidence_level": "V1",
+          "assertion_lines": [
+            147
+          ],
+          "assertion_summary": "Read feed through the pipeline with a split; asserts count only.",
+          "ci_jobs": [
+            {
+              "job_id": "pr.unit",
+              "selection": "declared-filter-match",
+              "compiled": "yes",
+              "advisory": false,
+              "execution": "unknown",
+              "required": "unknown"
+            },
+            {
+              "job_id": "pr.unit.coverage",
+              "selection": "declared-filter-match",
+              "compiled": "yes",
+              "advisory": false,
+              "execution": "unknown",
+              "required": "unknown"
+            },
+            {
+              "job_id": "pr.preview.unit",
+              "selection": "declared-filter-match",
+              "compiled": "yes",
+              "advisory": false,
+              "execution": "unknown",
+              "required": "unknown"
+            }
+          ],
+          "transport": "mock",
+          "covers_cells": [
+            "split"
+          ]
+        }
+      ],
+      "gaps": [
+        {
+          "gap_id": "G-QUERY-003-1",
+          "severity": "high",
+          "summary": "No PR test asserts the exact set of ids (no duplicates, none missing) after a split or merge mid-drain; current tests only compare counts.",
+          "suggested_test": "Unit: in-memory DocumentContainer with 1000 unique ids, split after page 1 and merge after page 3 while resuming from serialized continuations; assert the returned ids equal the inserted set exactly."
+        },
+        {
+          "gap_id": "G-QUERY-003-2",
+          "severity": "medium",
+          "summary": "The \"only one child known -> RefreshProviderAsync -> retry\" path (stale range cache after a split) is not isolated by any test identified.",
+          "suggested_test": "Unit: feed range provider returns one child on the first GetChildRangeAsync and two after RefreshProviderAsync; assert the refresh is called once and both children are drained."
+        }
+      ],
+      "peer_sdk_refs": []
+    },
+    {
+      "behavior_id": "B-QUERY-004",
+      "title": "Cross-partition ORDER BY k-way merges partition streams in sort order and resumes from an OrderBy continuation across splits/merges",
+      "lane_ids": [
+        "F-16",
+        "F-18"
+      ],
+      "component_ids": [
+        "core.query"
+      ],
+      "source_refs": [
+        "Microsoft.Azure.Cosmos/src/Query/Core/Pipeline/CrossPartition/OrderBy/OrderByCrossPartitionQueryPipelineStage.cs:200-250",
+        "Microsoft.Azure.Cosmos/src/Query/Core/Pipeline/CrossPartition/OrderBy/OrderByCrossPartitionQueryPipelineStage.cs:420-570",
+        "Microsoft.Azure.Cosmos/src/Query/Core/Pipeline/PipelineFactory.cs:189-205"
+      ],
+      "statement": "For queries with ORDER BY the pipeline uses OrderByCrossPartitionQueryPipelineStage (or the non-streaming variant), merging per-range results by the order-by values and _rid. On resume it rewrites the per-range query with filters derived from the OrderBy continuation (value and _rid/skip count for ties) and handles 410/1002 by splitting the range enumerator.",
+      "cells": {
+        "transport": "any",
+        "topology": "stable, split, merge",
+        "order": "streaming, non-streaming"
+      },
+      "authority": "SDK source at pin 417ca33 = current behavior, not a contract.",
+      "cosmos_concept_refs": [
+        "cosmosdb-design-docs:src/content/docs/07-query-engine.mdx#paging-without-early-exit",
+        "cosmosdb-design-docs:src/content/docs/04-partitioning.mdx#topology-changes-the-serving-entries"
+      ],
+      "interacts_with": [
+        "B-QUERY-003",
+        "B-QUERY-005"
+      ],
+      "tests": [
+        {
+          "test_id": "Microsoft.Azure.Cosmos.Tests::Microsoft.Azure.Cosmos.Tests.Query.Pipeline.OrderByCrossPartitionQueryPipelineStageTests.TestDrainWithStateSplitsAndMergeAsync",
+          "file": "Microsoft.Azure.Cosmos/tests/Microsoft.Azure.Cosmos.Tests/Query/Pipeline/OrderByCrossPartitionQueryPipelineStageTests.cs",
+          "line": 568,
+          "end_line": 696,
+          "kind": "unit",
+          "categories": [],
+          "evidence_level": "V1",
+          "assertion_lines": [
+            633,
+            637,
+            695
+          ],
+          "assertion_summary": "Random splits/merges with resumed state; asserts no failure and the count. It does NOT assert that results are in sort order or unique.",
+          "ci_jobs": [
+            {
+              "job_id": "pr.unit",
+              "selection": "declared-filter-match",
+              "compiled": "yes",
+              "advisory": false,
+              "execution": "unknown",
+              "required": "unknown"
+            },
+            {
+              "job_id": "pr.unit.coverage",
+              "selection": "declared-filter-match",
+              "compiled": "yes",
+              "advisory": false,
+              "execution": "unknown",
+              "required": "unknown"
+            },
+            {
+              "job_id": "pr.preview.unit",
+              "selection": "declared-filter-match",
+              "compiled": "yes",
+              "advisory": false,
+              "execution": "unknown",
+              "required": "unknown"
+            }
+          ],
+          "data_driven": true,
+          "transport": "none",
+          "covers_cells": [
+            "split",
+            "merge"
+          ]
+        },
+        {
+          "test_id": "Microsoft.Azure.Cosmos.Tests::Microsoft.Azure.Cosmos.Tests.Query.Pipeline.NonStreamingOrderByQueryTests.SplittingContainerParityTests",
+          "file": "Microsoft.Azure.Cosmos/tests/Microsoft.Azure.Cosmos.Tests/Query/Pipeline/NonStreamingOrderByQueryTests.cs",
+          "line": 141,
+          "end_line": 168,
+          "kind": "unit",
+          "categories": [],
+          "evidence_level": "V1",
+          "assertion_lines": [
+            159
+          ],
+          "assertion_summary": "Non-streaming ORDER BY parity on a splitting container; order validated by Validate.IndexIsInOrder inside helper RunParityTests (NonStreamingOrderByQueryTests.cs:1428-1470), outside span.",
+          "ci_jobs": [
+            {
+              "job_id": "pr.unit",
+              "selection": "declared-filter-match",
+              "compiled": "yes",
+              "advisory": false,
+              "execution": "unknown",
+              "required": "unknown"
+            },
+            {
+              "job_id": "pr.unit.coverage",
+              "selection": "declared-filter-match",
+              "compiled": "yes",
+              "advisory": false,
+              "execution": "unknown",
+              "required": "unknown"
+            },
+            {
+              "job_id": "pr.preview.unit",
+              "selection": "declared-filter-match",
+              "compiled": "yes",
+              "advisory": false,
+              "execution": "unknown",
+              "required": "unknown"
+            }
+          ],
+          "transport": "none",
+          "covers_cells": [
+            "non-streaming",
+            "split"
+          ]
+        },
+        {
+          "test_id": "Microsoft.Azure.Cosmos.EmulatorTests::Microsoft.Azure.Cosmos.EmulatorTests.Query.OrderByQueryTests.TestQueryCrossPartitionWithContinuationsAsync",
+          "file": "Microsoft.Azure.Cosmos/tests/Microsoft.Azure.Cosmos.EmulatorTests/Query/OrderByQueryTests.cs",
+          "line": 315,
+          "end_line": 357,
+          "kind": "emulator",
+          "categories": [
+            "Query"
+          ],
+          "evidence_level": "V1",
+          "assertion_lines": [
+            350
+          ],
+          "assertion_summary": "Emulator cross-partition ORDER BY with continuations; assertions are in helpers outside the span.",
+          "ci_jobs": [
+            {
+              "job_id": "pr.emulator.1",
+              "selection": "declared-filter-match",
+              "compiled": "yes",
+              "advisory": false,
+              "execution": "unknown",
+              "required": "unknown"
+            }
+          ],
+          "transport": "both",
+          "covers_cells": [
+            "continuation"
+          ]
+        }
+      ],
+      "gaps": [
+        {
+          "gap_id": "G-QUERY-004-1",
+          "severity": "high",
+          "summary": "No PR unit test asserts streaming ORDER BY output is in sort order and duplicate-free when resuming from continuations across a split/merge; the split test checks only the count.",
+          "suggested_test": "Unit: extend OrderBy TestDrainWithStateSplitsAndMergeAsync to collect the order-by field and ids, assert non-decreasing order and a unique id set equal to the inserted set."
+        },
+        {
+          "gap_id": "G-QUERY-004-2",
+          "severity": "medium",
+          "summary": "Ties (equal ORDER BY values spanning partitions and page boundaries) resumed via continuation are not specifically asserted to be neither skipped nor repeated.",
+          "suggested_test": "Unit: 300 docs with only 3 distinct order-by values over 4 ranges, page size 7, resume from every continuation; assert each id appears exactly once and order is non-decreasing."
+        }
+      ],
+      "peer_sdk_refs": []
+    },
+    {
+      "behavior_id": "B-QUERY-005",
+      "title": "Continuation tokens are parsed and validated per pipeline; malformed tokens fail with MalformedContinuationToken (400) and parallel tokens map onto split/merged ranges on resume",
+      "lane_ids": [
+        "F-18"
+      ],
+      "component_ids": [
+        "core.query"
+      ],
+      "source_refs": [
+        "Microsoft.Azure.Cosmos/src/Query/Core/Pipeline/CosmosQueryExecutionContextFactory.cs:124-151",
+        "Microsoft.Azure.Cosmos/src/Query/v3Query/QueryIterator.cs:113-142",
+        "Microsoft.Azure.Cosmos/src/Query/Core/Pipeline/Tokens/PipelineContinuationToken.cs"
+      ],
+      "statement": "The iterator parses the user continuation as a CosmosElement and the factory/pipeline stages validate its shape (versioned pipeline token, array of per-range tokens for parallel/order-by). Invalid tokens produce MalformedContinuationTokenException mapped to 400. Valid parallel tokens are mapped to the current ranges: on split the token applies to each child, on merge the merged range resumes with EPK filtering.",
+      "cells": {
+        "transport": "any",
+        "pipeline": "parallel, order-by, pipelined",
+        "topology": "stable, split, merge"
+      },
+      "authority": "SDK source at pin 417ca33 = current behavior, not a contract.",
+      "cosmos_concept_refs": [
+        "cosmosdb-design-docs:src/content/docs/07-query-engine.mdx#paging-without-early-exit",
+        "cosmosdb-design-docs:src/content/docs/04-partitioning.mdx#topology-changes-the-serving-entries"
+      ],
+      "interacts_with": [
+        "B-QUERY-002",
+        "B-QUERY-003",
+        "B-QUERY-004"
+      ],
+      "tests": [
+        {
+          "test_id": "Microsoft.Azure.Cosmos.Tests::Microsoft.Azure.Cosmos.Tests.Query.Pipeline.OrderByCrossPartitionQueryPipelineStageTests.MonadicCreate_NonCosmosArrayContinuationToken",
+          "file": "Microsoft.Azure.Cosmos/tests/Microsoft.Azure.Cosmos.Tests/Query/Pipeline/OrderByCrossPartitionQueryPipelineStageTests.cs",
+          "line": 88,
+          "end_line": 110,
+          "kind": "unit",
+          "categories": [],
+          "evidence_level": "V2",
+          "assertion_lines": [
+            108,
+            109
+          ],
+          "assertion_summary": "Object token for ORDER BY stage: asserts creation fails with MalformedContinuationTokenException.",
+          "ci_jobs": [
+            {
+              "job_id": "pr.unit",
+              "selection": "declared-filter-match",
+              "compiled": "yes",
+              "advisory": false,
+              "execution": "unknown",
+              "required": "unknown"
+            },
+            {
+              "job_id": "pr.unit.coverage",
+              "selection": "declared-filter-match",
+              "compiled": "yes",
+              "advisory": false,
+              "execution": "unknown",
+              "required": "unknown"
+            },
+            {
+              "job_id": "pr.preview.unit",
+              "selection": "declared-filter-match",
+              "compiled": "yes",
+              "advisory": false,
+              "execution": "unknown",
+              "required": "unknown"
+            }
+          ],
+          "transport": "none",
+          "covers_cells": [
+            "order-by malformed"
+          ]
+        },
+        {
+          "test_id": "Microsoft.Azure.Cosmos.Tests::Microsoft.Azure.Cosmos.Tests.Query.Pipeline.ParallelCrossPartitionQueryPipelineStageTests.MonadicCreate_NonCosmosArrayContinuationToken",
+          "file": "Microsoft.Azure.Cosmos/tests/Microsoft.Azure.Cosmos.Tests/Query/Pipeline/ParallelCrossPartitionQueryPipelineStageTests.cs",
+          "line": 46,
+          "end_line": 63,
+          "kind": "unit",
+          "categories": [],
+          "evidence_level": "V2",
+          "assertion_lines": [
+            61,
+            62
+          ],
+          "assertion_summary": "Object token for the parallel stage: asserts MalformedContinuationTokenException.",
+          "ci_jobs": [
+            {
+              "job_id": "pr.unit",
+              "selection": "declared-filter-match",
+              "compiled": "yes",
+              "advisory": false,
+              "execution": "unknown",
+              "required": "unknown"
+            },
+            {
+              "job_id": "pr.unit.coverage",
+              "selection": "declared-filter-match",
+              "compiled": "yes",
+              "advisory": false,
+              "execution": "unknown",
+              "required": "unknown"
+            },
+            {
+              "job_id": "pr.preview.unit",
+              "selection": "declared-filter-match",
+              "compiled": "yes",
+              "advisory": false,
+              "execution": "unknown",
+              "required": "unknown"
+            }
+          ],
+          "transport": "none",
+          "covers_cells": [
+            "parallel malformed"
+          ]
+        },
+        {
+          "test_id": "Microsoft.Azure.Cosmos.Tests::Microsoft.Azure.Cosmos.Query.PipelineContinuationTokenTests.Tests",
+          "file": "Microsoft.Azure.Cosmos/tests/Microsoft.Azure.Cosmos.Tests/Query/ContinuationTokens/PipelineContinuationTokenTests.cs",
+          "line": 18,
+          "end_line": 66,
+          "kind": "unit",
+          "categories": [],
+          "evidence_level": "V1",
+          "assertion_lines": [
+            65
+          ],
+          "assertion_summary": "Baseline-file comparison of pipeline continuation token parsing (ExecuteTestSuite at line 65); expectations live in the baseline XML.",
+          "ci_jobs": [
+            {
+              "job_id": "pr.unit",
+              "selection": "declared-filter-match",
+              "compiled": "yes",
+              "advisory": false,
+              "execution": "unknown",
+              "required": "unknown"
+            },
+            {
+              "job_id": "pr.unit.coverage",
+              "selection": "declared-filter-match",
+              "compiled": "yes",
+              "advisory": false,
+              "execution": "unknown",
+              "required": "unknown"
+            },
+            {
+              "job_id": "pr.preview.unit",
+              "selection": "declared-filter-match",
+              "compiled": "yes",
+              "advisory": false,
+              "execution": "unknown",
+              "required": "unknown"
+            }
+          ],
+          "transport": "none",
+          "covers_cells": [
+            "pipeline token versions"
+          ]
+        },
+        {
+          "test_id": "Microsoft.Azure.Cosmos.Tests::Microsoft.Azure.Cosmos.Tests.Query.ContinuationResumeLogicTests.ResumeOnASplit",
+          "file": "Microsoft.Azure.Cosmos/tests/Microsoft.Azure.Cosmos.Tests/Query/ContinuationResumeLogicTests.cs",
+          "line": 143,
+          "end_line": 157,
+          "kind": "unit",
+          "categories": [],
+          "evidence_level": "V1",
+          "assertion_lines": [
+            151
+          ],
+          "assertion_summary": "Parallel token for a parent range maps onto both children after a split; assertions in helper RunTryGetInitializationInfo (outside span).",
+          "ci_jobs": [
+            {
+              "job_id": "pr.unit",
+              "selection": "declared-filter-match",
+              "compiled": "yes",
+              "advisory": false,
+              "execution": "unknown",
+              "required": "unknown"
+            },
+            {
+              "job_id": "pr.unit.coverage",
+              "selection": "declared-filter-match",
+              "compiled": "yes",
+              "advisory": false,
+              "execution": "unknown",
+              "required": "unknown"
+            },
+            {
+              "job_id": "pr.preview.unit",
+              "selection": "declared-filter-match",
+              "compiled": "yes",
+              "advisory": false,
+              "execution": "unknown",
+              "required": "unknown"
+            }
+          ],
+          "transport": "none",
+          "covers_cells": [
+            "split resume"
+          ]
+        }
+      ],
+      "gaps": [
+        {
+          "gap_id": "G-QUERY-005-1",
+          "severity": "medium",
+          "summary": "QueryTests.TestQueryNonExistentRangeInContinuationToken (resume with a token naming a range that no longer exists) is [Ignore]d and in no PR job; the end-to-end 400-vs-resume outcome is unasserted.",
+          "suggested_test": "Unit: in-memory DocumentContainer, take a continuation, split the range twice, resume; assert all remaining items are returned once (or a defined 400), not a 410 loop."
+        }
+      ],
+      "peer_sdk_refs": []
+    },
+    {
+      "behavior_id": "B-QUERY-006",
+      "title": "Aggregates (COUNT/SUM/MIN/MAX/AVG and DCOUNT) are combined client-side across partitions and pages into a single result",
+      "lane_ids": [
+        "F-16"
+      ],
+      "component_ids": [
+        "core.query"
+      ],
+      "source_refs": [
+        "Microsoft.Azure.Cosmos/src/Query/Core/Pipeline/Aggregate/AggregateQueryPipelineStage.cs:1-212",
+        "Microsoft.Azure.Cosmos/src/Query/Core/Pipeline/PipelineFactory.cs:220-230"
+      ],
+      "statement": "When the plan has aggregates without GROUP BY, AggregateQueryPipelineStage drains all partition pages and folds per-partition partial aggregates into one value (DCOUNT via the DCount stage), emitting a single page.",
+      "cells": {
+        "transport": "any",
+        "scope": "cross-partition",
+        "operation": "VALUE aggregate and DCOUNT"
+      },
+      "authority": "SDK source at pin 417ca33 = current behavior, not a contract.",
+      "cosmos_concept_refs": [
+        "cosmosdb-design-docs:src/content/docs/07-query-engine.mdx#scoped-native-query-execution"
+      ],
+      "interacts_with": [
+        "B-QUERY-002"
+      ],
+      "tests": [
+        {
+          "test_id": "Microsoft.Azure.Cosmos.Tests::Microsoft.Azure.Cosmos.Tests.Query.Pipeline.AggregateQueryPipelineStageTests.SinglePageAsync",
+          "file": "Microsoft.Azure.Cosmos/tests/Microsoft.Azure.Cosmos.Tests/Query/Pipeline/AggregateQueryPipelineStageTests.cs",
+          "line": 24,
+          "end_line": 45,
+          "kind": "unit",
+          "categories": [],
+          "evidence_level": "V2",
+          "assertion_lines": [
+            43,
+            44
+          ],
+          "assertion_summary": "Asserts the aggregated value from a single page source.",
+          "ci_jobs": [
+            {
+              "job_id": "pr.unit",
+              "selection": "declared-filter-match",
+              "compiled": "yes",
+              "advisory": false,
+              "execution": "unknown",
+              "required": "unknown"
+            },
+            {
+              "job_id": "pr.unit.coverage",
+              "selection": "declared-filter-match",
+              "compiled": "yes",
+              "advisory": false,
+              "execution": "unknown",
+              "required": "unknown"
+            },
+            {
+              "job_id": "pr.preview.unit",
+              "selection": "declared-filter-match",
+              "compiled": "yes",
+              "advisory": false,
+              "execution": "unknown",
+              "required": "unknown"
+            }
+          ],
+          "transport": "none",
+          "covers_cells": [
+            "single page"
+          ]
+        },
+        {
+          "test_id": "Microsoft.Azure.Cosmos.Tests::Microsoft.Azure.Cosmos.Tests.Query.Pipeline.AggregateQueryPipelineStageTests.MultiplePagesAsync",
+          "file": "Microsoft.Azure.Cosmos/tests/Microsoft.Azure.Cosmos.Tests/Query/Pipeline/AggregateQueryPipelineStageTests.cs",
+          "line": 47,
+          "end_line": 68,
+          "kind": "unit",
+          "categories": [],
+          "evidence_level": "V2",
+          "assertion_lines": [
+            66,
+            67
+          ],
+          "assertion_summary": "Asserts the aggregated value across multiple source pages.",
+          "ci_jobs": [
+            {
+              "job_id": "pr.unit",
+              "selection": "declared-filter-match",
+              "compiled": "yes",
+              "advisory": false,
+              "execution": "unknown",
+              "required": "unknown"
+            },
+            {
+              "job_id": "pr.unit.coverage",
+              "selection": "declared-filter-match",
+              "compiled": "yes",
+              "advisory": false,
+              "execution": "unknown",
+              "required": "unknown"
+            },
+            {
+              "job_id": "pr.preview.unit",
+              "selection": "declared-filter-match",
+              "compiled": "yes",
+              "advisory": false,
+              "execution": "unknown",
+              "required": "unknown"
+            }
+          ],
+          "transport": "none",
+          "covers_cells": [
+            "multi page"
+          ]
+        },
+        {
+          "test_id": "Microsoft.Azure.Cosmos.Tests::Microsoft.Azure.Cosmos.Tests.Query.Pipeline.FullPipelineTests.Aggregates",
+          "file": "Microsoft.Azure.Cosmos/tests/Microsoft.Azure.Cosmos.Tests/Query/Pipeline/FullPipelineTests.cs",
+          "line": 171,
+          "end_line": 194,
+          "kind": "unit",
+          "categories": [],
+          "evidence_level": "V2",
+          "assertion_lines": [
+            185,
+            188,
+            192
+          ],
+          "assertion_summary": "Full pipeline on a multi-range in-memory container: asserts aggregate results (count/value) end to end.",
+          "ci_jobs": [
+            {
+              "job_id": "pr.unit",
+              "selection": "declared-filter-match",
+              "compiled": "yes",
+              "advisory": false,
+              "execution": "unknown",
+              "required": "unknown"
+            },
+            {
+              "job_id": "pr.unit.coverage",
+              "selection": "declared-filter-match",
+              "compiled": "yes",
+              "advisory": false,
+              "execution": "unknown",
+              "required": "unknown"
+            },
+            {
+              "job_id": "pr.qpi.linux",
+              "selection": "declared-filter-match",
+              "compiled": "yes",
+              "advisory": false,
+              "execution": "unknown",
+              "required": "unknown"
+            },
+            {
+              "job_id": "pr.preview.unit",
+              "selection": "declared-filter-match",
+              "compiled": "yes",
+              "advisory": false,
+              "execution": "unknown",
+              "required": "unknown"
+            }
+          ],
+          "transport": "none",
+          "covers_cells": [
+            "cross-partition"
+          ]
+        },
+        {
+          "test_id": "Microsoft.Azure.Cosmos.Tests::Microsoft.Azure.Cosmos.Tests.Query.Pipeline.FullPipelineTests.DCount",
+          "file": "Microsoft.Azure.Cosmos/tests/Microsoft.Azure.Cosmos.Tests/Query/Pipeline/FullPipelineTests.cs",
+          "line": 196,
+          "end_line": 213,
+          "kind": "unit",
+          "categories": [],
+          "evidence_level": "V2",
+          "assertion_lines": [
+            209,
+            210,
+            211,
+            212
+          ],
+          "assertion_summary": "Full pipeline DCOUNT: asserts the single distinct-count result.",
+          "ci_jobs": [
+            {
+              "job_id": "pr.unit",
+              "selection": "declared-filter-match",
+              "compiled": "yes",
+              "advisory": false,
+              "execution": "unknown",
+              "required": "unknown"
+            },
+            {
+              "job_id": "pr.unit.coverage",
+              "selection": "declared-filter-match",
+              "compiled": "yes",
+              "advisory": false,
+              "execution": "unknown",
+              "required": "unknown"
+            },
+            {
+              "job_id": "pr.qpi.linux",
+              "selection": "declared-filter-match",
+              "compiled": "yes",
+              "advisory": false,
+              "execution": "unknown",
+              "required": "unknown"
+            },
+            {
+              "job_id": "pr.preview.unit",
+              "selection": "declared-filter-match",
+              "compiled": "yes",
+              "advisory": false,
+              "execution": "unknown",
+              "required": "unknown"
+            }
+          ],
+          "transport": "none",
+          "covers_cells": [
+            "DCOUNT"
+          ]
+        }
+      ],
+      "gaps": [],
+      "peer_sdk_refs": []
+    },
+    {
+      "behavior_id": "B-QUERY-007",
+      "title": "DISTINCT (ordered/unordered) and GROUP BY are evaluated client-side across partitions",
+      "lane_ids": [
+        "F-16"
+      ],
+      "component_ids": [
+        "core.query"
+      ],
+      "source_refs": [
+        "Microsoft.Azure.Cosmos/src/Query/Core/Pipeline/Distinct/DistinctQueryPipelineStage.cs:1-260",
+        "Microsoft.Azure.Cosmos/src/Query/Core/Pipeline/GroupBy/GroupByQueryPipelineStage.cs:1-380",
+        "Microsoft.Azure.Cosmos/src/Query/Core/Pipeline/PipelineFactory.cs:232-252"
+      ],
+      "statement": "DISTINCT uses an ordered or unordered distinct map (hash-based) to drop duplicates across pages and partitions; GROUP BY drains all ranges, groups by aliases and folds aggregates per group, emitting groups in pages bounded by the page size limit.",
+      "cells": {
+        "transport": "any",
+        "scope": "cross-partition",
+        "operation": "DISTINCT, GROUP BY"
+      },
+      "authority": "SDK source at pin 417ca33 = current behavior, not a contract.",
+      "cosmos_concept_refs": [
+        "cosmosdb-design-docs:src/content/docs/07-query-engine.mdx#scoped-native-query-execution"
+      ],
+      "interacts_with": [
+        "B-QUERY-006"
+      ],
+      "tests": [
+        {
+          "test_id": "Microsoft.Azure.Cosmos.Tests::Microsoft.Azure.Cosmos.Tests.Query.Pipeline.DistinctQueryPipelineStageTests.SanityTests",
+          "file": "Microsoft.Azure.Cosmos/tests/Microsoft.Azure.Cosmos.Tests/Query/Pipeline/DistinctQueryPipelineStageTests.cs",
+          "line": 118,
+          "end_line": 149,
+          "kind": "unit",
+          "categories": [],
+          "evidence_level": "V1",
+          "assertion_lines": [
+            148
+          ],
+          "assertion_summary": "Distinct over pages; expectations asserted in helper RunTests (outside span).",
+          "ci_jobs": [
+            {
+              "job_id": "pr.unit",
+              "selection": "declared-filter-match",
+              "compiled": "yes",
+              "advisory": false,
+              "execution": "unknown",
+              "required": "unknown"
+            },
+            {
+              "job_id": "pr.unit.coverage",
+              "selection": "declared-filter-match",
+              "compiled": "yes",
+              "advisory": false,
+              "execution": "unknown",
+              "required": "unknown"
+            },
+            {
+              "job_id": "pr.preview.unit",
+              "selection": "declared-filter-match",
+              "compiled": "yes",
+              "advisory": false,
+              "execution": "unknown",
+              "required": "unknown"
+            }
+          ],
+          "transport": "none",
+          "covers_cells": [
+            "ordered",
+            "unordered"
+          ]
+        },
+        {
+          "test_id": "Microsoft.Azure.Cosmos.Tests::Microsoft.Azure.Cosmos.Tests.Query.Pipeline.DistinctQueryPipelineStageTests.MixedTypeTests",
+          "file": "Microsoft.Azure.Cosmos/tests/Microsoft.Azure.Cosmos.Tests/Query/Pipeline/DistinctQueryPipelineStageTests.cs",
+          "line": 151,
+          "end_line": 169,
+          "kind": "unit",
+          "categories": [],
+          "evidence_level": "V1",
+          "assertion_lines": [
+            168
+          ],
+          "assertion_summary": "Mixed-type distinct; asserted in helper RunTests (outside span).",
+          "ci_jobs": [
+            {
+              "job_id": "pr.unit",
+              "selection": "declared-filter-match",
+              "compiled": "yes",
+              "advisory": false,
+              "execution": "unknown",
+              "required": "unknown"
+            },
+            {
+              "job_id": "pr.unit.coverage",
+              "selection": "declared-filter-match",
+              "compiled": "yes",
+              "advisory": false,
+              "execution": "unknown",
+              "required": "unknown"
+            },
+            {
+              "job_id": "pr.preview.unit",
+              "selection": "declared-filter-match",
+              "compiled": "yes",
+              "advisory": false,
+              "execution": "unknown",
+              "required": "unknown"
+            }
+          ],
+          "transport": "none",
+          "covers_cells": [
+            "mixed types"
+          ]
+        },
+        {
+          "test_id": "Microsoft.Azure.Cosmos.Tests::Microsoft.Azure.Cosmos.Tests.Query.Pipeline.GroupByQueryPipelineStageTests.SinglePageAsync",
+          "file": "Microsoft.Azure.Cosmos/tests/Microsoft.Azure.Cosmos.Tests/Query/Pipeline/GroupByQueryPipelineStageTests.cs",
+          "line": 24,
+          "end_line": 45,
+          "kind": "unit",
+          "categories": [],
+          "evidence_level": "V2",
+          "assertion_lines": [
+            42,
+            43,
+            44
+          ],
+          "assertion_summary": "GROUP BY over a single page: asserts group count and per-group values.",
+          "ci_jobs": [
+            {
+              "job_id": "pr.unit",
+              "selection": "declared-filter-match",
+              "compiled": "yes",
+              "advisory": false,
+              "execution": "unknown",
+              "required": "unknown"
+            },
+            {
+              "job_id": "pr.unit.coverage",
+              "selection": "declared-filter-match",
+              "compiled": "yes",
+              "advisory": false,
+              "execution": "unknown",
+              "required": "unknown"
+            },
+            {
+              "job_id": "pr.preview.unit",
+              "selection": "declared-filter-match",
+              "compiled": "yes",
+              "advisory": false,
+              "execution": "unknown",
+              "required": "unknown"
+            }
+          ],
+          "transport": "none",
+          "covers_cells": [
+            "single page"
+          ]
+        },
+        {
+          "test_id": "Microsoft.Azure.Cosmos.Tests::Microsoft.Azure.Cosmos.Tests.Query.Pipeline.FullPipelineTests.GroupBy",
+          "file": "Microsoft.Azure.Cosmos/tests/Microsoft.Azure.Cosmos.Tests/Query/Pipeline/FullPipelineTests.cs",
+          "line": 215,
+          "end_line": 231,
+          "kind": "unit",
+          "categories": [],
+          "evidence_level": "I1",
+          "assertion_lines": [],
+          "assertion_summary": "[Ignore]d: full-pipeline GROUP BY across ranges is not run.",
+          "ci_jobs": [],
+          "ignored": true,
+          "transport": "none",
+          "covers_cells": [
+            "cross-partition"
+          ]
+        }
+      ],
+      "gaps": [
+        {
+          "gap_id": "G-QUERY-007-1",
+          "severity": "medium",
+          "summary": "Cross-partition GROUP BY through the full pipeline is not exercised in PR unit CI (FullPipelineTests.GroupBy is ignored; stage test uses one page).",
+          "suggested_test": "Unit: un-ignore/repair FullPipelineTests.GroupBy on a 4-range container; assert one row per group with correct COUNT/SUM merged across ranges and pages."
+        }
+      ],
+      "peer_sdk_refs": []
+    },
+    {
+      "behavior_id": "B-QUERY-008",
+      "title": "TOP and OFFSET/LIMIT are applied client-side and shrink the per-partition page-size hint when ORDER BY is present",
+      "lane_ids": [
+        "F-16"
+      ],
+      "component_ids": [
+        "core.query"
+      ],
+      "source_refs": [
+        "Microsoft.Azure.Cosmos/src/Query/Core/Pipeline/PipelineFactory.cs:255-295",
+        "Microsoft.Azure.Cosmos/src/Query/Core/Pipeline/Take/TakeQueryPipelineStage.Client.cs:1-392",
+        "Microsoft.Azure.Cosmos/src/Query/Core/Pipeline/Skip/SkipQueryPipelineStage.cs"
+      ],
+      "statement": "Skip and Take stages wrap the pipeline for OFFSET, LIMIT and TOP. With ORDER BY the page size sent to partitions is reduced to OFFSET+LIMIT or TOP (bounded by MaxItemCount); without ORDER BY the default page size is kept.",
+      "cells": {
+        "transport": "any",
+        "scope": "cross-partition",
+        "operation": "TOP, OFFSET LIMIT"
+      },
+      "authority": "SDK source at pin 417ca33 = current behavior, not a contract.",
+      "cosmos_concept_refs": [
+        "cosmosdb-design-docs:src/content/docs/07-query-engine.mdx#paging-without-early-exit"
+      ],
+      "interacts_with": [
+        "B-QUERY-009"
+      ],
+      "tests": [
+        {
+          "test_id": "Microsoft.Azure.Cosmos.Tests::Microsoft.Azure.Cosmos.Tests.Query.Pipeline.TakeQueryPipelineStageTests.SanityTests",
+          "file": "Microsoft.Azure.Cosmos/tests/Microsoft.Azure.Cosmos.Tests/Query/Pipeline/TakeQueryPipelineStageTests.cs",
+          "line": 20,
+          "end_line": 40,
+          "kind": "unit",
+          "categories": [],
+          "evidence_level": "V2",
+          "assertion_lines": [
+            38
+          ],
+          "assertion_summary": "Asserts Take returns min(takeCount, available) for 0,1,n,2n.",
+          "ci_jobs": [
+            {
+              "job_id": "pr.unit",
+              "selection": "declared-filter-match",
+              "compiled": "yes",
+              "advisory": false,
+              "execution": "unknown",
+              "required": "unknown"
+            },
+            {
+              "job_id": "pr.unit.coverage",
+              "selection": "declared-filter-match",
+              "compiled": "yes",
+              "advisory": false,
+              "execution": "unknown",
+              "required": "unknown"
+            },
+            {
+              "job_id": "pr.preview.unit",
+              "selection": "declared-filter-match",
+              "compiled": "yes",
+              "advisory": false,
+              "execution": "unknown",
+              "required": "unknown"
+            }
+          ],
+          "transport": "none",
+          "covers_cells": [
+            "TOP/LIMIT"
+          ]
+        },
+        {
+          "test_id": "Microsoft.Azure.Cosmos.Tests::Microsoft.Azure.Cosmos.Tests.Query.Pipeline.SkipQueryPipelineStageTests.SanityTests",
+          "file": "Microsoft.Azure.Cosmos/tests/Microsoft.Azure.Cosmos.Tests/Query/Pipeline/SkipQueryPipelineStageTests.cs",
+          "line": 20,
+          "end_line": 40,
+          "kind": "unit",
+          "categories": [],
+          "evidence_level": "V2",
+          "assertion_lines": [
+            38
+          ],
+          "assertion_summary": "Asserts Skip returns max(n - offset, 0) elements.",
+          "ci_jobs": [
+            {
+              "job_id": "pr.unit",
+              "selection": "declared-filter-match",
+              "compiled": "yes",
+              "advisory": false,
+              "execution": "unknown",
+              "required": "unknown"
+            },
+            {
+              "job_id": "pr.unit.coverage",
+              "selection": "declared-filter-match",
+              "compiled": "yes",
+              "advisory": false,
+              "execution": "unknown",
+              "required": "unknown"
+            },
+            {
+              "job_id": "pr.preview.unit",
+              "selection": "declared-filter-match",
+              "compiled": "yes",
+              "advisory": false,
+              "execution": "unknown",
+              "required": "unknown"
+            }
+          ],
+          "transport": "none",
+          "covers_cells": [
+            "OFFSET"
+          ]
+        },
+        {
+          "test_id": "Microsoft.Azure.Cosmos.Tests::Microsoft.Azure.Cosmos.Tests.Query.Pipeline.FullPipelineTests.Top",
+          "file": "Microsoft.Azure.Cosmos/tests/Microsoft.Azure.Cosmos.Tests/Query/Pipeline/FullPipelineTests.cs",
+          "line": 139,
+          "end_line": 153,
+          "kind": "unit",
+          "categories": [],
+          "evidence_level": "V2",
+          "assertion_lines": [
+            152
+          ],
+          "assertion_summary": "Full pipeline TOP: asserts result count.",
+          "ci_jobs": [
+            {
+              "job_id": "pr.unit",
+              "selection": "declared-filter-match",
+              "compiled": "yes",
+              "advisory": false,
+              "execution": "unknown",
+              "required": "unknown"
+            },
+            {
+              "job_id": "pr.unit.coverage",
+              "selection": "declared-filter-match",
+              "compiled": "yes",
+              "advisory": false,
+              "execution": "unknown",
+              "required": "unknown"
+            },
+            {
+              "job_id": "pr.qpi.linux",
+              "selection": "declared-filter-match",
+              "compiled": "yes",
+              "advisory": false,
+              "execution": "unknown",
+              "required": "unknown"
+            },
+            {
+              "job_id": "pr.preview.unit",
+              "selection": "declared-filter-match",
+              "compiled": "yes",
+              "advisory": false,
+              "execution": "unknown",
+              "required": "unknown"
+            }
+          ],
+          "transport": "none",
+          "covers_cells": [
+            "TOP"
+          ]
+        },
+        {
+          "test_id": "Microsoft.Azure.Cosmos.Tests::Microsoft.Azure.Cosmos.Tests.Query.Pipeline.FullPipelineTests.OffsetLimit",
+          "file": "Microsoft.Azure.Cosmos/tests/Microsoft.Azure.Cosmos.Tests/Query/Pipeline/FullPipelineTests.cs",
+          "line": 155,
+          "end_line": 169,
+          "kind": "unit",
+          "categories": [],
+          "evidence_level": "V2",
+          "assertion_lines": [
+            168
+          ],
+          "assertion_summary": "Full pipeline OFFSET/LIMIT: asserts result count.",
+          "ci_jobs": [
+            {
+              "job_id": "pr.unit",
+              "selection": "declared-filter-match",
+              "compiled": "yes",
+              "advisory": false,
+              "execution": "unknown",
+              "required": "unknown"
+            },
+            {
+              "job_id": "pr.unit.coverage",
+              "selection": "declared-filter-match",
+              "compiled": "yes",
+              "advisory": false,
+              "execution": "unknown",
+              "required": "unknown"
+            },
+            {
+              "job_id": "pr.qpi.linux",
+              "selection": "declared-filter-match",
+              "compiled": "yes",
+              "advisory": false,
+              "execution": "unknown",
+              "required": "unknown"
+            },
+            {
+              "job_id": "pr.preview.unit",
+              "selection": "declared-filter-match",
+              "compiled": "yes",
+              "advisory": false,
+              "execution": "unknown",
+              "required": "unknown"
+            }
+          ],
+          "transport": "none",
+          "covers_cells": [
+            "OFFSET LIMIT"
+          ]
+        },
+        {
+          "test_id": "Microsoft.Azure.Cosmos.Tests::Microsoft.Azure.Cosmos.Tests.Query.Pipeline.FullPipelineTests.OffsetLimitPageSize",
+          "file": "Microsoft.Azure.Cosmos/tests/Microsoft.Azure.Cosmos.Tests/Query/Pipeline/FullPipelineTests.cs",
+          "line": 262,
+          "end_line": 296,
+          "kind": "unit",
+          "categories": [],
+          "evidence_level": "V1",
+          "assertion_lines": [
+            275,
+            276,
+            277,
+            278,
+            279,
+            282,
+            283,
+            284,
+            287,
+            288,
+            289,
+            290,
+            293,
+            294,
+            295
+          ],
+          "assertion_summary": "Page-size hint per TOP/OFFSET/LIMIT with and without ORDER BY; asserts (PageSizeSpecified, result count) in helper TestPageSizeAsync at FullPipelineTests.cs:316-317, outside span.",
+          "ci_jobs": [
+            {
+              "job_id": "pr.unit",
+              "selection": "declared-filter-match",
+              "compiled": "yes",
+              "advisory": false,
+              "execution": "unknown",
+              "required": "unknown"
+            },
+            {
+              "job_id": "pr.unit.coverage",
+              "selection": "declared-filter-match",
+              "compiled": "yes",
+              "advisory": false,
+              "execution": "unknown",
+              "required": "unknown"
+            },
+            {
+              "job_id": "pr.qpi.linux",
+              "selection": "declared-filter-match",
+              "compiled": "yes",
+              "advisory": false,
+              "execution": "unknown",
+              "required": "unknown"
+            },
+            {
+              "job_id": "pr.preview.unit",
+              "selection": "declared-filter-match",
+              "compiled": "yes",
+              "advisory": false,
+              "execution": "unknown",
+              "required": "unknown"
+            }
+          ],
+          "transport": "none",
+          "covers_cells": [
+            "page size hint"
+          ]
+        }
+      ],
+      "gaps": [
+        {
+          "gap_id": "G-QUERY-008-1",
+          "severity": "low",
+          "summary": "TOP/OFFSET/LIMIT resumed from a mid-stream continuation (remaining take/skip carried in the token) is not asserted in the stage tests (they drain with continuationToken null).",
+          "suggested_test": "Unit: drain SELECT * ... OFFSET 3 LIMIT 10 one page at a time recreating the pipeline from each continuation; assert exactly 10 items, starting at the 4th."
+        }
+      ],
+      "peer_sdk_refs": []
+    },
+    {
+      "behavior_id": "B-QUERY-009",
+      "title": "Query options: MaxItemCount (default 1000, negative = unbounded) sets the page size, MaxConcurrency bounds parallel prefetch, MaxBufferedItemCount bounds buffering, and iterators do not mutate the caller options",
+      "lane_ids": [
+        "F-16",
+        "F-18"
+      ],
+      "component_ids": [
+        "core.query",
+        "core.pagination-readfeed"
+      ],
+      "source_refs": [
+        "Microsoft.Azure.Cosmos/src/Query/Core/Pipeline/CosmosQueryExecutionContextFactory.cs:807-955",
+        "Microsoft.Azure.Cosmos/src/Query/v3Query/CosmosQueryClientCore.cs:162-163",
+        "Microsoft.Azure.Cosmos/src/RequestOptions/QueryRequestOptions.cs:281-365",
+        "Microsoft.Azure.Cosmos/src/Pagination/ParallelPrefetch.cs"
+      ],
+      "statement": "InputParameters resolves MaxItemCount (default 1000; <0 -> int.MaxValue), MaxBufferedItemCount (default 1000; <0 -> int.MaxValue) and MaxConcurrency. Per-request MaxItemCount is set on a shallow copy of the options and emitted as the page-size header; parallel prefetch never exceeds MaxConcurrency.",
+      "cells": {
+        "transport": "any",
+        "scope": "cross-partition",
+        "operation": "SQL query"
+      },
+      "authority": "SDK source at pin 417ca33 = current behavior, not a contract.",
+      "cosmos_concept_refs": [
+        "cosmosdb-design-docs:src/content/docs/07-query-engine.mdx#paging-without-early-exit"
+      ],
+      "interacts_with": [
+        "B-QUERY-008",
+        "B-QUERY-010"
+      ],
+      "tests": [
+        {
+          "test_id": "Microsoft.Azure.Cosmos.Tests::Microsoft.Azure.Cosmos.Tests.Pagination.ParallelPrefetchTests.MaxConcurrencyRespectedAsync",
+          "file": "Microsoft.Azure.Cosmos/tests/Microsoft.Azure.Cosmos.Tests/Pagination/ParallelPrefetchTests.cs",
+          "line": 692,
+          "end_line": 747,
+          "kind": "unit",
+          "categories": [],
+          "evidence_level": "V2",
+          "assertion_lines": [
+            713,
+            726,
+            735,
+            736
+          ],
+          "assertion_summary": "For several concurrency/task counts asserts in-flight prefetches never exceed maxConcurrency and all complete. Covers ParallelPrefetch only, not the query option wiring.",
+          "ci_jobs": [
+            {
+              "job_id": "pr.unit",
+              "selection": "declared-filter-match",
+              "compiled": "yes",
+              "advisory": false,
+              "execution": "unknown",
+              "required": "unknown"
+            },
+            {
+              "job_id": "pr.unit.coverage",
+              "selection": "declared-filter-match",
+              "compiled": "yes",
+              "advisory": false,
+              "execution": "unknown",
+              "required": "unknown"
+            },
+            {
+              "job_id": "pr.preview.unit",
+              "selection": "declared-filter-match",
+              "compiled": "yes",
+              "advisory": false,
+              "execution": "unknown",
+              "required": "unknown"
+            }
+          ],
+          "transport": "none",
+          "covers_cells": [
+            "MaxConcurrency"
+          ]
+        },
+        {
+          "test_id": "Microsoft.Azure.Cosmos.EmulatorTests::Microsoft.Azure.Cosmos.EmulatorTests.Query.SanityQueryTests.QueryIteratorsDoNotMutateMaxItemCount",
+          "file": "Microsoft.Azure.Cosmos/tests/Microsoft.Azure.Cosmos.EmulatorTests/Query/SanityQueryTests.cs",
+          "line": 80,
+          "end_line": 141,
+          "kind": "emulator",
+          "categories": [
+            "Query"
+          ],
+          "evidence_level": "V2",
+          "assertion_lines": [
+            114,
+            120,
+            133,
+            136
+          ],
+          "assertion_summary": "TOP 2 ORDER BY on a multi-partition container: asserts the caller QueryRequestOptions.MaxItemCount is unchanged after iteration and results are as expected.",
+          "ci_jobs": [
+            {
+              "job_id": "pr.emulator.1",
+              "selection": "declared-filter-match",
+              "compiled": "yes",
+              "advisory": false,
+              "execution": "unknown",
+              "required": "unknown"
+            }
+          ],
+          "transport": "direct",
+          "covers_cells": [
+            "MaxItemCount not mutated"
+          ]
+        }
+      ],
+      "gaps": [
+        {
+          "gap_id": "G-QUERY-009-1",
+          "severity": "medium",
+          "summary": "No test identified asserts MaxItemCount defaults/negative values on the wire (x-ms-max-item-count) or that MaxBufferedItemCount bounds client buffering.",
+          "suggested_test": "Unit: capture requests via a RequestHandler for MaxItemCount null, 5 and -1; assert page-size headers 1000/5/-1(or unbounded) and that buffered items never exceed MaxBufferedItemCount."
+        }
+      ],
+      "peer_sdk_refs": []
+    },
+    {
+      "behavior_id": "B-QUERY-010",
+      "title": "Query requests carry isquery=true, application/query+json content type, continuation, correlated activity id and ODE headers; query-plan requests carry IsQueryPlanRequest and SupportedQueryFeatures",
+      "lane_ids": [
+        "F-16"
+      ],
+      "component_ids": [
+        "core.query"
+      ],
+      "source_refs": [
+        "Microsoft.Azure.Cosmos/src/Query/v3Query/CosmosQueryClientCore.cs:149-195",
+        "Microsoft.Azure.Cosmos/src/Query/v3Query/CosmosQueryClientCore.cs:195-240"
+      ],
+      "statement": "ExecuteItemQueryAsync enriches each request with IsContinuationExpected, the continuation token, Content-Type application/query+json, x-ms-documentdb-isquery true, CorrelatedActivityId and OptimisticDirectExecute, and routes to the target feed range. ExecuteQueryPlanRequestAsync uses QueryJson and IsQueryPlanRequest.",
+      "cells": {
+        "transport": "gateway and direct",
+        "operation": "query page request, query plan request"
+      },
+      "authority": "SDK source at pin 417ca33 = current behavior, not a contract.",
+      "cosmos_concept_refs": [
+        "cosmosdb-design-docs:src/content/docs/07-query-engine.mdx#scoped-native-query-execution"
+      ],
+      "interacts_with": [
+        "B-QUERY-001",
+        "B-QUERY-009"
+      ],
+      "tests": [
+        {
+          "test_id": "Microsoft.Azure.Cosmos.Tests::Microsoft.Azure.Cosmos.Tests.Query.CosmosQueryClientCoreTests.OverlappingQueryPlan_InjectedGatewayRoutesWithoutOverlapsAsync",
+          "file": "Microsoft.Azure.Cosmos/tests/Microsoft.Azure.Cosmos.Tests/Query/CosmosQueryClientCoreTests.cs",
+          "line": 32,
+          "end_line": 49,
+          "kind": "unit",
+          "categories": [],
+          "evidence_level": "V1",
+          "assertion_lines": [
+            46,
+            48
+          ],
+          "assertion_summary": "Query-plan request headers (IsQueryPlanRequest, SupportedQueryFeatures, QueryVersion, QueryJson content type) asserted in helper GetInjectedGatewayPlanAsync at CosmosQueryClientCoreTests.cs:85-91, outside span. Item-query headers not asserted.",
+          "ci_jobs": [
+            {
+              "job_id": "pr.unit",
+              "selection": "declared-filter-match",
+              "compiled": "yes",
+              "advisory": false,
+              "execution": "unknown",
+              "required": "unknown"
+            },
+            {
+              "job_id": "pr.unit.coverage",
+              "selection": "declared-filter-match",
+              "compiled": "yes",
+              "advisory": false,
+              "execution": "unknown",
+              "required": "unknown"
+            },
+            {
+              "job_id": "pr.preview.unit",
+              "selection": "declared-filter-match",
+              "compiled": "yes",
+              "advisory": false,
+              "execution": "unknown",
+              "required": "unknown"
+            }
+          ],
+          "data_driven": true,
+          "transport": "mock",
+          "covers_cells": [
+            "query plan request"
+          ]
+        }
+      ],
+      "gaps": [
+        {
+          "gap_id": "G-QUERY-010-1",
+          "severity": "medium",
+          "summary": "No SDK-path test asserts the item-query headers (isquery, query+json content type, continuation, correlated activity id, partition key range / EPK routing); only hand-built requests in HeadersValidationTests set them.",
+          "suggested_test": "Unit: GetItemQueryIterator over a mock transport handler; assert x-ms-documentdb-isquery=True, Content-Type=application/query+json, x-ms-continuation on page 2, same x-ms-cosmos-correlated-activityid across pages, and partition routing headers."
+        }
+      ],
+      "peer_sdk_refs": []
+    },
+    {
+      "behavior_id": "B-QUERY-011",
+      "title": "Read feed / null-query iterators page with continuation, keep the previous continuation on error, and resume a partition-scoped feed across split and merge",
+      "lane_ids": [
+        "F-18"
+      ],
+      "component_ids": [
+        "core.pagination-readfeed"
+      ],
+      "source_refs": [
+        "Microsoft.Azure.Cosmos/src/ReadFeed/ReadFeedIteratorCore.cs:140-330",
+        "Microsoft.Azure.Cosmos/src/Resource/Container/ContainerCore.Items.cs:699-726"
+      ],
+      "statement": "A GetItemQueryIterator with a null query becomes ReadFeedIteratorCore over the configured feed range (PK or EPK). Each page returns a composite continuation; failures (e.g. 429) do not advance the continuation, and a saved continuation resumes after the range splits or merges without duplicates.",
+      "cells": {
+        "transport": "gateway (in-memory host), mock",
+        "scope": "partition-scoped, feed-range",
+        "topology": "stable, split, merge"
+      },
+      "authority": "SDK source at pin 417ca33 = current behavior, not a contract.",
+      "cosmos_concept_refs": [
+        "cosmosdb-design-docs:src/content/docs/07-query-engine.mdx#paging-without-early-exit",
+        "cosmosdb-design-docs:src/content/docs/04-partitioning.mdx#feed-scopes-are-sdk-specific",
+        "cosmosdb-design-docs:src/content/docs/04-partitioning.mdx#topology-changes-the-serving-entries"
+      ],
+      "interacts_with": [
+        "B-QUERY-003",
+        "B-QUERY-005"
+      ],
+      "tests": [
+        {
+          "test_id": "Microsoft.Azure.Cosmos.Tests::Microsoft.Azure.Cosmos.Tests.FeedRange.ReadFeedIteratorCoreTests.ReadFeedIteratorCore_ReadNextAsync_WithContinuationToken",
+          "file": "Microsoft.Azure.Cosmos/tests/Microsoft.Azure.Cosmos.Tests/FeedRange/ReadFeedTokenIteratorCoreTests.cs",
+          "line": 59,
+          "end_line": 81,
+          "kind": "unit",
+          "categories": [],
+          "evidence_level": "V2",
+          "assertion_lines": [
+            74,
+            80
+          ],
+          "assertion_summary": "Asserts the continuation is applied to the request and the response continuation is returned.",
+          "ci_jobs": [
+            {
+              "job_id": "pr.unit",
+              "selection": "declared-filter-match",
+              "compiled": "yes",
+              "advisory": false,
+              "execution": "unknown",
+              "required": "unknown"
+            },
+            {
+              "job_id": "pr.unit.coverage",
+              "selection": "declared-filter-match",
+              "compiled": "yes",
+              "advisory": false,
+              "execution": "unknown",
+              "required": "unknown"
+            },
+            {
+              "job_id": "pr.preview.unit",
+              "selection": "declared-filter-match",
+              "compiled": "yes",
+              "advisory": false,
+              "execution": "unknown",
+              "required": "unknown"
+            }
+          ],
+          "transport": "mock",
+          "covers_cells": [
+            "continuation"
+          ]
+        },
+        {
+          "test_id": "Microsoft.Azure.Cosmos.Tests::Microsoft.Azure.Cosmos.Tests.FeedRange.ReadFeedIteratorCoreTests.ReadFeedIteratorCore_DoesNotUpdateContinuation_OnError",
+          "file": "Microsoft.Azure.Cosmos/tests/Microsoft.Azure.Cosmos.Tests/FeedRange/ReadFeedTokenIteratorCoreTests.cs",
+          "line": 83,
+          "end_line": 121,
+          "kind": "unit",
+          "categories": [],
+          "evidence_level": "V2",
+          "assertion_lines": [
+            110,
+            115,
+            120
+          ],
+          "assertion_summary": "On a 429 page asserts the failure is returned and the continuation is not advanced.",
+          "ci_jobs": [
+            {
+              "job_id": "pr.unit",
+              "selection": "declared-filter-match",
+              "compiled": "yes",
+              "advisory": false,
+              "execution": "unknown",
+              "required": "unknown"
+            },
+            {
+              "job_id": "pr.unit.coverage",
+              "selection": "declared-filter-match",
+              "compiled": "yes",
+              "advisory": false,
+              "execution": "unknown",
+              "required": "unknown"
+            },
+            {
+              "job_id": "pr.preview.unit",
+              "selection": "declared-filter-match",
+              "compiled": "yes",
+              "advisory": false,
+              "execution": "unknown",
+              "required": "unknown"
+            }
+          ],
+          "transport": "mock",
+          "covers_cells": [
+            "error keeps continuation"
+          ]
+        },
+        {
+          "test_id": "Microsoft.Azure.Cosmos.InMemoryEmulatorTests::Microsoft.Azure.Cosmos.InMemoryEmulatorTests.ItemTests.PartitionScopedReadFeedPaginates",
+          "file": "Microsoft.Azure.Cosmos/tests/Microsoft.Azure.Cosmos.InMemoryEmulatorTests/ItemTests.cs",
+          "line": 151,
+          "end_line": 194,
+          "kind": "in-memory-emulator",
+          "categories": [
+            "InMemoryEmulator"
+          ],
+          "evidence_level": "V2",
+          "assertion_lines": [
+            172,
+            173,
+            176,
+            177,
+            181,
+            184,
+            185
+          ],
+          "assertion_summary": "In-memory host: partition-scoped read feed with MaxItemCount 1 returns >= 3 pages, all ids, no duplicates.",
+          "ci_jobs": [
+            {
+              "job_id": "pr.inmemory.items",
+              "selection": "declared-filter-match",
+              "compiled": "yes",
+              "advisory": false,
+              "execution": "unknown",
+              "required": "unknown"
+            }
+          ],
+          "transport": "gateway",
+          "covers_cells": [
+            "partition-scoped paging"
+          ]
+        },
+        {
+          "test_id": "Microsoft.Azure.Cosmos.InMemoryEmulatorTests::Microsoft.Azure.Cosmos.InMemoryEmulatorTests.PartitionTopologyTests.ManualSplitMergePreservesPartitionScopedContinuation",
+          "file": "Microsoft.Azure.Cosmos/tests/Microsoft.Azure.Cosmos.InMemoryEmulatorTests/PartitionTopologyTests.cs",
+          "line": 37,
+          "end_line": 153,
+          "kind": "in-memory-emulator",
+          "categories": [
+            "InMemoryEmulator"
+          ],
+          "evidence_level": "V2",
+          "assertion_lines": [
+            66,
+            67,
+            68,
+            101,
+            102,
+            105,
+            122,
+            123
+          ],
+          "assertion_summary": "In-memory host: takes a continuation, splits then merges the partition, resumes and asserts remaining ids without duplicates (some reads asserted in helper ReadShared).",
+          "ci_jobs": [
+            {
+              "job_id": "pr.inmemory.items",
+              "selection": "declared-filter-match",
+              "compiled": "yes",
+              "advisory": false,
+              "execution": "unknown",
+              "required": "unknown"
+            }
+          ],
+          "data_driven": true,
+          "transport": "gateway",
+          "covers_cells": [
+            "split",
+            "merge"
+          ]
+        }
+      ],
+      "gaps": [
+        {
+          "gap_id": "G-QUERY-011-1",
+          "severity": "medium",
+          "summary": "Cross-partition (no PK) read feed / SQL query resume across a real split is only covered by mock/in-memory DocumentContainer tests; the in-memory host cannot run it because the .NET path resolves pkranges by RID.",
+          "suggested_test": "In-memory host (after EMU-RID-METADATA-404 is fixed): SELECT * cross-partition with MaxItemCount 5, split mid-drain via the topology API, resume; assert unique full id set."
+        }
+      ],
+      "peer_sdk_refs": []
+    },
+    {
+      "behavior_id": "B-QUERY-012",
+      "title": "A 410/1000 (NameCacheIsStale) query failure refreshes the collection cache and restarts the pipeline once",
+      "lane_ids": [
+        "F-16"
+      ],
+      "component_ids": [
+        "core.query"
+      ],
+      "source_refs": [
+        "Microsoft.Azure.Cosmos/src/Query/Core/Pipeline/NameCacheStaleRetryQueryPipelineStage.cs:40-68"
+      ],
+      "statement": "NameCacheStaleRetryQueryPipelineStage inspects the innermost exception of a failed page; on Gone/NameCacheIsStale and not yet retried it force-refreshes the collection cache, disposes the stage, recreates the pipeline and retries once; a second occurrence is surfaced.",
+      "cells": {
+        "transport": "any",
+        "scenario": "container deleted and recreated with the same name"
+      },
+      "authority": "SDK source at pin 417ca33 = current behavior, not a contract.",
+      "cosmos_concept_refs": [
+        "cosmosdb-design-docs:src/content/docs/04-partitioning.mdx#topology-changes-the-serving-entries"
+      ],
+      "interacts_with": [
+        "B-QUERY-002"
+      ],
+      "tests": [],
+      "gaps": [
+        {
+          "gap_id": "G-QUERY-012-1",
+          "severity": "high",
+          "summary": "No test references NameCacheStaleRetryQueryPipelineStage or a query-path 410/1000: the refresh-and-restart-once behavior is unverified.",
+          "suggested_test": "Unit: stage factory whose first stage yields 410/1000 then a second stage yielding pages; assert ForceRefreshCollectionCacheAsync called once, results come from the second stage, and a second 410/1000 is surfaced."
+        }
+      ],
+      "peer_sdk_refs": []
+    },
+    {
+      "behavior_id": "B-QUERY-013",
+      "title": "Hybrid search (FullTextScore/VectorDistance RRF) runs a client-side global-statistics + rank-fusion pipeline with optional skip/take",
+      "lane_ids": [
+        "F-17"
+      ],
+      "component_ids": [
+        "core.query"
+      ],
+      "source_refs": [
+        "Microsoft.Azure.Cosmos/src/Query/Core/Pipeline/PipelineFactory.cs:42-157",
+        "Microsoft.Azure.Cosmos/src/Query/Core/Pipeline/CrossPartition/HybridSearch/HybridSearchCrossPartitionQueryPipelineStage.cs"
+      ],
+      "statement": "When the plan has hybridSearchQueryInfo, the pipeline gathers global full-text statistics, runs component queries per range, fuses them with (weighted) reciprocal rank fusion and applies Skip/Take from the plan.",
+      "cells": {
+        "transport": "any",
+        "operation": "ORDER BY RANK RRF/FullTextScore/VectorDistance"
+      },
+      "authority": "SDK source at pin 417ca33 = current behavior, not a contract.",
+      "cosmos_concept_refs": [
+        "cosmosdb-design-docs:src/content/docs/07-query-engine.mdx#evidence-limits-and-historical-chapter"
+      ],
+      "interacts_with": [
+        "B-QUERY-004",
+        "B-QUERY-014"
+      ],
+      "tests": [
+        {
+          "test_id": "Microsoft.Azure.Cosmos.Tests::Microsoft.Azure.Cosmos.Tests.Query.Pipeline.NonStreamingOrderByQueryTests.HybridSearchTests",
+          "file": "Microsoft.Azure.Cosmos/tests/Microsoft.Azure.Cosmos.Tests/Query/Pipeline/NonStreamingOrderByQueryTests.cs",
+          "line": 697,
+          "end_line": 839,
+          "kind": "unit",
+          "categories": [],
+          "evidence_level": "V1",
+          "assertion_lines": [
+            837
+          ],
+          "assertion_summary": "Data-driven hybrid cases; result order, count and request charge asserted in helper RunHybridSearchTest (NonStreamingOrderByQueryTests.cs:1277-1420, asserts 1377-1413), outside span.",
+          "ci_jobs": [
+            {
+              "job_id": "pr.unit",
+              "selection": "declared-filter-match",
+              "compiled": "yes",
+              "advisory": false,
+              "execution": "unknown",
+              "required": "unknown"
+            },
+            {
+              "job_id": "pr.unit.coverage",
+              "selection": "declared-filter-match",
+              "compiled": "yes",
+              "advisory": false,
+              "execution": "unknown",
+              "required": "unknown"
+            },
+            {
+              "job_id": "pr.preview.unit",
+              "selection": "declared-filter-match",
+              "compiled": "yes",
+              "advisory": false,
+              "execution": "unknown",
+              "required": "unknown"
+            }
+          ],
+          "transport": "none",
+          "covers_cells": [
+            "RRF",
+            "weighted RRF"
+          ]
+        },
+        {
+          "test_id": "Microsoft.Azure.Cosmos.EmulatorTests::Microsoft.Azure.Cosmos.Services.Management.Tests.LinqProviderTests.LinqTranslationBaselineTests.TestVectorDistanceFunction",
+          "file": "Microsoft.Azure.Cosmos/tests/Microsoft.Azure.Cosmos.EmulatorTests/Linq/LinqTranslationBaselineTests.cs",
+          "line": 404,
+          "end_line": 553,
+          "kind": "emulator",
+          "categories": [],
+          "evidence_level": "V1",
+          "assertion_lines": [
+            552
+          ],
+          "assertion_summary": "LINQ VectorDistance translation compared to a baseline file (emulator project).",
+          "ci_jobs": [
+            {
+              "job_id": "pr.emulator.2",
+              "selection": "declared-filter-match",
+              "compiled": "yes",
+              "advisory": false,
+              "execution": "unknown",
+              "required": "unknown"
+            }
+          ],
+          "transport": "gateway",
+          "covers_cells": [
+            "LINQ VectorDistance"
+          ]
+        }
+      ],
+      "gaps": [
+        {
+          "gap_id": "G-QUERY-013-1",
+          "severity": "medium",
+          "summary": "Vector/hybrid queries are not executed end to end in PR CI against a service that indexes vectors (emulator VectorDistance tests are ignored); only the client fusion stage is unit-tested.",
+          "suggested_test": "Live/emulator with vector policy: RRF(FullTextScore, VectorDistance) over 3 partitions; assert top-k ids and order match a precomputed expectation."
+        }
+      ],
+      "peer_sdk_refs": []
+    },
+    {
+      "behavior_id": "B-QUERY-014",
+      "title": "LINQ expressions translate to Cosmos SQL (projections, filters, Take/Skip, functions) via ExpressionToSQL",
+      "lane_ids": [
+        "N-01"
+      ],
+      "component_ids": [
+        "core.linq",
+        "core.sqlobjects"
+      ],
+      "source_refs": [
+        "Microsoft.Azure.Cosmos/src/Linq/SqlTranslator.cs:23-67",
+        "Microsoft.Azure.Cosmos/src/Linq/ExpressionToSQL.cs:94-140"
+      ],
+      "statement": "GetItemLinqQueryable expressions are translated by ExpressionToSQL into SqlObjects and serialized to SQL text, honoring serializer options; the generated query then executes through the normal query pipeline.",
+      "cells": {
+        "transport": "any",
+        "operation": "LINQ query"
+      },
+      "authority": "SDK source at pin 417ca33 = current behavior, not a contract. Baseline XML files define expected translations.",
+      "cosmos_concept_refs": [
+        "cosmosdb-design-docs:src/content/docs/07-query-engine.mdx#scoped-native-query-execution"
+      ],
+      "interacts_with": [
+        "B-QUERY-008"
+      ],
+      "tests": [
+        {
+          "test_id": "Microsoft.Azure.Cosmos.EmulatorTests::Microsoft.Azure.Cosmos.Services.Management.Tests.LinqProviderTests.LinqTranslationBaselineTests.TestSelectTop",
+          "file": "Microsoft.Azure.Cosmos/tests/Microsoft.Azure.Cosmos.EmulatorTests/Linq/LinqTranslationBaselineTests.cs",
+          "line": 2060,
+          "end_line": 2096,
+          "kind": "emulator",
+          "categories": [],
+          "evidence_level": "V1",
+          "assertion_lines": [
+            2095
+          ],
+          "assertion_summary": "Baseline-file comparison (ExecuteTestSuite) of Take/Select/Where chains including negative Take; expected SQL and results live in the baseline XML, and the suite needs the Windows emulator.",
+          "ci_jobs": [
+            {
+              "job_id": "pr.emulator.2",
+              "selection": "declared-filter-match",
+              "compiled": "yes",
+              "advisory": false,
+              "execution": "unknown",
+              "required": "unknown"
+            }
+          ],
+          "transport": "gateway",
+          "covers_cells": [
+            "Take"
+          ]
+        }
+      ],
+      "gaps": [
+        {
+          "gap_id": "G-QUERY-014-1",
+          "severity": "medium",
+          "summary": "LINQ translation is only checked by emulator-project baseline tests; a translation regression is caught only if emulator CI runs and the baseline is not blindly regenerated.",
+          "suggested_test": "Unit (pr.unit): translate a fixed set of expressions with SqlTranslator.TranslateQuery and assert exact SQL strings (Take, Skip, OrderBy, string functions) without executing."
+        }
+      ],
+      "peer_sdk_refs": []
+    }
+  ]
+}

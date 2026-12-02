@@ -1,0 +1,2925 @@
+{
+  "schema_version": "0.1.0",
+  "kind": "dotnet-traceability-behaviors",
+  "sdk_commit": "417ca338e09e7174c3f4d1a701ff2932d65aa844",
+  "lane": "partitioning-caches",
+  "title": "Partition keys, EPK/feed ranges and metadata caches",
+  "scope": "F-07 partition-key values, EPK hashing (V1/V2/MultiHash, prefix ranges), FeedRange identity/serialization and routing-map topology; F-08 metadata caches: PartitionKeyRangeCache refresh and coalescing, AsyncCache/AsyncCacheNonBlocking semantics, collection name->RID cache and container recreate, 410/1000 and 400/1001 cache-refresh retries. 410/1002 split retries and feed-range change-feed handling stay in the changefeed/retry lanes and are referenced via interacts_with.",
+  "not_covered": [
+    "GatewayAddressCache / GlobalAddressResolver address caching and refresh (Direct-mode address resolution)",
+    "Query plan caching and query-plan-based partition targeting (query lane)",
+    "PartitionKeyRangeGoneRetryPolicy / 410/1002 split handling (retry-availability and changefeed lanes)",
+    "Range-kind (legacy) partitioning beyond EPK vectors",
+    "ClientCollectionCache Gateway vs Direct read paths and collection-by-RID reads in detail"
+  ],
+  "behaviors": [
+    {
+      "behavior_id": "B-PART-001",
+      "title": "PartitionKey values serialize to the JSON-array header form (numbers as doubles, Undefined as [{}], Null as [null]) and round-trip",
+      "lane_ids": [
+        "F-07"
+      ],
+      "component_ids": [
+        "core.partitioning"
+      ],
+      "source_refs": [
+        "Microsoft.Azure.Cosmos/src/PartitionKey.cs:22-28",
+        "Microsoft.Azure.Cosmos/src/PartitionKey.cs:60-96",
+        "Microsoft.Azure.Cosmos/src/PartitionKey.cs:180-197"
+      ],
+      "statement": "A Cosmos.PartitionKey built from string, bool, double/int, Null or Undefined serializes via ToJsonString/ToString to the JSON-array wire form used in x-ms-documentdb-partitionkey: strings quoted, numbers as JSON doubles (4567 -> [4567.0]), Undefined -> [{}], PartitionKey.Null -> [null]; TryParseJsonString of that string yields an equal key, and the value that point operations put on the request header equals that string.",
+      "cells": {
+        "pk_types": "string | bool | number | null | undefined",
+        "transport": "gateway | direct"
+      },
+      "authority": "SDK source at the pin (current behavior, not a documented contract). Wire form must stay stable because the service hashes it.",
+      "cosmos_concept_refs": [
+        "cosmosdb-design-docs:src/content/docs/04-partitioning.mdx#definition-value-scope-and-target"
+      ],
+      "interacts_with": [
+        "B-PART-002",
+        "B-PART-003"
+      ],
+      "tests": [
+        {
+          "test_id": "Microsoft.Azure.Cosmos.Tests::Microsoft.Azure.Cosmos.Tests.PartitionKeyTests.TestPartitionKeyValues",
+          "file": "Microsoft.Azure.Cosmos/tests/Microsoft.Azure.Cosmos.Tests/PartitionKeyTests.cs",
+          "line": 28,
+          "end_line": 45,
+          "kind": "unit",
+          "categories": [],
+          "evidence_level": "V2",
+          "assertion_lines": [
+            43
+          ],
+          "assertion_summary": "Inline: for Undefined, bool, 123.456 and string inputs asserts new PartitionKey(x).ToString() equals the literal JSON array (Undefined -> \"[{}]\"). Does not check the request header.",
+          "ci_jobs": [
+            {
+              "job_id": "pr.unit",
+              "selection": "declared-filter-match",
+              "compiled": "yes",
+              "advisory": false,
+              "execution": "unknown",
+              "required": "unknown"
+            },
+            {
+              "job_id": "pr.unit.coverage",
+              "selection": "declared-filter-match",
+              "compiled": "yes",
+              "advisory": false,
+              "execution": "unknown",
+              "required": "unknown"
+            },
+            {
+              "job_id": "pr.preview.unit",
+              "selection": "declared-filter-match",
+              "compiled": "yes",
+              "advisory": false,
+              "execution": "unknown",
+              "required": "unknown"
+            }
+          ]
+        },
+        {
+          "test_id": "Microsoft.Azure.Cosmos.Tests::Microsoft.Azure.Cosmos.Tests.PartitionKeyTests.RoundTripTests",
+          "file": "Microsoft.Azure.Cosmos/tests/Microsoft.Azure.Cosmos.Tests/PartitionKeyTests.cs",
+          "line": 100,
+          "end_line": 122,
+          "kind": "unit",
+          "categories": [],
+          "evidence_level": "V2",
+          "assertion_lines": [
+            117,
+            118,
+            121
+          ],
+          "assertion_summary": "Inline: Null/bool/42/string keys round-trip ToJsonString -> TryParseJsonString -> ToJsonString unchanged; an invalid string fails to parse.",
+          "ci_jobs": [
+            {
+              "job_id": "pr.unit",
+              "selection": "declared-filter-match",
+              "compiled": "yes",
+              "advisory": false,
+              "execution": "unknown",
+              "required": "unknown"
+            },
+            {
+              "job_id": "pr.unit.coverage",
+              "selection": "declared-filter-match",
+              "compiled": "yes",
+              "advisory": false,
+              "execution": "unknown",
+              "required": "unknown"
+            },
+            {
+              "job_id": "pr.preview.unit",
+              "selection": "declared-filter-match",
+              "compiled": "yes",
+              "advisory": false,
+              "execution": "unknown",
+              "required": "unknown"
+            }
+          ]
+        },
+        {
+          "test_id": "Microsoft.Azure.Cosmos.Tests::Microsoft.Azure.Cosmos.Tests.CosmosItemUnitTests.TestItemPartitionKeyTypes",
+          "file": "Microsoft.Azure.Cosmos/tests/Microsoft.Azure.Cosmos.Tests/CosmosItemUnitTests.cs",
+          "line": 27,
+          "end_line": 92,
+          "kind": "unit",
+          "categories": [],
+          "evidence_level": "V1",
+          "assertion_lines": [
+            46,
+            59,
+            72,
+            85
+          ],
+          "assertion_summary": "Data-driven over string, 4567 ([4567.0]), 4567.1234 and true: the header actually sent is compared to the expected JSON in helper VerifyItemOperations (CosmosItemUnitTests.cs:969), outside the span.",
+          "ci_jobs": [
+            {
+              "job_id": "pr.unit",
+              "selection": "declared-filter-match",
+              "compiled": "yes",
+              "advisory": false,
+              "execution": "unknown",
+              "required": "unknown"
+            },
+            {
+              "job_id": "pr.unit.coverage",
+              "selection": "declared-filter-match",
+              "compiled": "yes",
+              "advisory": false,
+              "execution": "unknown",
+              "required": "unknown"
+            },
+            {
+              "job_id": "pr.preview.unit",
+              "selection": "declared-filter-match",
+              "compiled": "yes",
+              "advisory": false,
+              "execution": "unknown",
+              "required": "unknown"
+            }
+          ],
+          "data_driven": true
+        },
+        {
+          "test_id": "Microsoft.Azure.Cosmos.Tests::Microsoft.Azure.Cosmos.Tests.CosmosItemUnitTests.TestNullItemPartitionKeyFlag",
+          "file": "Microsoft.Azure.Cosmos/tests/Microsoft.Azure.Cosmos.Tests/CosmosItemUnitTests.cs",
+          "line": 94,
+          "end_line": 114,
+          "kind": "unit",
+          "categories": [],
+          "evidence_level": "V1",
+          "assertion_lines": [
+            113
+          ],
+          "assertion_summary": "Undefined partition key must be sent as \"[{}]\"; the header assert is in helper VerifyItemOperations (CosmosItemUnitTests.cs:969).",
+          "ci_jobs": [
+            {
+              "job_id": "pr.unit",
+              "selection": "declared-filter-match",
+              "compiled": "yes",
+              "advisory": false,
+              "execution": "unknown",
+              "required": "unknown"
+            },
+            {
+              "job_id": "pr.unit.coverage",
+              "selection": "declared-filter-match",
+              "compiled": "yes",
+              "advisory": false,
+              "execution": "unknown",
+              "required": "unknown"
+            },
+            {
+              "job_id": "pr.preview.unit",
+              "selection": "declared-filter-match",
+              "compiled": "yes",
+              "advisory": false,
+              "execution": "unknown",
+              "required": "unknown"
+            }
+          ],
+          "data_driven": true
+        }
+      ],
+      "gaps": [],
+      "peer_sdk_refs": []
+    },
+    {
+      "behavior_id": "B-PART-002",
+      "title": "PartitionKey.None resolves per container: [] for non-partitioned/system-key containers, [{}] otherwise",
+      "lane_ids": [
+        "F-07"
+      ],
+      "component_ids": [
+        "core.partitioning"
+      ],
+      "source_refs": [
+        "Microsoft.Azure.Cosmos/src/Handler/RequestInvokerHandler.cs:260-287",
+        "Microsoft.Azure.Cosmos/src/Resource/Settings/ContainerProperties.cs:663-678",
+        "Microsoft.Azure.Cosmos/src/PartitionKey.cs:22"
+      ],
+      "statement": "When a request uses PartitionKey.None the SDK replaces it with the container's none value from cached container properties: Empty ([]) when the container has no partition key paths or uses a system key (migrated non-partitioned container), otherwise Undefined ([{}]); the substituted JSON is what goes into x-ms-documentdb-partitionkey.",
+      "cells": {
+        "container": "non-partitioned/system-key | partitioned",
+        "operation": "point | query/feed with FeedRangePartitionKey(None)"
+      },
+      "authority": "SDK source at the pin (current behavior, not a documented contract).",
+      "cosmos_concept_refs": [
+        "cosmosdb-design-docs:src/content/docs/04-partitioning.mdx#definition-value-scope-and-target"
+      ],
+      "interacts_with": [
+        "B-PART-001",
+        "B-PART-005"
+      ],
+      "tests": [
+        {
+          "test_id": "Microsoft.Azure.Cosmos.Tests::Microsoft.Azure.Cosmos.Tests.PartitionKeyTests.NoneToStringNotNullRef",
+          "file": "Microsoft.Azure.Cosmos/tests/Microsoft.Azure.Cosmos.Tests/PartitionKeyTests.cs",
+          "line": 91,
+          "end_line": 98,
+          "kind": "unit",
+          "categories": [],
+          "evidence_level": "V1",
+          "assertion_lines": [
+            97
+          ],
+          "assertion_summary": "Proxy only: asserts PartitionKey.None.ToString() returns \"None\". Does not check the value substituted on the wire for either container shape.",
+          "ci_jobs": [
+            {
+              "job_id": "pr.unit",
+              "selection": "declared-filter-match",
+              "compiled": "yes",
+              "advisory": false,
+              "execution": "unknown",
+              "required": "unknown"
+            },
+            {
+              "job_id": "pr.unit.coverage",
+              "selection": "declared-filter-match",
+              "compiled": "yes",
+              "advisory": false,
+              "execution": "unknown",
+              "required": "unknown"
+            },
+            {
+              "job_id": "pr.preview.unit",
+              "selection": "declared-filter-match",
+              "compiled": "yes",
+              "advisory": false,
+              "execution": "unknown",
+              "required": "unknown"
+            }
+          ]
+        }
+      ],
+      "gaps": [
+        {
+          "gap_id": "G-PART-002-1",
+          "severity": "medium",
+          "summary": "No test asserts the x-ms-documentdb-partitionkey value sent for PartitionKey.None ([] for a non-partitioned/system-key container vs [{}] for a partitioned one); a regression would route None writes to the wrong logical partition.",
+          "suggested_test": "RequestInvokerHandler unit test with mocked container properties (no paths / system key / /pk) asserting the header is \"[]\", \"[]\" and \"[{}]\" respectively."
+        }
+      ],
+      "peer_sdk_refs": []
+    },
+    {
+      "behavior_id": "B-PART-003",
+      "title": "Effective partition key hashing: V1 (MurmurHash3-32 + truncated binary) and V2 (MurmurHash3-128) produce fixed known vectors",
+      "lane_ids": [
+        "F-07"
+      ],
+      "component_ids": [
+        "core.partitioning"
+      ],
+      "source_refs": [
+        "Microsoft.Azure.Cosmos/Direct/src/Routing/PartitionKeyInternal.cs:601-730",
+        "Microsoft.Azure.Cosmos/src/MurmurHash3.cs"
+      ],
+      "statement": "For Hash partitioning the EPK string is computed with V1 (MurmurHash3 32-bit prefix + truncated binary encoding) or V2 (MurmurHash3 128-bit, top 2 bits cleared, hex) according to PartitionKeyDefinition.Version; for a given value the output must be byte-identical to the service/native implementation (known vectors), and min/max keys map to \"\" and \"FF\".",
+      "cells": {
+        "hash_version": "V1 | V2",
+        "kind": "Hash | Range",
+        "pk_types": "string | number | bool | null | undefined"
+      },
+      "authority": "SDK source plus native-compatibility vectors in tests; must match the service hash (contract with backend routing).",
+      "cosmos_concept_refs": [
+        "cosmosdb-design-docs:src/content/docs/04-partitioning.mdx#points-and-routing-intervals"
+      ],
+      "interacts_with": [
+        "B-PART-004",
+        "B-PART-006"
+      ],
+      "tests": [
+        {
+          "test_id": "Microsoft.Azure.Cosmos.Tests::Microsoft.Azure.Cosmos.Tests.Routing.PartitionKeyInternalTest.TestHashEffectivePartitionKey",
+          "file": "Microsoft.Azure.Cosmos/tests/Microsoft.Azure.Cosmos.Tests/Routing/PartitionKeyInternalTest.cs",
+          "line": 249,
+          "end_line": 265,
+          "kind": "unit",
+          "categories": [],
+          "evidence_level": "V2",
+          "assertion_lines": [
+            252,
+            256,
+            264
+          ],
+          "assertion_summary": "Inline: Min/Max internal keys map to \"\" and \"FF\" and one V1 hashed value equals a literal EPK hex.",
+          "ci_jobs": [
+            {
+              "job_id": "pr.unit",
+              "selection": "declared-filter-match",
+              "compiled": "yes",
+              "advisory": false,
+              "execution": "unknown",
+              "required": "unknown"
+            },
+            {
+              "job_id": "pr.unit.coverage",
+              "selection": "declared-filter-match",
+              "compiled": "yes",
+              "advisory": false,
+              "execution": "unknown",
+              "required": "unknown"
+            },
+            {
+              "job_id": "pr.preview.unit",
+              "selection": "declared-filter-match",
+              "compiled": "yes",
+              "advisory": false,
+              "execution": "unknown",
+              "required": "unknown"
+            }
+          ]
+        },
+        {
+          "test_id": "Microsoft.Azure.Cosmos.Tests::Microsoft.Azure.Cosmos.Tests.Routing.PartitionKeyInternalTest.TestRangeEffectivePartitionKey",
+          "file": "Microsoft.Azure.Cosmos/tests/Microsoft.Azure.Cosmos.Tests/Routing/PartitionKeyInternalTest.cs",
+          "line": 270,
+          "end_line": 278,
+          "kind": "unit",
+          "categories": [],
+          "evidence_level": "V2",
+          "assertion_lines": [
+            277
+          ],
+          "assertion_summary": "Inline: Range-kind EPK of a composite key equals a literal hex string.",
+          "ci_jobs": [
+            {
+              "job_id": "pr.unit",
+              "selection": "declared-filter-match",
+              "compiled": "yes",
+              "advisory": false,
+              "execution": "unknown",
+              "required": "unknown"
+            },
+            {
+              "job_id": "pr.unit.coverage",
+              "selection": "declared-filter-match",
+              "compiled": "yes",
+              "advisory": false,
+              "execution": "unknown",
+              "required": "unknown"
+            },
+            {
+              "job_id": "pr.preview.unit",
+              "selection": "declared-filter-match",
+              "compiled": "yes",
+              "advisory": false,
+              "execution": "unknown",
+              "required": "unknown"
+            }
+          ]
+        },
+        {
+          "test_id": "Microsoft.Azure.Cosmos.Tests::Microsoft.Azure.Cosmos.Tests.Routing.PartitionKeyInternalTest.TestManagedNativeCompatibility",
+          "file": "Microsoft.Azure.Cosmos/tests/Microsoft.Azure.Cosmos.Tests/Routing/PartitionKeyInternalTest.cs",
+          "line": 432,
+          "end_line": 522,
+          "kind": "unit",
+          "categories": [],
+          "evidence_level": "V1",
+          "assertion_lines": [
+            446
+          ],
+          "assertion_summary": "Inline assert at 446 covers one case; most V1/V2 vectors are compared in helper TestEffectivePartitionKeyEncoding (PartitionKeyInternalTest.cs:426).",
+          "ci_jobs": [
+            {
+              "job_id": "pr.unit",
+              "selection": "declared-filter-match",
+              "compiled": "yes",
+              "advisory": false,
+              "execution": "unknown",
+              "required": "unknown"
+            },
+            {
+              "job_id": "pr.unit.coverage",
+              "selection": "declared-filter-match",
+              "compiled": "yes",
+              "advisory": false,
+              "execution": "unknown",
+              "required": "unknown"
+            },
+            {
+              "job_id": "pr.preview.unit",
+              "selection": "declared-filter-match",
+              "compiled": "yes",
+              "advisory": false,
+              "execution": "unknown",
+              "required": "unknown"
+            }
+          ]
+        },
+        {
+          "test_id": "Microsoft.Azure.Cosmos.Tests::Microsoft.Azure.Cosmos.Tests.Routing.PartitionKeyInternalTest.TestPartitionKeyBinaryEncoding",
+          "file": "Microsoft.Azure.Cosmos/tests/Microsoft.Azure.Cosmos.Tests/Routing/PartitionKeyInternalTest.cs",
+          "line": 283,
+          "end_line": 304,
+          "kind": "unit",
+          "categories": [],
+          "evidence_level": "V1",
+          "assertion_lines": [
+            302
+          ],
+          "assertion_summary": "SURPRISE: helper ValidateRoundTripHexEncoding (PartitionKeyInternalTest.cs:543-565) checks the expected V1 hex with StringAssert.Equals(hex, expected), which resolves to object.Equals and discards the result; only the JSON round-trip Assert.AreEqual at 563 is effective, so the V1 binary vectors are not verified.",
+          "ci_jobs": [
+            {
+              "job_id": "pr.unit",
+              "selection": "declared-filter-match",
+              "compiled": "yes",
+              "advisory": false,
+              "execution": "unknown",
+              "required": "unknown"
+            },
+            {
+              "job_id": "pr.unit.coverage",
+              "selection": "declared-filter-match",
+              "compiled": "yes",
+              "advisory": false,
+              "execution": "unknown",
+              "required": "unknown"
+            },
+            {
+              "job_id": "pr.preview.unit",
+              "selection": "declared-filter-match",
+              "compiled": "yes",
+              "advisory": false,
+              "execution": "unknown",
+              "required": "unknown"
+            }
+          ]
+        },
+        {
+          "test_id": "Microsoft.Azure.Cosmos.Tests::Microsoft.Azure.Cosmos.Tests.Routing.PartitionKeyInternalTest.TestPartitionKeyBinaryEncodingV2",
+          "file": "Microsoft.Azure.Cosmos/tests/Microsoft.Azure.Cosmos.Tests/Routing/PartitionKeyInternalTest.cs",
+          "line": 309,
+          "end_line": 330,
+          "kind": "unit",
+          "categories": [],
+          "evidence_level": "V1",
+          "assertion_lines": [
+            328
+          ],
+          "assertion_summary": "V2 EPK vectors compared in helper ValidateEffectivePartitionKeyV2 (PartitionKeyInternalTest.cs:540).",
+          "ci_jobs": [
+            {
+              "job_id": "pr.unit",
+              "selection": "declared-filter-match",
+              "compiled": "yes",
+              "advisory": false,
+              "execution": "unknown",
+              "required": "unknown"
+            },
+            {
+              "job_id": "pr.unit.coverage",
+              "selection": "declared-filter-match",
+              "compiled": "yes",
+              "advisory": false,
+              "execution": "unknown",
+              "required": "unknown"
+            },
+            {
+              "job_id": "pr.preview.unit",
+              "selection": "declared-filter-match",
+              "compiled": "yes",
+              "advisory": false,
+              "execution": "unknown",
+              "required": "unknown"
+            }
+          ]
+        },
+        {
+          "test_id": "Microsoft.Azure.Cosmos.Tests::Microsoft.Azure.Cosmos.Tests.Routing.MurmurHash3Test.TestDoubleHash",
+          "file": "Microsoft.Azure.Cosmos/tests/Microsoft.Azure.Cosmos.Tests/Routing/MurmurHash3Test.cs",
+          "line": 23,
+          "end_line": 37,
+          "kind": "unit",
+          "categories": [],
+          "evidence_level": "V2",
+          "assertion_lines": [
+            27,
+            30,
+            34
+          ],
+          "assertion_summary": "Inline 32-bit MurmurHash3 known values for doubles.",
+          "ci_jobs": [
+            {
+              "job_id": "pr.unit",
+              "selection": "declared-filter-match",
+              "compiled": "yes",
+              "advisory": false,
+              "execution": "unknown",
+              "required": "unknown"
+            },
+            {
+              "job_id": "pr.unit.coverage",
+              "selection": "declared-filter-match",
+              "compiled": "yes",
+              "advisory": false,
+              "execution": "unknown",
+              "required": "unknown"
+            },
+            {
+              "job_id": "pr.preview.unit",
+              "selection": "declared-filter-match",
+              "compiled": "yes",
+              "advisory": false,
+              "execution": "unknown",
+              "required": "unknown"
+            }
+          ]
+        },
+        {
+          "test_id": "Microsoft.Azure.Cosmos.Tests::Microsoft.Azure.Cosmos.Tests.Routing.MurmurHash3Test.TestStringHash",
+          "file": "Microsoft.Azure.Cosmos/tests/Microsoft.Azure.Cosmos.Tests/Routing/MurmurHash3Test.cs",
+          "line": 43,
+          "end_line": 56,
+          "kind": "unit",
+          "categories": [],
+          "evidence_level": "V2",
+          "assertion_lines": [
+            47,
+            49,
+            53
+          ],
+          "assertion_summary": "Inline 32-bit MurmurHash3 known values for strings.",
+          "ci_jobs": [
+            {
+              "job_id": "pr.unit",
+              "selection": "declared-filter-match",
+              "compiled": "yes",
+              "advisory": false,
+              "execution": "unknown",
+              "required": "unknown"
+            },
+            {
+              "job_id": "pr.unit.coverage",
+              "selection": "declared-filter-match",
+              "compiled": "yes",
+              "advisory": false,
+              "execution": "unknown",
+              "required": "unknown"
+            },
+            {
+              "job_id": "pr.preview.unit",
+              "selection": "declared-filter-match",
+              "compiled": "yes",
+              "advisory": false,
+              "execution": "unknown",
+              "required": "unknown"
+            }
+          ]
+        },
+        {
+          "test_id": "Microsoft.Azure.Cosmos.Tests::Microsoft.Azure.Documents.Routing.DirectMurmurHash3Tests.TestStringWithHash128",
+          "file": "Microsoft.Azure.Cosmos/tests/Microsoft.Azure.Cosmos.Tests/Direct/Routing/DirectMurmurHash3Tests.cs",
+          "line": 37,
+          "end_line": 48,
+          "kind": "unit",
+          "categories": [],
+          "evidence_level": "V2",
+          "assertion_lines": [
+            46,
+            47
+          ],
+          "assertion_summary": "Inline 128-bit MurmurHash3 high/low words for a string.",
+          "ci_jobs": [
+            {
+              "job_id": "pr.unit",
+              "selection": "declared-filter-match",
+              "compiled": "yes",
+              "advisory": false,
+              "execution": "unknown",
+              "required": "unknown"
+            },
+            {
+              "job_id": "pr.unit.coverage",
+              "selection": "declared-filter-match",
+              "compiled": "yes",
+              "advisory": false,
+              "execution": "unknown",
+              "required": "unknown"
+            },
+            {
+              "job_id": "pr.preview.unit",
+              "selection": "declared-filter-match",
+              "compiled": "yes",
+              "advisory": false,
+              "execution": "unknown",
+              "required": "unknown"
+            }
+          ],
+          "preprocessor_guards": [
+            "!NET8_0 //NET 8 does not support hashedResult.GetHigh(), hashedResult.GetLow() and UInt128"
+          ]
+        },
+        {
+          "test_id": "Microsoft.Azure.Cosmos.Tests::Microsoft.Azure.Documents.Routing.DirectMurmurHash3Tests.TestDoubleHash128",
+          "file": "Microsoft.Azure.Cosmos/tests/Microsoft.Azure.Cosmos.Tests/Direct/Routing/DirectMurmurHash3Tests.cs",
+          "line": 50,
+          "end_line": 71,
+          "kind": "unit",
+          "categories": [],
+          "evidence_level": "V2",
+          "assertion_lines": [
+            66,
+            67
+          ],
+          "assertion_summary": "Inline 128-bit MurmurHash3 high/low words for a double.",
+          "ci_jobs": [
+            {
+              "job_id": "pr.unit",
+              "selection": "declared-filter-match",
+              "compiled": "yes",
+              "advisory": false,
+              "execution": "unknown",
+              "required": "unknown"
+            },
+            {
+              "job_id": "pr.unit.coverage",
+              "selection": "declared-filter-match",
+              "compiled": "yes",
+              "advisory": false,
+              "execution": "unknown",
+              "required": "unknown"
+            },
+            {
+              "job_id": "pr.preview.unit",
+              "selection": "declared-filter-match",
+              "compiled": "yes",
+              "advisory": false,
+              "execution": "unknown",
+              "required": "unknown"
+            }
+          ],
+          "preprocessor_guards": [
+            "!NET8_0 //NET 8 does not support hashedResult.GetHigh(), hashedResult.GetLow() and UInt128"
+          ]
+        },
+        {
+          "test_id": "Microsoft.Azure.Cosmos.Tests::Microsoft.Azure.Cosmos.Tests.Routing.PartitionKeyHashBaselineTest.Strings",
+          "file": "Microsoft.Azure.Cosmos/tests/Microsoft.Azure.Cosmos.Tests/Routing/PartitionKeyHashBaselineTest.cs",
+          "line": 44,
+          "end_line": 70,
+          "kind": "unit",
+          "categories": [],
+          "evidence_level": "V1",
+          "assertion_lines": [
+            69
+          ],
+          "assertion_summary": "Baseline file comparison in BaselineTests base class (V1/V2 hashes for many strings); asserts are outside the span.",
+          "ci_jobs": [
+            {
+              "job_id": "pr.unit",
+              "selection": "declared-filter-match",
+              "compiled": "yes",
+              "advisory": false,
+              "execution": "unknown",
+              "required": "unknown"
+            },
+            {
+              "job_id": "pr.unit.coverage",
+              "selection": "declared-filter-match",
+              "compiled": "yes",
+              "advisory": false,
+              "execution": "unknown",
+              "required": "unknown"
+            },
+            {
+              "job_id": "pr.preview.unit",
+              "selection": "declared-filter-match",
+              "compiled": "yes",
+              "advisory": false,
+              "execution": "unknown",
+              "required": "unknown"
+            }
+          ]
+        }
+      ],
+      "gaps": [
+        {
+          "gap_id": "G-PART-003-1",
+          "severity": "medium",
+          "summary": "TestPartitionKeyBinaryEncoding's V1 hex vectors are never asserted (StringAssert.Equals no-op in ValidateRoundTripHexEncoding), so a change to V1 binary encoding/truncation would pass that test.",
+          "suggested_test": "Replace StringAssert.Equals with Assert.AreEqual(expected, hex) in ValidateRoundTripHexEncoding and confirm all existing vectors still pass."
+        }
+      ],
+      "peer_sdk_refs": []
+    },
+    {
+      "behavior_id": "B-PART-004",
+      "title": "Hierarchical (MultiHash) keys: full key EPK is the concatenation of per-component V2 hashes; a prefix key maps to [prefixEPK, prefixEPK+FF)",
+      "lane_ids": [
+        "F-07"
+      ],
+      "component_ids": [
+        "core.partitioning"
+      ],
+      "source_refs": [
+        "Microsoft.Azure.Cosmos/Direct/src/Routing/PartitionKeyInternal.cs:682-706",
+        "Microsoft.Azure.Cosmos/Direct/src/Routing/PartitionKeyInternal.cs:1107-1140",
+        "Microsoft.Azure.Cosmos/src/FeedRange/FeedRanges/FeedRangeEpk.cs:38-70",
+        "Microsoft.Azure.Cosmos/src/Handler/RequestInvokerHandler.cs:260-287"
+      ],
+      "statement": "For a MultiHash container a full key's EPK is the concatenation of each component's V2 hash; a key with fewer components than paths is a prefix whose EPK range is [EPK(prefix), EPK(prefix)+\"FF\"); a FeedRangePartitionKey with a prefix key is resolved to that FeedRangeEpk and requests sent with the x-ms-documentdb-partialpartitionkey header keep start/end EPK only when the physical range is wider than the prefix range.",
+      "cells": {
+        "kind": "MultiHash",
+        "key_shape": "full | prefix 1..n-1",
+        "transport": "gateway | direct",
+        "operation": "query | readfeed"
+      },
+      "authority": "SDK source at the pin (current behavior, not a documented contract).",
+      "cosmos_concept_refs": [
+        "cosmosdb-design-docs:src/content/docs/04-partitioning.mdx#points-and-routing-intervals",
+        "cosmosdb-design-docs:src/content/docs/04-partitioning.mdx#feed-scopes-are-sdk-specific"
+      ],
+      "interacts_with": [
+        "B-PART-003",
+        "B-PART-005"
+      ],
+      "tests": [
+        {
+          "test_id": "Microsoft.Azure.Cosmos.Tests::Microsoft.Azure.Cosmos.Tests.HandlerTests.PrefixHeaderPreservesPhysicalPartitionRouting",
+          "file": "Microsoft.Azure.Cosmos/tests/Microsoft.Azure.Cosmos.Tests/HandlerTests.cs",
+          "line": 181,
+          "end_line": 265,
+          "kind": "unit",
+          "categories": [],
+          "evidence_level": "V2",
+          "assertion_lines": [
+            235,
+            236,
+            238,
+            239,
+            240,
+            241,
+            246,
+            261,
+            262
+          ],
+          "assertion_summary": "Inline, data-driven Gateway/Direct x exact/wider range: asserts pkrange id 1, no full PK header, partial PK header equals the prefix JSON, StartEpk/EndEpk null when the range equals the prefix range else 10/20.",
+          "ci_jobs": [
+            {
+              "job_id": "pr.unit",
+              "selection": "declared-filter-match",
+              "compiled": "yes",
+              "advisory": false,
+              "execution": "unknown",
+              "required": "unknown"
+            },
+            {
+              "job_id": "pr.unit.coverage",
+              "selection": "declared-filter-match",
+              "compiled": "yes",
+              "advisory": false,
+              "execution": "unknown",
+              "required": "unknown"
+            },
+            {
+              "job_id": "pr.preview.unit",
+              "selection": "declared-filter-match",
+              "compiled": "yes",
+              "advisory": false,
+              "execution": "unknown",
+              "required": "unknown"
+            }
+          ],
+          "data_driven": true
+        },
+        {
+          "test_id": "Microsoft.Azure.Cosmos.Tests::Microsoft.Azure.Cosmos.Tests.HandlerTests.TestResolveFeedRangeBasedOnPrefixWithFeedRangePartitionKeyAndMultiHashContainerAsync",
+          "file": "Microsoft.Azure.Cosmos/tests/Microsoft.Azure.Cosmos.Tests/HandlerTests.cs",
+          "line": 782,
+          "end_line": 804,
+          "kind": "unit",
+          "categories": [],
+          "evidence_level": "V1",
+          "assertion_lines": [
+            791
+          ],
+          "assertion_summary": "Expected FeedRangeEpk literal [01620B...73, 01620B...73FF) for a 2-of-3 prefix; the comparison is in helper TestResolveFeedRangeBasedOnPrefixAsync (HandlerTests.cs:921-927).",
+          "ci_jobs": [
+            {
+              "job_id": "pr.unit",
+              "selection": "declared-filter-match",
+              "compiled": "yes",
+              "advisory": false,
+              "execution": "unknown",
+              "required": "unknown"
+            },
+            {
+              "job_id": "pr.unit.coverage",
+              "selection": "declared-filter-match",
+              "compiled": "yes",
+              "advisory": false,
+              "execution": "unknown",
+              "required": "unknown"
+            },
+            {
+              "job_id": "pr.preview.unit",
+              "selection": "declared-filter-match",
+              "compiled": "yes",
+              "advisory": false,
+              "execution": "unknown",
+              "required": "unknown"
+            }
+          ]
+        },
+        {
+          "test_id": "Microsoft.Azure.Cosmos.Tests::Microsoft.Azure.Cosmos.Tests.FeedRange.FeedRangeTests.FeedRangeEPK_TryCreateFromPartialPartitionKey",
+          "file": "Microsoft.Azure.Cosmos/tests/Microsoft.Azure.Cosmos.Tests/FeedRange/FeedRangeTests.cs",
+          "line": 34,
+          "end_line": 59,
+          "kind": "unit",
+          "categories": [],
+          "evidence_level": "V1",
+          "assertion_lines": [
+            53,
+            54,
+            55
+          ],
+          "assertion_summary": "Asserts TryCreateFromPartialPartitionKey succeeds and equals GetEPKRangeForPrefixPartitionKey: compared to the product method, not a known vector.",
+          "ci_jobs": [
+            {
+              "job_id": "pr.unit",
+              "selection": "declared-filter-match",
+              "compiled": "yes",
+              "advisory": false,
+              "execution": "unknown",
+              "required": "unknown"
+            },
+            {
+              "job_id": "pr.unit.coverage",
+              "selection": "declared-filter-match",
+              "compiled": "yes",
+              "advisory": false,
+              "execution": "unknown",
+              "required": "unknown"
+            },
+            {
+              "job_id": "pr.preview.unit",
+              "selection": "declared-filter-match",
+              "compiled": "yes",
+              "advisory": false,
+              "execution": "unknown",
+              "required": "unknown"
+            }
+          ]
+        },
+        {
+          "test_id": "Microsoft.Azure.Cosmos.Tests::Microsoft.Azure.Documents.Routing.DirectPartitionKeyInternalTests.TestPartitionKeyBinaryEncodingMultiHash",
+          "file": "Microsoft.Azure.Cosmos/tests/Microsoft.Azure.Cosmos.Tests/Direct/Routing/DirectPartitionKeyInternalTests.cs",
+          "line": 24,
+          "end_line": 46,
+          "kind": "unit",
+          "categories": [],
+          "evidence_level": "V1",
+          "assertion_lines": [
+            44
+          ],
+          "assertion_summary": "MultiHash EPK vectors compared in helper (DirectPartitionKeyInternalTests.cs:1002).",
+          "ci_jobs": [
+            {
+              "job_id": "pr.unit",
+              "selection": "declared-filter-match",
+              "compiled": "yes",
+              "advisory": false,
+              "execution": "unknown",
+              "required": "unknown"
+            },
+            {
+              "job_id": "pr.unit.coverage",
+              "selection": "declared-filter-match",
+              "compiled": "yes",
+              "advisory": false,
+              "execution": "unknown",
+              "required": "unknown"
+            },
+            {
+              "job_id": "pr.preview.unit",
+              "selection": "declared-filter-match",
+              "compiled": "yes",
+              "advisory": false,
+              "execution": "unknown",
+              "required": "unknown"
+            }
+          ]
+        },
+        {
+          "test_id": "Microsoft.Azure.Cosmos.Tests::Microsoft.Azure.Documents.Routing.DirectPartitionKeyInternalTests.TestPrefixPartitionKeyExtractionWithRange",
+          "file": "Microsoft.Azure.Cosmos/tests/Microsoft.Azure.Cosmos.Tests/Direct/Routing/DirectPartitionKeyInternalTests.cs",
+          "line": 280,
+          "end_line": 311,
+          "kind": "unit",
+          "categories": [],
+          "evidence_level": "V1",
+          "assertion_lines": [
+            306
+          ],
+          "assertion_summary": "Prefix range min = prefix EPK, max = prefix EPK + FF, asserted in helper ValidatePrefixPartitionKeyRange (DirectPartitionKeyInternalTests.cs:1029-1030).",
+          "ci_jobs": [
+            {
+              "job_id": "pr.unit",
+              "selection": "declared-filter-match",
+              "compiled": "yes",
+              "advisory": false,
+              "execution": "unknown",
+              "required": "unknown"
+            },
+            {
+              "job_id": "pr.unit.coverage",
+              "selection": "declared-filter-match",
+              "compiled": "yes",
+              "advisory": false,
+              "execution": "unknown",
+              "required": "unknown"
+            },
+            {
+              "job_id": "pr.preview.unit",
+              "selection": "declared-filter-match",
+              "compiled": "yes",
+              "advisory": false,
+              "execution": "unknown",
+              "required": "unknown"
+            }
+          ]
+        }
+      ],
+      "gaps": [
+        {
+          "gap_id": "G-PART-004-1",
+          "severity": "low",
+          "summary": "Prefix-key EPK ranges are only checked against literal vectors in helpers or against the product method itself; no inline test pins a 1-of-3 prefix range vector.",
+          "suggested_test": "Inline test: PartitionKeyBuilder().Add(\"tenant\") on a 3-path MultiHash definition -> GetEPKRangeForPrefixPartitionKey equals literal [X, X+\"FF\")."
+        }
+      ],
+      "peer_sdk_refs": []
+    },
+    {
+      "behavior_id": "B-PART-005",
+      "title": "FeedRange identity and JSON serialization (EPK / PartitionKey / PKRangeId) round-trip, with None vs \"None\" kept distinct and PKRangeId resolved via refresh",
+      "lane_ids": [
+        "F-07"
+      ],
+      "component_ids": [
+        "core.partitioning"
+      ],
+      "source_refs": [
+        "Microsoft.Azure.Cosmos/src/FeedRange/FeedRanges/FeedRangeInternal.cs:63-80",
+        "Microsoft.Azure.Cosmos/src/FeedRange/FeedRanges/FeedRangePartitionKeyRange.cs:29-70"
+      ],
+      "statement": "FeedRange.ToJsonString/FromJsonString round-trip each FeedRange kind to the same type and value (EPK min/max and inclusivity with backward-compatible defaults min-inclusive/max-exclusive; PartitionKey including None, Null and the literal string \"None\" as distinct values; PKRangeId); resolving a FeedRangePartitionKeyRange to EPK ranges force-refreshes the routing map once when the id is not found.",
+      "cells": {
+        "feedrange_kind": "epk | pk | pkrangeid",
+        "pk_special": "None | Null | \"None\" string"
+      },
+      "authority": "SDK source at the pin (current behavior, not a documented contract). Serialized feed ranges are persisted by applications, so the format is a compatibility surface.",
+      "cosmos_concept_refs": [
+        "cosmosdb-design-docs:src/content/docs/04-partitioning.mdx#feed-scopes-are-sdk-specific"
+      ],
+      "interacts_with": [
+        "B-CHANGEFEED-002",
+        "B-PART-002",
+        "B-PART-007"
+      ],
+      "tests": [
+        {
+          "test_id": "Microsoft.Azure.Cosmos.Tests::Microsoft.Azure.Cosmos.Tests.FeedRange.FeedRangeTests.FeedRangeEPK_ToJsonFromJson",
+          "file": "Microsoft.Azure.Cosmos/tests/Microsoft.Azure.Cosmos.Tests/FeedRange/FeedRangeTests.cs",
+          "line": 239,
+          "end_line": 249,
+          "kind": "unit",
+          "categories": [],
+          "evidence_level": "V2",
+          "assertion_lines": [
+            246,
+            247,
+            248
+          ],
+          "assertion_summary": "Round-trip FeedRangeEpk; asserts type and min/max equal (not inclusivity).",
+          "ci_jobs": [
+            {
+              "job_id": "pr.unit",
+              "selection": "declared-filter-match",
+              "compiled": "yes",
+              "advisory": false,
+              "execution": "unknown",
+              "required": "unknown"
+            },
+            {
+              "job_id": "pr.unit.coverage",
+              "selection": "declared-filter-match",
+              "compiled": "yes",
+              "advisory": false,
+              "execution": "unknown",
+              "required": "unknown"
+            },
+            {
+              "job_id": "pr.preview.unit",
+              "selection": "declared-filter-match",
+              "compiled": "yes",
+              "advisory": false,
+              "execution": "unknown",
+              "required": "unknown"
+            }
+          ]
+        },
+        {
+          "test_id": "Microsoft.Azure.Cosmos.Tests::Microsoft.Azure.Cosmos.Tests.FeedRange.FeedRangeTests.FeedRangePK_None_ToJsonFromJson",
+          "file": "Microsoft.Azure.Cosmos/tests/Microsoft.Azure.Cosmos.Tests/FeedRange/FeedRangeTests.cs",
+          "line": 262,
+          "end_line": 277,
+          "kind": "unit",
+          "categories": [],
+          "evidence_level": "V2",
+          "assertion_lines": [
+            268,
+            273,
+            275,
+            276
+          ],
+          "assertion_summary": "None round-trips to None; new PartitionKey(\"None\") serializes differently and deserializes to the string key, not None.",
+          "ci_jobs": [
+            {
+              "job_id": "pr.unit",
+              "selection": "declared-filter-match",
+              "compiled": "yes",
+              "advisory": false,
+              "execution": "unknown",
+              "required": "unknown"
+            },
+            {
+              "job_id": "pr.unit.coverage",
+              "selection": "declared-filter-match",
+              "compiled": "yes",
+              "advisory": false,
+              "execution": "unknown",
+              "required": "unknown"
+            },
+            {
+              "job_id": "pr.preview.unit",
+              "selection": "declared-filter-match",
+              "compiled": "yes",
+              "advisory": false,
+              "execution": "unknown",
+              "required": "unknown"
+            }
+          ]
+        },
+        {
+          "test_id": "Microsoft.Azure.Cosmos.Tests::Microsoft.Azure.Cosmos.Tests.FeedRange.FeedRangeTests.FeedRangePK_Null_ToJsonFromJson",
+          "file": "Microsoft.Azure.Cosmos/tests/Microsoft.Azure.Cosmos.Tests/FeedRange/FeedRangeTests.cs",
+          "line": 279,
+          "end_line": 286,
+          "kind": "unit",
+          "categories": [],
+          "evidence_level": "V2",
+          "assertion_lines": [
+            285
+          ],
+          "assertion_summary": "PartitionKey.Null feed range round-trips equal.",
+          "ci_jobs": [
+            {
+              "job_id": "pr.unit",
+              "selection": "declared-filter-match",
+              "compiled": "yes",
+              "advisory": false,
+              "execution": "unknown",
+              "required": "unknown"
+            },
+            {
+              "job_id": "pr.unit.coverage",
+              "selection": "declared-filter-match",
+              "compiled": "yes",
+              "advisory": false,
+              "execution": "unknown",
+              "required": "unknown"
+            },
+            {
+              "job_id": "pr.preview.unit",
+              "selection": "declared-filter-match",
+              "compiled": "yes",
+              "advisory": false,
+              "execution": "unknown",
+              "required": "unknown"
+            }
+          ]
+        },
+        {
+          "test_id": "Microsoft.Azure.Cosmos.Tests::Microsoft.Azure.Cosmos.Tests.FeedRange.FeedRangeTests.FeedRangePKRangeId_ToJsonFromJson",
+          "file": "Microsoft.Azure.Cosmos/tests/Microsoft.Azure.Cosmos.Tests/FeedRange/FeedRangeTests.cs",
+          "line": 288,
+          "end_line": 297,
+          "kind": "unit",
+          "categories": [],
+          "evidence_level": "V2",
+          "assertion_lines": [
+            295,
+            296
+          ],
+          "assertion_summary": "PKRangeId feed range round-trips type and id.",
+          "ci_jobs": [
+            {
+              "job_id": "pr.unit",
+              "selection": "declared-filter-match",
+              "compiled": "yes",
+              "advisory": false,
+              "execution": "unknown",
+              "required": "unknown"
+            },
+            {
+              "job_id": "pr.unit.coverage",
+              "selection": "declared-filter-match",
+              "compiled": "yes",
+              "advisory": false,
+              "execution": "unknown",
+              "required": "unknown"
+            },
+            {
+              "job_id": "pr.preview.unit",
+              "selection": "declared-filter-match",
+              "compiled": "yes",
+              "advisory": false,
+              "execution": "unknown",
+              "required": "unknown"
+            }
+          ]
+        },
+        {
+          "test_id": "Microsoft.Azure.Cosmos.Tests::Microsoft.Azure.Cosmos.Tests.FeedRange.FeedRangeTests.FeedRangeEpk_SerializationValidation",
+          "file": "Microsoft.Azure.Cosmos/tests/Microsoft.Azure.Cosmos.Tests/FeedRange/FeedRangeTests.cs",
+          "line": 359,
+          "end_line": 395,
+          "kind": "unit",
+          "categories": [],
+          "evidence_level": "V2",
+          "assertion_lines": [
+            379,
+            380,
+            381,
+            382,
+            383,
+            384,
+            387,
+            392
+          ],
+          "assertion_summary": "Data-driven: RangeJsonConverter always writes min/max and writes isMinInclusive/isMaxInclusive only when they differ from the defaults.",
+          "ci_jobs": [
+            {
+              "job_id": "pr.unit",
+              "selection": "declared-filter-match",
+              "compiled": "yes",
+              "advisory": false,
+              "execution": "unknown",
+              "required": "unknown"
+            },
+            {
+              "job_id": "pr.unit.coverage",
+              "selection": "declared-filter-match",
+              "compiled": "yes",
+              "advisory": false,
+              "execution": "unknown",
+              "required": "unknown"
+            },
+            {
+              "job_id": "pr.preview.unit",
+              "selection": "declared-filter-match",
+              "compiled": "yes",
+              "advisory": false,
+              "execution": "unknown",
+              "required": "unknown"
+            }
+          ],
+          "data_driven": true
+        },
+        {
+          "test_id": "Microsoft.Azure.Cosmos.Tests::Microsoft.Azure.Cosmos.Tests.FeedRange.FeedRangeTests.FeedRangeEpk_BackwardComptibility",
+          "file": "Microsoft.Azure.Cosmos/tests/Microsoft.Azure.Cosmos.Tests/FeedRange/FeedRangeTests.cs",
+          "line": 425,
+          "end_line": 439,
+          "kind": "unit",
+          "categories": [],
+          "evidence_level": "V2",
+          "assertion_lines": [
+            437,
+            438
+          ],
+          "assertion_summary": "Legacy JSON without inclusivity flags deserializes as min-inclusive/max-exclusive.",
+          "ci_jobs": [
+            {
+              "job_id": "pr.unit",
+              "selection": "declared-filter-match",
+              "compiled": "yes",
+              "advisory": false,
+              "execution": "unknown",
+              "required": "unknown"
+            },
+            {
+              "job_id": "pr.unit.coverage",
+              "selection": "declared-filter-match",
+              "compiled": "yes",
+              "advisory": false,
+              "execution": "unknown",
+              "required": "unknown"
+            },
+            {
+              "job_id": "pr.preview.unit",
+              "selection": "declared-filter-match",
+              "compiled": "yes",
+              "advisory": false,
+              "execution": "unknown",
+              "required": "unknown"
+            }
+          ]
+        },
+        {
+          "test_id": "Microsoft.Azure.Cosmos.Tests::Microsoft.Azure.Cosmos.Tests.FeedRange.FeedRangeTests.FeedRangePKRangeId_GetEffectiveRangesAsync_Refresh",
+          "file": "Microsoft.Azure.Cosmos/tests/Microsoft.Azure.Cosmos.Tests/FeedRange/FeedRangeTests.cs",
+          "line": 160,
+          "end_line": 176,
+          "kind": "unit",
+          "categories": [],
+          "evidence_level": "V1",
+          "assertion_lines": [
+            172,
+            173,
+            175
+          ],
+          "assertion_summary": "Mock routing provider returns null then the range: asserts one resulting range with matching min/max and two lookups. Mock decides the outcome; does not assert the second call used forceRefresh=true.",
+          "ci_jobs": [
+            {
+              "job_id": "pr.unit",
+              "selection": "declared-filter-match",
+              "compiled": "yes",
+              "advisory": false,
+              "execution": "unknown",
+              "required": "unknown"
+            },
+            {
+              "job_id": "pr.unit.coverage",
+              "selection": "declared-filter-match",
+              "compiled": "yes",
+              "advisory": false,
+              "execution": "unknown",
+              "required": "unknown"
+            },
+            {
+              "job_id": "pr.preview.unit",
+              "selection": "declared-filter-match",
+              "compiled": "yes",
+              "advisory": false,
+              "execution": "unknown",
+              "required": "unknown"
+            }
+          ]
+        }
+      ],
+      "gaps": [
+        {
+          "gap_id": "G-PART-005-1",
+          "severity": "medium",
+          "summary": "Only round-trips are tested; no test pins the exact serialized JSON of each FeedRange kind, so a format change would break feed ranges persisted by older SDK versions without failing tests.",
+          "suggested_test": "Golden-string test: ToJsonString of FeedRangeEpk([AA,BB)), FeedRangePartitionKey(\"test\"), FeedRangePartitionKeyRange(\"5\") equals fixed literals, and FromJsonString of those literals succeeds."
+        }
+      ],
+      "peer_sdk_refs": []
+    },
+    {
+      "behavior_id": "B-PART-006",
+      "title": "CollectionRoutingMap: complete non-overlapping range set, EPK overlap lookup, gone parents, and TryCombine after split/merge",
+      "lane_ids": [
+        "F-07",
+        "F-08"
+      ],
+      "component_ids": [
+        "core.metadata-caches"
+      ],
+      "source_refs": [
+        "Microsoft.Azure.Cosmos/src/Routing/CollectionRoutingMap.cs:56",
+        "Microsoft.Azure.Cosmos/src/Routing/CollectionRoutingMap.cs:78-102",
+        "Microsoft.Azure.Cosmos/src/Routing/CollectionRoutingMap.cs:124-197",
+        "Microsoft.Azure.Cosmos/src/Routing/CollectionRoutingMap.cs:221-299"
+      ],
+      "statement": "A routing map is built only from a complete, non-overlapping cover of [\"\",\"FF\") (overlap throws InvalidOperationException, holes yield null); overlapping-range and by-EPK lookups return the covering ranges; ranges listed as parents are gone; TryCombine applies incremental pkranges (children after split, merged child with multiple parents), drops gone ids and returns null if the result is incomplete.",
+      "cells": {
+        "topology": "initial | split | merge | incomplete"
+      },
+      "authority": "SDK source at the pin (current behavior, not a documented contract).",
+      "cosmos_concept_refs": [
+        "cosmosdb-design-docs:src/content/docs/04-partitioning.mdx#topology-changes-the-serving-entries",
+        "cosmosdb-design-docs:src/content/docs/04-partitioning.mdx#split-semantics-in-these-terms"
+      ],
+      "interacts_with": [
+        "B-PART-007",
+        "B-CHANGEFEED-002",
+        "B-SESSION-004"
+      ],
+      "tests": [
+        {
+          "test_id": "Microsoft.Azure.Cosmos.Tests::Microsoft.Azure.Cosmos.Tests.CollectionRoutingMapTest.TestCollectionRoutingMap",
+          "file": "Microsoft.Azure.Cosmos/tests/Microsoft.Azure.Cosmos.Tests/CollectionRoutingMapTest.cs",
+          "line": 19,
+          "end_line": 117,
+          "kind": "unit",
+          "categories": [],
+          "evidence_level": "V2",
+          "assertion_lines": [
+            60,
+            61,
+            62,
+            63,
+            65,
+            66,
+            67,
+            68,
+            70,
+            71,
+            72,
+            73,
+            74,
+            76,
+            77,
+            79,
+            80,
+            91,
+            92,
+            114,
+            115,
+            116
+          ],
+          "assertion_summary": "Inline: ordered ranges, lookups by id, overlapping ranges for points and ranges, and range by EPK.",
+          "ci_jobs": [
+            {
+              "job_id": "pr.unit",
+              "selection": "declared-filter-match",
+              "compiled": "yes",
+              "advisory": false,
+              "execution": "unknown",
+              "required": "unknown"
+            },
+            {
+              "job_id": "pr.unit.coverage",
+              "selection": "declared-filter-match",
+              "compiled": "yes",
+              "advisory": false,
+              "execution": "unknown",
+              "required": "unknown"
+            },
+            {
+              "job_id": "pr.preview.unit",
+              "selection": "declared-filter-match",
+              "compiled": "yes",
+              "advisory": false,
+              "execution": "unknown",
+              "required": "unknown"
+            }
+          ]
+        },
+        {
+          "test_id": "Microsoft.Azure.Cosmos.Tests::Microsoft.Azure.Cosmos.Tests.CollectionRoutingMapTest.TestInvalidRoutingMap",
+          "file": "Microsoft.Azure.Cosmos/tests/Microsoft.Azure.Cosmos.Tests/CollectionRoutingMapTest.cs",
+          "line": 476,
+          "end_line": 487,
+          "kind": "unit",
+          "categories": [],
+          "evidence_level": "V2",
+          "assertion_lines": [
+            477
+          ],
+          "assertion_summary": "[ExpectedException(InvalidOperationException)] for overlapping ranges.",
+          "ci_jobs": [
+            {
+              "job_id": "pr.unit",
+              "selection": "declared-filter-match",
+              "compiled": "yes",
+              "advisory": false,
+              "execution": "unknown",
+              "required": "unknown"
+            },
+            {
+              "job_id": "pr.unit.coverage",
+              "selection": "declared-filter-match",
+              "compiled": "yes",
+              "advisory": false,
+              "execution": "unknown",
+              "required": "unknown"
+            },
+            {
+              "job_id": "pr.preview.unit",
+              "selection": "declared-filter-match",
+              "compiled": "yes",
+              "advisory": false,
+              "execution": "unknown",
+              "required": "unknown"
+            }
+          ]
+        },
+        {
+          "test_id": "Microsoft.Azure.Cosmos.Tests::Microsoft.Azure.Cosmos.Tests.CollectionRoutingMapTest.TestIncompleteRoutingMap",
+          "file": "Microsoft.Azure.Cosmos/tests/Microsoft.Azure.Cosmos.Tests/CollectionRoutingMapTest.cs",
+          "line": 489,
+          "end_line": 511,
+          "kind": "unit",
+          "categories": [],
+          "evidence_level": "V2",
+          "assertion_lines": [
+            500,
+            510
+          ],
+          "assertion_summary": "A hole yields null; a full cover yields a map.",
+          "ci_jobs": [
+            {
+              "job_id": "pr.unit",
+              "selection": "declared-filter-match",
+              "compiled": "yes",
+              "advisory": false,
+              "execution": "unknown",
+              "required": "unknown"
+            },
+            {
+              "job_id": "pr.unit.coverage",
+              "selection": "declared-filter-match",
+              "compiled": "yes",
+              "advisory": false,
+              "execution": "unknown",
+              "required": "unknown"
+            },
+            {
+              "job_id": "pr.preview.unit",
+              "selection": "declared-filter-match",
+              "compiled": "yes",
+              "advisory": false,
+              "execution": "unknown",
+              "required": "unknown"
+            }
+          ]
+        },
+        {
+          "test_id": "Microsoft.Azure.Cosmos.Tests::Microsoft.Azure.Cosmos.Tests.CollectionRoutingMapTest.TestGoneRanges",
+          "file": "Microsoft.Azure.Cosmos/tests/Microsoft.Azure.Cosmos.Tests/CollectionRoutingMapTest.cs",
+          "line": 513,
+          "end_line": 533,
+          "kind": "unit",
+          "categories": [],
+          "evidence_level": "V2",
+          "assertion_lines": [
+            525,
+            526,
+            527,
+            529,
+            530,
+            531,
+            532
+          ],
+          "assertion_summary": "Parents of ranges are reported gone; others are not.",
+          "ci_jobs": [
+            {
+              "job_id": "pr.unit",
+              "selection": "declared-filter-match",
+              "compiled": "yes",
+              "advisory": false,
+              "execution": "unknown",
+              "required": "unknown"
+            },
+            {
+              "job_id": "pr.unit.coverage",
+              "selection": "declared-filter-match",
+              "compiled": "yes",
+              "advisory": false,
+              "execution": "unknown",
+              "required": "unknown"
+            },
+            {
+              "job_id": "pr.preview.unit",
+              "selection": "declared-filter-match",
+              "compiled": "yes",
+              "advisory": false,
+              "execution": "unknown",
+              "required": "unknown"
+            }
+          ]
+        },
+        {
+          "test_id": "Microsoft.Azure.Cosmos.Tests::Microsoft.Azure.Cosmos.Tests.CollectionRoutingMapTest.TestTryCombineRanges",
+          "file": "Microsoft.Azure.Cosmos/tests/Microsoft.Azure.Cosmos.Tests/CollectionRoutingMapTest.cs",
+          "line": 535,
+          "end_line": 646,
+          "kind": "unit",
+          "categories": [],
+          "evidence_level": "V1",
+          "assertion_lines": [
+            591,
+            630,
+            645
+          ],
+          "assertion_summary": "Two successive splits combine to a non-null map and an incomplete delta yields null. Does not assert the resulting range ids/order or gone set, and has no merge (multi-parent) case.",
+          "ci_jobs": [
+            {
+              "job_id": "pr.unit",
+              "selection": "declared-filter-match",
+              "compiled": "yes",
+              "advisory": false,
+              "execution": "unknown",
+              "required": "unknown"
+            },
+            {
+              "job_id": "pr.unit.coverage",
+              "selection": "declared-filter-match",
+              "compiled": "yes",
+              "advisory": false,
+              "execution": "unknown",
+              "required": "unknown"
+            },
+            {
+              "job_id": "pr.preview.unit",
+              "selection": "declared-filter-match",
+              "compiled": "yes",
+              "advisory": false,
+              "execution": "unknown",
+              "required": "unknown"
+            }
+          ]
+        }
+      ],
+      "gaps": [
+        {
+          "gap_id": "G-PART-006-1",
+          "severity": "medium",
+          "summary": "TryCombine is checked only for null/non-null after splits; no test asserts the resulting ordered ranges and gone set, nor a merge delta (one child with two parents).",
+          "suggested_test": "Unit: map {0:[\"\",80),1:[80,FF)} TryCombine with {2:[\"\",FF) parents [0,1]} -> ranges == [2], IsGone(\"0\") and IsGone(\"1\") true; split case asserts child ids in EPK order."
+        }
+      ],
+      "peer_sdk_refs": []
+    },
+    {
+      "behavior_id": "B-PART-007",
+      "title": "PartitionKeyRangeCache refreshes incrementally from the pkranges change feed (If-None-Match) and resumes after 429/408/errors without re-initializing",
+      "lane_ids": [
+        "F-08"
+      ],
+      "component_ids": [
+        "core.metadata-caches"
+      ],
+      "source_refs": [
+        "Microsoft.Azure.Cosmos/src/Routing/PartitionKeyRangeCache.cs:64-99",
+        "Microsoft.Azure.Cosmos/src/Routing/PartitionKeyRangeCache.cs:168-206",
+        "Microsoft.Azure.Cosmos/src/Routing/PartitionKeyRangeCache.cs:233-366"
+      ],
+      "statement": "A cold lookup drains /pkranges with an empty If-None-Match; a forced refresh after a split sends the cached ChangeFeedNextIfNoneMatch and combines only the delta; 429/408 during init or refresh are retried, partial pages survive throttle exhaustion and the next attempt resumes from the last successful page; a warm cache is never re-initialized with an empty If-None-Match; a 404 on lookup returns null.",
+      "cells": {
+        "phase": "cold | warm refresh",
+        "failure": "none | 429 | 408 | 503/error | 404"
+      },
+      "authority": "SDK source at the pin (current behavior, not a documented contract).",
+      "cosmos_concept_refs": [
+        "cosmosdb-design-docs:src/content/docs/04-partitioning.mdx#topology-changes-the-serving-entries",
+        "cosmosdb-design-docs:src/content/docs/17-status-codes-and-sdk-retries.mdx#429-evaluate-the-wait-budget"
+      ],
+      "interacts_with": [
+        "B-PART-006",
+        "B-PART-008",
+        "B-CHANGEFEED-002"
+      ],
+      "tests": [
+        {
+          "test_id": "Microsoft.Azure.Cosmos.EmulatorTests::Microsoft.Azure.Cosmos.SDK.EmulatorTests.PartitionKeyRangeCacheTests.VerifyPkRangeCacheRefreshOnSplitWithErrorsAsync",
+          "file": "Microsoft.Azure.Cosmos/tests/Microsoft.Azure.Cosmos.EmulatorTests/PartitionKeyRangeCacheTests.cs",
+          "line": 35,
+          "end_line": 166,
+          "kind": "emulator",
+          "categories": [],
+          "evidence_level": "V2",
+          "assertion_lines": [
+            124,
+            125,
+            131,
+            132,
+            142,
+            144,
+            145,
+            147,
+            148,
+            159,
+            163
+          ],
+          "assertion_summary": "Windows emulator with injected errors: after a split the refresh reuses the cached If-None-Match, the failed refresh is retried, and the cache is never re-initialized.",
+          "ci_jobs": [
+            {
+              "job_id": "pr.emulator.2",
+              "selection": "declared-filter-match",
+              "compiled": "yes",
+              "advisory": false,
+              "execution": "unknown",
+              "required": "unknown"
+            }
+          ]
+        },
+        {
+          "test_id": "Microsoft.Azure.Cosmos.EmulatorTests::Microsoft.Azure.Cosmos.SDK.EmulatorTests.PartitionKeyRangeCacheTests.VerifyPkRangeCacheRefreshOnThrottlesAsync",
+          "file": "Microsoft.Azure.Cosmos/tests/Microsoft.Azure.Cosmos.EmulatorTests/PartitionKeyRangeCacheTests.cs",
+          "line": 193,
+          "end_line": 266,
+          "kind": "emulator",
+          "categories": [],
+          "evidence_level": "V2",
+          "assertion_lines": [
+            251,
+            253,
+            261,
+            263
+          ],
+          "assertion_summary": "429 on init is retried; a warm refresh never sends an empty If-None-Match.",
+          "ci_jobs": [
+            {
+              "job_id": "pr.emulator.2",
+              "selection": "declared-filter-match",
+              "compiled": "yes",
+              "advisory": false,
+              "execution": "unknown",
+              "required": "unknown"
+            }
+          ]
+        },
+        {
+          "test_id": "Microsoft.Azure.Cosmos.EmulatorTests::Microsoft.Azure.Cosmos.SDK.EmulatorTests.PartitionKeyRangeCacheTests.VerifyPkRangeCacheRefreshOnTimeoutsAsync",
+          "file": "Microsoft.Azure.Cosmos/tests/Microsoft.Azure.Cosmos.EmulatorTests/PartitionKeyRangeCacheTests.cs",
+          "line": 268,
+          "end_line": 317,
+          "kind": "emulator",
+          "categories": [],
+          "evidence_level": "V2",
+          "assertion_lines": [
+            312,
+            314
+          ],
+          "assertion_summary": "408 on init is retried until success.",
+          "ci_jobs": [
+            {
+              "job_id": "pr.emulator.2",
+              "selection": "declared-filter-match",
+              "compiled": "yes",
+              "advisory": false,
+              "execution": "unknown",
+              "required": "unknown"
+            }
+          ]
+        },
+        {
+          "test_id": "Microsoft.Azure.Cosmos.Tests::Microsoft.Azure.Cosmos.Tests.PartitionKeyRangeCacheTest.TryGetOverlappingRangesAsync_ColdStartPage2ThrottleExhaustion_ResumesFromLastSuccessfulPage",
+          "file": "Microsoft.Azure.Cosmos/tests/Microsoft.Azure.Cosmos.Tests/PartitionKeyRangeCacheTest.cs",
+          "line": 386,
+          "end_line": 501,
+          "kind": "unit",
+          "categories": [],
+          "evidence_level": "V2",
+          "assertion_lines": [
+            415,
+            424,
+            441,
+            451,
+            490,
+            491,
+            499,
+            500
+          ],
+          "assertion_summary": "Mocked pages: throttle exhaustion on page 2 surfaces 429; the next call resumes with page 1's continuation, not from scratch.",
+          "ci_jobs": [
+            {
+              "job_id": "pr.unit",
+              "selection": "declared-filter-match",
+              "compiled": "yes",
+              "advisory": false,
+              "execution": "unknown",
+              "required": "unknown"
+            },
+            {
+              "job_id": "pr.unit.coverage",
+              "selection": "declared-filter-match",
+              "compiled": "yes",
+              "advisory": false,
+              "execution": "unknown",
+              "required": "unknown"
+            },
+            {
+              "job_id": "pr.preview.unit",
+              "selection": "declared-filter-match",
+              "compiled": "yes",
+              "advisory": false,
+              "execution": "unknown",
+              "required": "unknown"
+            }
+          ]
+        },
+        {
+          "test_id": "Microsoft.Azure.Cosmos.Tests::Microsoft.Azure.Cosmos.Tests.PartitionKeyRangeCacheTest.TryGetOverlappingRangesAsync_WarmRefreshPage4ThrottleExhaustion_ResumesFromPage3",
+          "file": "Microsoft.Azure.Cosmos/tests/Microsoft.Azure.Cosmos.Tests/PartitionKeyRangeCacheTest.cs",
+          "line": 508,
+          "end_line": 642,
+          "kind": "unit",
+          "categories": [],
+          "evidence_level": "V2",
+          "assertion_lines": [
+            545,
+            548,
+            551,
+            554,
+            560,
+            577,
+            586,
+            590,
+            623,
+            625,
+            631,
+            639,
+            640,
+            641
+          ],
+          "assertion_summary": "Warm refresh exhausted on page 4 resumes from page 3's ETag and keeps the old map until done.",
+          "ci_jobs": [
+            {
+              "job_id": "pr.unit",
+              "selection": "declared-filter-match",
+              "compiled": "yes",
+              "advisory": false,
+              "execution": "unknown",
+              "required": "unknown"
+            },
+            {
+              "job_id": "pr.unit.coverage",
+              "selection": "declared-filter-match",
+              "compiled": "yes",
+              "advisory": false,
+              "execution": "unknown",
+              "required": "unknown"
+            },
+            {
+              "job_id": "pr.preview.unit",
+              "selection": "declared-filter-match",
+              "compiled": "yes",
+              "advisory": false,
+              "execution": "unknown",
+              "required": "unknown"
+            }
+          ]
+        },
+        {
+          "test_id": "Microsoft.Azure.Cosmos.Tests::Microsoft.Azure.Cosmos.Tests.PartitionKeyRangeCacheTest.TryGetOverlappingRangesAsync_WithFreshContainer_ShouldNotAddSameTraceKey",
+          "file": "Microsoft.Azure.Cosmos/tests/Microsoft.Azure.Cosmos.Tests/PartitionKeyRangeCacheTest.cs",
+          "line": 66,
+          "end_line": 131,
+          "kind": "unit",
+          "categories": [],
+          "evidence_level": "V1",
+          "assertion_lines": [
+            111,
+            115,
+            120,
+            121,
+            122,
+            127,
+            128,
+            129
+          ],
+          "assertion_summary": "Second lookup sends the cached ETag as If-None-Match; the test focus is trace keys, so the incremental property is a side assertion.",
+          "ci_jobs": [
+            {
+              "job_id": "pr.unit",
+              "selection": "declared-filter-match",
+              "compiled": "yes",
+              "advisory": false,
+              "execution": "unknown",
+              "required": "unknown"
+            },
+            {
+              "job_id": "pr.unit.coverage",
+              "selection": "declared-filter-match",
+              "compiled": "yes",
+              "advisory": false,
+              "execution": "unknown",
+              "required": "unknown"
+            },
+            {
+              "job_id": "pr.preview.unit",
+              "selection": "declared-filter-match",
+              "compiled": "yes",
+              "advisory": false,
+              "execution": "unknown",
+              "required": "unknown"
+            }
+          ]
+        }
+      ],
+      "gaps": [
+        {
+          "gap_id": "G-PART-007-1",
+          "severity": "medium",
+          "summary": "Incremental refresh is service-witnessed only for split on the Windows emulator; no test drives a merge (child with two parents) through the pkranges change feed and checks the refreshed map routes to the merged range.",
+          "suggested_test": "Emulator test: split then merge a container, force-refresh the cache and assert one range covering [\"\",FF) whose parents include both children and the request used the previous If-None-Match."
+        }
+      ],
+      "peer_sdk_refs": []
+    },
+    {
+      "behavior_id": "B-PART-008",
+      "title": "Concurrent force-refreshes of the routing map coalesce: refresh only if the cached map is still the one the caller saw",
+      "lane_ids": [
+        "F-08"
+      ],
+      "component_ids": [
+        "core.metadata-caches"
+      ],
+      "source_refs": [
+        "Microsoft.Azure.Cosmos/src/Routing/PartitionKeyRangeCache.cs:168-231"
+      ],
+      "statement": "TryLookupAsync(previousValue) forces a refresh only when the cached map's ChangeFeedNextIfNoneMatch equals previousValue's (ShouldForceRefresh); a caller holding an older map that another caller already refreshed gets the newer cached map without another /pkranges call, and concurrent refreshes share one in-flight drain.",
+      "cells": {
+        "concurrency": "single | many callers same stale map | caller with outdated previousValue"
+      },
+      "authority": "SDK source at the pin (current behavior, not a documented contract).",
+      "cosmos_concept_refs": [
+        "cosmosdb-design-docs:src/content/docs/04-partitioning.mdx#topology-changes-the-serving-entries"
+      ],
+      "interacts_with": [
+        "B-PART-007",
+        "B-PART-011"
+      ],
+      "tests": [],
+      "gaps": [
+        {
+          "gap_id": "G-PART-008-1",
+          "severity": "medium",
+          "summary": "No test exercises ShouldForceRefresh: N concurrent TryLookupAsync(previousValue=m1) after a split should issue one pkranges drain, and a later call with previousValue=m1 when m2 is cached should issue none.",
+          "suggested_test": "Unit with a counting mock IStoreModel: 10 parallel TryLookupAsync(rid, m1) -> 1 incremental request; then TryLookupAsync(rid, m1) with m2 cached -> 0 requests and returns m2."
+        }
+      ],
+      "peer_sdk_refs": []
+    },
+    {
+      "behavior_id": "B-PART-009",
+      "title": "Gateway responses served by a different pkrange id force one routing-map refresh",
+      "lane_ids": [
+        "F-08"
+      ],
+      "component_ids": [
+        "core.metadata-caches"
+      ],
+      "source_refs": [
+        "Microsoft.Azure.Cosmos/src/Routing/PartitionKeyRangeCache.cs:112-138",
+        "Microsoft.Azure.Cosmos/src/GatewayStoreModel.cs:339-344"
+      ],
+      "statement": "After a successful gateway response, if the x-ms-documentdb-partitionkeyrangeid header differs (case-insensitively) from the range the SDK resolved, the SDK force-refreshes the routing map once for that collection; same range or missing inputs are no-ops and refresh failures fault the returned task without affecting the response.",
+      "cells": {
+        "transport": "gateway",
+        "case": "moved | same | missing header/rid | refresh failure"
+      },
+      "authority": "SDK source at the pin (current behavior, not a documented contract).",
+      "cosmos_concept_refs": [
+        "cosmosdb-design-docs:src/content/docs/04-partitioning.mdx#topology-changes-the-serving-entries"
+      ],
+      "interacts_with": [
+        "B-PART-007",
+        "B-PART-008"
+      ],
+      "tests": [
+        {
+          "test_id": "Microsoft.Azure.Cosmos.Tests::Microsoft.Azure.Cosmos.Tests.PartitionKeyRangeCacheTest.RefreshRoutingCacheIfPartitionMoved_ServerServedDifferentRange_ForceRefreshesOnce",
+          "file": "Microsoft.Azure.Cosmos/tests/Microsoft.Azure.Cosmos.Tests/PartitionKeyRangeCacheTest.cs",
+          "line": 770,
+          "end_line": 785,
+          "kind": "unit",
+          "categories": [],
+          "evidence_level": "V2",
+          "assertion_lines": [
+            782
+          ],
+          "assertion_summary": "Moq Verify: one TryLookupAsync with the previous map when the served range differs.",
+          "ci_jobs": [
+            {
+              "job_id": "pr.unit",
+              "selection": "declared-filter-match",
+              "compiled": "yes",
+              "advisory": false,
+              "execution": "unknown",
+              "required": "unknown"
+            },
+            {
+              "job_id": "pr.unit.coverage",
+              "selection": "declared-filter-match",
+              "compiled": "yes",
+              "advisory": false,
+              "execution": "unknown",
+              "required": "unknown"
+            },
+            {
+              "job_id": "pr.preview.unit",
+              "selection": "declared-filter-match",
+              "compiled": "yes",
+              "advisory": false,
+              "execution": "unknown",
+              "required": "unknown"
+            }
+          ]
+        },
+        {
+          "test_id": "Microsoft.Azure.Cosmos.Tests::Microsoft.Azure.Cosmos.Tests.PartitionKeyRangeCacheTest.RefreshRoutingCacheIfPartitionMoved_SameRange_IsNoOp",
+          "file": "Microsoft.Azure.Cosmos/tests/Microsoft.Azure.Cosmos.Tests/PartitionKeyRangeCacheTest.cs",
+          "line": 791,
+          "end_line": 802,
+          "kind": "unit",
+          "categories": [],
+          "evidence_level": "V2",
+          "assertion_lines": [
+            799
+          ],
+          "assertion_summary": "Verify Times.Never for same range differing only in case.",
+          "ci_jobs": [
+            {
+              "job_id": "pr.unit",
+              "selection": "declared-filter-match",
+              "compiled": "yes",
+              "advisory": false,
+              "execution": "unknown",
+              "required": "unknown"
+            },
+            {
+              "job_id": "pr.unit.coverage",
+              "selection": "declared-filter-match",
+              "compiled": "yes",
+              "advisory": false,
+              "execution": "unknown",
+              "required": "unknown"
+            },
+            {
+              "job_id": "pr.preview.unit",
+              "selection": "declared-filter-match",
+              "compiled": "yes",
+              "advisory": false,
+              "execution": "unknown",
+              "required": "unknown"
+            }
+          ]
+        },
+        {
+          "test_id": "Microsoft.Azure.Cosmos.Tests::Microsoft.Azure.Cosmos.Tests.PartitionKeyRangeCacheTest.RefreshRoutingCacheIfPartitionMoved_MissingInputs_IsNoOp",
+          "file": "Microsoft.Azure.Cosmos/tests/Microsoft.Azure.Cosmos.Tests/PartitionKeyRangeCacheTest.cs",
+          "line": 808,
+          "end_line": 821,
+          "kind": "unit",
+          "categories": [],
+          "evidence_level": "V2",
+          "assertion_lines": [
+            818
+          ],
+          "assertion_summary": "Verify Times.Never when header/rid missing.",
+          "ci_jobs": [
+            {
+              "job_id": "pr.unit",
+              "selection": "declared-filter-match",
+              "compiled": "yes",
+              "advisory": false,
+              "execution": "unknown",
+              "required": "unknown"
+            },
+            {
+              "job_id": "pr.unit.coverage",
+              "selection": "declared-filter-match",
+              "compiled": "yes",
+              "advisory": false,
+              "execution": "unknown",
+              "required": "unknown"
+            },
+            {
+              "job_id": "pr.preview.unit",
+              "selection": "declared-filter-match",
+              "compiled": "yes",
+              "advisory": false,
+              "execution": "unknown",
+              "required": "unknown"
+            }
+          ]
+        },
+        {
+          "test_id": "Microsoft.Azure.Cosmos.Tests::Microsoft.Azure.Cosmos.Tests.PartitionKeyRangeCacheTest.RefreshRoutingCacheIfPartitionMoved_RefreshFailure_FaultsReturnedTask",
+          "file": "Microsoft.Azure.Cosmos/tests/Microsoft.Azure.Cosmos.Tests/PartitionKeyRangeCacheTest.cs",
+          "line": 827,
+          "end_line": 842,
+          "kind": "unit",
+          "categories": [],
+          "evidence_level": "V2",
+          "assertion_lines": [
+            835,
+            839
+          ],
+          "assertion_summary": "Refresh exception faults the returned task; one attempt.",
+          "ci_jobs": [
+            {
+              "job_id": "pr.unit",
+              "selection": "declared-filter-match",
+              "compiled": "yes",
+              "advisory": false,
+              "execution": "unknown",
+              "required": "unknown"
+            },
+            {
+              "job_id": "pr.unit.coverage",
+              "selection": "declared-filter-match",
+              "compiled": "yes",
+              "advisory": false,
+              "execution": "unknown",
+              "required": "unknown"
+            },
+            {
+              "job_id": "pr.preview.unit",
+              "selection": "declared-filter-match",
+              "compiled": "yes",
+              "advisory": false,
+              "execution": "unknown",
+              "required": "unknown"
+            }
+          ]
+        }
+      ],
+      "gaps": [
+        {
+          "gap_id": "G-PART-009-1",
+          "severity": "medium",
+          "summary": "Only the static helper is tested; nothing asserts GatewayStoreModel actually calls it with the response pkrange-id header after a successful request (wiring could be removed silently).",
+          "suggested_test": "GatewayStoreModel unit test: HTTP handler returns 200 with x-ms-documentdb-partitionkeyrangeid \"2\" for a request resolved to \"1\" -> mocked PartitionKeyRangeCache.TryLookupAsync called once with forceRefresh."
+        }
+      ],
+      "peer_sdk_refs": []
+    },
+    {
+      "behavior_id": "B-PART-010",
+      "title": "AsyncCache: single-flight per key, failed/cancelled initializations are evicted and isolated, obsolete-value refresh",
+      "lane_ids": [
+        "F-08"
+      ],
+      "component_ids": [
+        "core.metadata-caches"
+      ],
+      "source_refs": [
+        "Microsoft.Azure.Cosmos/src/Routing/AsyncCache.cs:96-223"
+      ],
+      "statement": "Concurrent GetAsync for one key runs the factory once; a cached value is returned unless forceRefresh or it equals obsoleteValue; a factory failure removes only the entry it created, so later callers retry, and one caller's cancellation or failure does not fail another caller's own factory; with NoSharing exceptions are cloned per caller.",
+      "cells": {
+        "outcome": "success | exception | cancellation",
+        "concurrency": "single | concurrent"
+      },
+      "authority": "SDK source at the pin (current behavior, not a documented contract).",
+      "cosmos_concept_refs": [],
+      "interacts_with": [
+        "B-PART-012"
+      ],
+      "tests": [
+        {
+          "test_id": "Microsoft.Azure.Cosmos.Tests::Microsoft.Azure.Cosmos.Tests.AsyncCacheTest.TestConcurrentGetAsync",
+          "file": "Microsoft.Azure.Cosmos/tests/Microsoft.Azure.Cosmos.Tests/AsyncCacheTest.cs",
+          "line": 19,
+          "end_line": 43,
+          "kind": "unit",
+          "categories": [],
+          "evidence_level": "V2",
+          "assertion_lines": [
+            42
+          ],
+          "assertion_summary": "Factory hit once for concurrent callers.",
+          "ci_jobs": [
+            {
+              "job_id": "pr.unit",
+              "selection": "declared-filter-match",
+              "compiled": "yes",
+              "advisory": false,
+              "execution": "unknown",
+              "required": "unknown"
+            },
+            {
+              "job_id": "pr.unit.coverage",
+              "selection": "declared-filter-match",
+              "compiled": "yes",
+              "advisory": false,
+              "execution": "unknown",
+              "required": "unknown"
+            },
+            {
+              "job_id": "pr.preview.unit",
+              "selection": "declared-filter-match",
+              "compiled": "yes",
+              "advisory": false,
+              "execution": "unknown",
+              "required": "unknown"
+            }
+          ]
+        },
+        {
+          "test_id": "Microsoft.Azure.Cosmos.Tests::Microsoft.Azure.Cosmos.Tests.AsyncCacheTest.TestGetAsync",
+          "file": "Microsoft.Azure.Cosmos/tests/Microsoft.Azure.Cosmos.Tests/AsyncCacheTest.cs",
+          "line": 45,
+          "end_line": 99,
+          "kind": "unit",
+          "categories": [],
+          "evidence_level": "V2",
+          "assertion_lines": [
+            69,
+            71,
+            97,
+            98
+          ],
+          "assertion_summary": "Refresh only when cached value equals obsoleteValue.",
+          "ci_jobs": [
+            {
+              "job_id": "pr.unit",
+              "selection": "declared-filter-match",
+              "compiled": "yes",
+              "advisory": false,
+              "execution": "unknown",
+              "required": "unknown"
+            },
+            {
+              "job_id": "pr.unit.coverage",
+              "selection": "declared-filter-match",
+              "compiled": "yes",
+              "advisory": false,
+              "execution": "unknown",
+              "required": "unknown"
+            },
+            {
+              "job_id": "pr.preview.unit",
+              "selection": "declared-filter-match",
+              "compiled": "yes",
+              "advisory": false,
+              "execution": "unknown",
+              "required": "unknown"
+            }
+          ]
+        },
+        {
+          "test_id": "Microsoft.Azure.Cosmos.Tests::Microsoft.Azure.Cosmos.Tests.AsyncCacheTest.TestRemoveWhenGeneratorThrowsException",
+          "file": "Microsoft.Azure.Cosmos/tests/Microsoft.Azure.Cosmos.Tests/AsyncCacheTest.cs",
+          "line": 106,
+          "end_line": 126,
+          "kind": "unit",
+          "categories": [],
+          "evidence_level": "V2",
+          "assertion_lines": [
+            123,
+            124,
+            125
+          ],
+          "assertion_summary": "Failed task evicted; next call reinvokes the factory.",
+          "ci_jobs": [
+            {
+              "job_id": "pr.unit",
+              "selection": "declared-filter-match",
+              "compiled": "yes",
+              "advisory": false,
+              "execution": "unknown",
+              "required": "unknown"
+            },
+            {
+              "job_id": "pr.unit.coverage",
+              "selection": "declared-filter-match",
+              "compiled": "yes",
+              "advisory": false,
+              "execution": "unknown",
+              "required": "unknown"
+            },
+            {
+              "job_id": "pr.preview.unit",
+              "selection": "declared-filter-match",
+              "compiled": "yes",
+              "advisory": false,
+              "execution": "unknown",
+              "required": "unknown"
+            }
+          ]
+        },
+        {
+          "test_id": "Microsoft.Azure.Cosmos.Tests::Microsoft.Azure.Cosmos.Tests.AsyncCacheTest.TestCancelOnOneThreadDoesNotCancelAnother",
+          "file": "Microsoft.Azure.Cosmos/tests/Microsoft.Azure.Cosmos.Tests/AsyncCacheTest.cs",
+          "line": 136,
+          "end_line": 181,
+          "kind": "unit",
+          "categories": [],
+          "evidence_level": "V2",
+          "assertion_lines": [
+            159,
+            160,
+            166,
+            167,
+            172,
+            180
+          ],
+          "assertion_summary": "Cancellation isolated per caller.",
+          "ci_jobs": [
+            {
+              "job_id": "pr.unit",
+              "selection": "declared-filter-match",
+              "compiled": "yes",
+              "advisory": false,
+              "execution": "unknown",
+              "required": "unknown"
+            },
+            {
+              "job_id": "pr.unit.coverage",
+              "selection": "declared-filter-match",
+              "compiled": "yes",
+              "advisory": false,
+              "execution": "unknown",
+              "required": "unknown"
+            },
+            {
+              "job_id": "pr.preview.unit",
+              "selection": "declared-filter-match",
+              "compiled": "yes",
+              "advisory": false,
+              "execution": "unknown",
+              "required": "unknown"
+            }
+          ]
+        },
+        {
+          "test_id": "Microsoft.Azure.Cosmos.Tests::Microsoft.Azure.Cosmos.Tests.AsyncCacheTest.TestFailureOnOneThreadDoesNotFailAnother",
+          "file": "Microsoft.Azure.Cosmos/tests/Microsoft.Azure.Cosmos.Tests/AsyncCacheTest.cs",
+          "line": 243,
+          "end_line": 288,
+          "kind": "unit",
+          "categories": [],
+          "evidence_level": "V2",
+          "assertion_lines": [
+            282,
+            287
+          ],
+          "assertion_summary": "Failure isolated per caller.",
+          "ci_jobs": [
+            {
+              "job_id": "pr.unit",
+              "selection": "declared-filter-match",
+              "compiled": "yes",
+              "advisory": false,
+              "execution": "unknown",
+              "required": "unknown"
+            },
+            {
+              "job_id": "pr.unit.coverage",
+              "selection": "declared-filter-match",
+              "compiled": "yes",
+              "advisory": false,
+              "execution": "unknown",
+              "required": "unknown"
+            },
+            {
+              "job_id": "pr.preview.unit",
+              "selection": "declared-filter-match",
+              "compiled": "yes",
+              "advisory": false,
+              "execution": "unknown",
+              "required": "unknown"
+            }
+          ]
+        }
+      ],
+      "gaps": [],
+      "peer_sdk_refs": []
+    },
+    {
+      "behavior_id": "B-PART-011",
+      "title": "AsyncCacheNonBlocking: stale value served during refresh, refresh coalescing, 404 evicts but other errors keep the stale value",
+      "lane_ids": [
+        "F-08"
+      ],
+      "component_ids": [
+        "core.metadata-caches"
+      ],
+      "source_refs": [
+        "Microsoft.Azure.Cosmos/src/Routing/AsyncCacheNonBlocking.cs:54-69",
+        "Microsoft.Azure.Cosmos/src/Routing/AsyncCacheNonBlocking.cs:95-316",
+        "Microsoft.Azure.Cosmos/src/Routing/AsyncCacheNonBlocking.cs:378-457"
+      ],
+      "statement": "GetAsync passes the cached value to the forceRefresh predicate; concurrent creates and refreshes share one task; a failed refresh with a 404 DocumentClientException removes the key, while other exceptions keep the existing value; a failed initialization never removes a newer replacement.",
+      "cells": {
+        "failure": "404 | other DocumentClientException | non-DCE",
+        "concurrency": "single | concurrent"
+      },
+      "authority": "SDK source at the pin (current behavior, not a documented contract).",
+      "cosmos_concept_refs": [],
+      "interacts_with": [
+        "B-PART-007",
+        "B-PART-008"
+      ],
+      "tests": [
+        {
+          "test_id": "Microsoft.Azure.Cosmos.Tests::Microsoft.Azure.Cosmos.Tests.Routing.AsyncCacheNonBlockingTests.ValidateConcurrentCreateAsyncCacheNonBlocking",
+          "file": "Microsoft.Azure.Cosmos/tests/Microsoft.Azure.Cosmos.Tests/Routing/AsyncCacheNonBlockingTests.cs",
+          "line": 305,
+          "end_line": 327,
+          "kind": "unit",
+          "categories": [],
+          "evidence_level": "V2",
+          "assertion_lines": [
+            326
+          ],
+          "assertion_summary": "Single factory call for concurrent creates.",
+          "ci_jobs": [
+            {
+              "job_id": "pr.unit",
+              "selection": "declared-filter-match",
+              "compiled": "yes",
+              "advisory": false,
+              "execution": "unknown",
+              "required": "unknown"
+            },
+            {
+              "job_id": "pr.unit.coverage",
+              "selection": "declared-filter-match",
+              "compiled": "yes",
+              "advisory": false,
+              "execution": "unknown",
+              "required": "unknown"
+            },
+            {
+              "job_id": "pr.preview.unit",
+              "selection": "declared-filter-match",
+              "compiled": "yes",
+              "advisory": false,
+              "execution": "unknown",
+              "required": "unknown"
+            }
+          ]
+        },
+        {
+          "test_id": "Microsoft.Azure.Cosmos.Tests::Microsoft.Azure.Cosmos.Tests.Routing.AsyncCacheNonBlockingTests.ValidateNotFoundOnBackgroundRefreshRemovesFromCacheScenario",
+          "file": "Microsoft.Azure.Cosmos/tests/Microsoft.Azure.Cosmos.Tests/Routing/AsyncCacheNonBlockingTests.cs",
+          "line": 142,
+          "end_line": 206,
+          "kind": "unit",
+          "categories": [],
+          "evidence_level": "V2",
+          "assertion_lines": [
+            156,
+            160,
+            171,
+            175,
+            188,
+            192,
+            205
+          ],
+          "assertion_summary": "Stale value passed to the predicate; 404 refresh evicts.",
+          "ci_jobs": [
+            {
+              "job_id": "pr.unit",
+              "selection": "declared-filter-match",
+              "compiled": "yes",
+              "advisory": false,
+              "execution": "unknown",
+              "required": "unknown"
+            },
+            {
+              "job_id": "pr.unit.coverage",
+              "selection": "declared-filter-match",
+              "compiled": "yes",
+              "advisory": false,
+              "execution": "unknown",
+              "required": "unknown"
+            },
+            {
+              "job_id": "pr.preview.unit",
+              "selection": "declared-filter-match",
+              "compiled": "yes",
+              "advisory": false,
+              "execution": "unknown",
+              "required": "unknown"
+            }
+          ]
+        },
+        {
+          "test_id": "Microsoft.Azure.Cosmos.Tests::Microsoft.Azure.Cosmos.Tests.Routing.AsyncCacheNonBlockingTests.FailedInitialization_DoesNotRemoveNewerReplacement",
+          "file": "Microsoft.Azure.Cosmos/tests/Microsoft.Azure.Cosmos.Tests/Routing/AsyncCacheNonBlockingTests.cs",
+          "line": 43,
+          "end_line": 78,
+          "kind": "unit",
+          "categories": [],
+          "evidence_level": "V2",
+          "assertion_lines": [
+            64,
+            76,
+            77
+          ],
+          "assertion_summary": "Failed init does not evict a newer value.",
+          "ci_jobs": [
+            {
+              "job_id": "pr.unit",
+              "selection": "declared-filter-match",
+              "compiled": "yes",
+              "advisory": false,
+              "execution": "unknown",
+              "required": "unknown"
+            },
+            {
+              "job_id": "pr.unit.coverage",
+              "selection": "declared-filter-match",
+              "compiled": "yes",
+              "advisory": false,
+              "execution": "unknown",
+              "required": "unknown"
+            },
+            {
+              "job_id": "pr.preview.unit",
+              "selection": "declared-filter-match",
+              "compiled": "yes",
+              "advisory": false,
+              "execution": "unknown",
+              "required": "unknown"
+            }
+          ]
+        },
+        {
+          "test_id": "Microsoft.Azure.Cosmos.Tests::Microsoft.Azure.Cosmos.Tests.Routing.AsyncCacheNonBlockingTests.Refresh_WhenThrowsDocumentClientException_ShouldRemoveKeyFromTheCache",
+          "file": "Microsoft.Azure.Cosmos/tests/Microsoft.Azure.Cosmos.Tests/Routing/AsyncCacheNonBlockingTests.cs",
+          "line": 473,
+          "end_line": 521,
+          "kind": "unit",
+          "categories": [],
+          "evidence_level": "V2",
+          "assertion_lines": [
+            486,
+            496,
+            520
+          ],
+          "assertion_summary": "Refresh 404 removes key.",
+          "ci_jobs": [
+            {
+              "job_id": "pr.unit",
+              "selection": "declared-filter-match",
+              "compiled": "yes",
+              "advisory": false,
+              "execution": "unknown",
+              "required": "unknown"
+            },
+            {
+              "job_id": "pr.unit.coverage",
+              "selection": "declared-filter-match",
+              "compiled": "yes",
+              "advisory": false,
+              "execution": "unknown",
+              "required": "unknown"
+            },
+            {
+              "job_id": "pr.preview.unit",
+              "selection": "declared-filter-match",
+              "compiled": "yes",
+              "advisory": false,
+              "execution": "unknown",
+              "required": "unknown"
+            }
+          ]
+        },
+        {
+          "test_id": "Microsoft.Azure.Cosmos.Tests::Microsoft.Azure.Cosmos.Tests.Routing.AsyncCacheNonBlockingTests.Refresh_WhenThrowsOtherException_ShouldNotRemoveKeyFromTheCache",
+          "file": "Microsoft.Azure.Cosmos/tests/Microsoft.Azure.Cosmos.Tests/Routing/AsyncCacheNonBlockingTests.cs",
+          "line": 527,
+          "end_line": 571,
+          "kind": "unit",
+          "categories": [],
+          "evidence_level": "V2",
+          "assertion_lines": [
+            540,
+            550,
+            570
+          ],
+          "assertion_summary": "Other exception keeps the key.",
+          "ci_jobs": [
+            {
+              "job_id": "pr.unit",
+              "selection": "declared-filter-match",
+              "compiled": "yes",
+              "advisory": false,
+              "execution": "unknown",
+              "required": "unknown"
+            },
+            {
+              "job_id": "pr.unit.coverage",
+              "selection": "declared-filter-match",
+              "compiled": "yes",
+              "advisory": false,
+              "execution": "unknown",
+              "required": "unknown"
+            },
+            {
+              "job_id": "pr.preview.unit",
+              "selection": "declared-filter-match",
+              "compiled": "yes",
+              "advisory": false,
+              "execution": "unknown",
+              "required": "unknown"
+            }
+          ]
+        }
+      ],
+      "gaps": [],
+      "peer_sdk_refs": []
+    },
+    {
+      "behavior_id": "B-PART-012",
+      "title": "Container recreate with the same name: stale collection RID is detected (404 on routing map) and the name->RID cache is force-refreshed",
+      "lane_ids": [
+        "F-08"
+      ],
+      "component_ids": [
+        "core.metadata-caches"
+      ],
+      "source_refs": [
+        "Microsoft.Azure.Cosmos/src/Resource/Container/ContainerCore.cs:263-324",
+        "Microsoft.Azure.Cosmos/src/Resource/Container/ContainerCore.cs:425-460",
+        "Microsoft.Azure.Cosmos/src/Resource/Container/ContainerCore.cs:512-545",
+        "Microsoft.Azure.Cosmos/src/Routing/CollectionCache.cs:274-333"
+      ],
+      "statement": "When a container is deleted and recreated with the same name, a client holding the old RID gets a null routing map (pkranges 404) and force-refreshes the name->RID cache (coalesced on the old RID) before retrying; GetFeedRanges throws 500 only if the refreshed RID is unchanged; subsequent operations target the new container.",
+      "cells": {
+        "client": "same client | other client recreated",
+        "transport": "gateway | direct"
+      },
+      "authority": "SDK source at the pin (current behavior, not a documented contract).",
+      "cosmos_concept_refs": [
+        "cosmosdb-design-docs:src/content/docs/04-partitioning.mdx#definition-value-scope-and-target"
+      ],
+      "interacts_with": [
+        "B-SESSION-002",
+        "B-SESSION-010",
+        "B-PART-013",
+        "B-PART-014"
+      ],
+      "tests": [
+        {
+          "test_id": "Microsoft.Azure.Cosmos.EmulatorTests::Microsoft.Azure.Cosmos.SDK.EmulatorTests.PartitionKeyRangeCacheTests.TestRidRefreshOnNotFoundAsync",
+          "file": "Microsoft.Azure.Cosmos/tests/Microsoft.Azure.Cosmos.EmulatorTests/PartitionKeyRangeCacheTests.cs",
+          "line": 319,
+          "end_line": 357,
+          "kind": "emulator",
+          "categories": [],
+          "evidence_level": "V2",
+          "assertion_lines": [
+            340,
+            341,
+            342,
+            347,
+            348,
+            354
+          ],
+          "assertion_summary": "Windows emulator: stale RID -> GetRoutingMapAsync 404 handled; asserts the container RID is refreshed to the new RID.",
+          "ci_jobs": [
+            {
+              "job_id": "pr.emulator.2",
+              "selection": "declared-filter-match",
+              "compiled": "yes",
+              "advisory": false,
+              "execution": "unknown",
+              "required": "unknown"
+            }
+          ]
+        },
+        {
+          "test_id": "Microsoft.Azure.Cosmos.EmulatorTests::Microsoft.Azure.Cosmos.SDK.EmulatorTests.NameRoutingTests.CollectionDeleteAndCreateWithSameNameTest",
+          "file": "Microsoft.Azure.Cosmos/tests/Microsoft.Azure.Cosmos.EmulatorTests/NameRoutingTests.cs",
+          "line": 482,
+          "end_line": 495,
+          "kind": "emulator",
+          "categories": [],
+          "evidence_level": "V1",
+          "assertion_lines": [
+            488,
+            493
+          ],
+          "assertion_summary": "Same client recreates and reads; asserts in helper (NameRoutingTests.cs:530-554). Does not cover another client's stale cache.",
+          "ci_jobs": [
+            {
+              "job_id": "pr.emulator.2",
+              "selection": "declared-filter-match",
+              "compiled": "yes",
+              "advisory": false,
+              "execution": "unknown",
+              "required": "unknown"
+            }
+          ]
+        },
+        {
+          "test_id": "Microsoft.Azure.Cosmos.EmulatorTests::Microsoft.Azure.Cosmos.SDK.EmulatorTests.CosmosItemTests.ContainerRecreateScenarioGatewayTest",
+          "file": "Microsoft.Azure.Cosmos/tests/Microsoft.Azure.Cosmos.EmulatorTests/CosmosItemTests.cs",
+          "line": 2706,
+          "end_line": 2732,
+          "kind": "emulator",
+          "categories": [],
+          "evidence_level": "I1",
+          "assertion_lines": [],
+          "assertion_summary": "Gateway; also runs on the in-memory host (pr.inmemory.items). client2 deletes/recreates the container that client1 wrote to, but client1 (stale cache) is never used again: the follow-up create and the final read target the fixture container this.Container (lines 2727-2731), not the recreated one. No Assert; only no-exception is implied, which says nothing about stale-RID recovery.",
+          "ci_jobs": [
+            {
+              "job_id": "pr.emulator.2",
+              "selection": "declared-filter-match",
+              "compiled": "yes",
+              "advisory": false,
+              "execution": "unknown",
+              "required": "unknown"
+            },
+            {
+              "job_id": "pr.inmemory.items",
+              "selection": "manifest-exact",
+              "compiled": "yes",
+              "advisory": false,
+              "execution": "unknown",
+              "required": "unknown"
+            }
+          ]
+        },
+        {
+          "test_id": "Microsoft.Azure.Cosmos.EmulatorTests::Microsoft.Azure.Cosmos.SDK.EmulatorTests.NameRoutingTests.TestPartitionKeyDefinitionOnCollectionRecreate",
+          "file": "Microsoft.Azure.Cosmos/tests/Microsoft.Azure.Cosmos.EmulatorTests/NameRoutingTests.cs",
+          "line": 1234,
+          "end_line": 1242,
+          "kind": "emulator",
+          "categories": [],
+          "evidence_level": "I1",
+          "assertion_lines": [],
+          "assertion_summary": "Other client recreates with a different PK path, then the original client writes; no Assert, success only implied by no exception.",
+          "ci_jobs": [
+            {
+              "job_id": "pr.emulator.2",
+              "selection": "declared-filter-match",
+              "compiled": "yes",
+              "advisory": false,
+              "execution": "unknown",
+              "required": "unknown"
+            }
+          ]
+        },
+        {
+          "test_id": "Microsoft.Azure.Cosmos.EmulatorTests::Microsoft.Azure.Cosmos.SDK.EmulatorTests.NameRoutingTests.TestRouteToExistentRangeAfterCollectionRecreate",
+          "file": "Microsoft.Azure.Cosmos/tests/Microsoft.Azure.Cosmos.EmulatorTests/NameRoutingTests.cs",
+          "line": 1599,
+          "end_line": 1608,
+          "kind": "emulator",
+          "categories": [],
+          "evidence_level": "I1",
+          "assertion_lines": [],
+          "assertion_summary": "Name overclaims: the recreate logic is commented out.",
+          "ci_jobs": [
+            {
+              "job_id": "pr.emulator.2",
+              "selection": "declared-filter-match",
+              "compiled": "yes",
+              "advisory": false,
+              "execution": "unknown",
+              "required": "unknown"
+            }
+          ]
+        }
+      ],
+      "gaps": [
+        {
+          "gap_id": "G-PART-012-1",
+          "severity": "high",
+          "summary": "No asserting test for the other-client case: client A caches container X (RID r1), client B deletes and recreates X (r2), then A's read/query must succeed against r2 and A's cache must hold r2; existing tests either use one client or have no asserts.",
+          "suggested_test": "Emulator (Direct and Gateway): A reads X, B recreates X and writes item i, A reads i -> 200 with A's GetCachedRIDAsync == r2 and exactly one name-cache refresh."
+        }
+      ],
+      "peer_sdk_refs": []
+    },
+    {
+      "behavior_id": "B-PART-013",
+      "title": "410/1000 (InvalidPartition/name cache stale): one retry with ForceNameCacheRefresh and cleared routing hints, then no retry",
+      "lane_ids": [
+        "F-08"
+      ],
+      "component_ids": [
+        "core.metadata-caches"
+      ],
+      "source_refs": [
+        "Microsoft.Azure.Cosmos/src/Routing/InvalidPartitionExceptionRetryPolicy.cs:1-103",
+        "Microsoft.Azure.Cosmos/src/Handler/NamedCacheRetryHandler.cs"
+      ],
+      "statement": "On the first 410 Gone with substatus 1000 the SDK sets ForceNameCacheRefresh, clears routing hints and retries immediately; a second 410/1000 for the same operation is not retried and surfaces to the caller; other statuses are delegated to the next policy.",
+      "cells": {
+        "attempt": "first | second",
+        "status": "410/1000 | other"
+      },
+      "authority": "SDK source at the pin (current behavior, not a documented contract).",
+      "cosmos_concept_refs": [
+        "cosmosdb-design-docs:src/content/docs/17-status-codes-and-sdk-retries.mdx#410-identify-the-policy-layer"
+      ],
+      "interacts_with": [
+        "B-PART-012",
+        "B-CHANGEFEED-002"
+      ],
+      "tests": [
+        {
+          "test_id": "Microsoft.Azure.Cosmos.Tests::Microsoft.Azure.Cosmos.Tests.RetryHandlerTests.InvalidPartitionExceptionRetryHandlerDoesNotRetryOn410",
+          "file": "Microsoft.Azure.Cosmos/tests/Microsoft.Azure.Cosmos.Tests/RetryHandlerTests.cs",
+          "line": 613,
+          "end_line": 648,
+          "kind": "unit",
+          "categories": [],
+          "evidence_level": "V1",
+          "assertion_lines": [
+            647
+          ],
+          "assertion_summary": "Despite the name, asserts handlerCalls == 2 (one retry) after 410/1000. Does not assert ForceNameCacheRefresh, cleared hints, or that a second 410/1000 is not retried.",
+          "ci_jobs": [
+            {
+              "job_id": "pr.unit",
+              "selection": "declared-filter-match",
+              "compiled": "yes",
+              "advisory": false,
+              "execution": "unknown",
+              "required": "unknown"
+            },
+            {
+              "job_id": "pr.unit.coverage",
+              "selection": "declared-filter-match",
+              "compiled": "yes",
+              "advisory": false,
+              "execution": "unknown",
+              "required": "unknown"
+            },
+            {
+              "job_id": "pr.preview.unit",
+              "selection": "declared-filter-match",
+              "compiled": "yes",
+              "advisory": false,
+              "execution": "unknown",
+              "required": "unknown"
+            }
+          ]
+        },
+        {
+          "test_id": "Microsoft.Azure.Cosmos.Tests::Microsoft.Azure.Cosmos.Tests.PartitionKeyRangeHandlerTests.InvalidPartitionRetryPolicyWithNextRetryPolicy",
+          "file": "Microsoft.Azure.Cosmos/tests/Microsoft.Azure.Cosmos.Tests/PartitionKeyRangeHandlerTests.cs",
+          "line": 693,
+          "end_line": 720,
+          "kind": "unit",
+          "categories": [],
+          "evidence_level": "I1",
+          "assertion_lines": [
+            712,
+            713,
+            714,
+            717,
+            718,
+            719
+          ],
+          "assertion_summary": "Only delegation to the next policy; never exercises 410/1000. Copy-paste bug: second block re-asserts exceptionResult instead of messageResult.",
+          "ci_jobs": [
+            {
+              "job_id": "pr.unit",
+              "selection": "declared-filter-match",
+              "compiled": "yes",
+              "advisory": false,
+              "execution": "unknown",
+              "required": "unknown"
+            },
+            {
+              "job_id": "pr.unit.coverage",
+              "selection": "declared-filter-match",
+              "compiled": "yes",
+              "advisory": false,
+              "execution": "unknown",
+              "required": "unknown"
+            },
+            {
+              "job_id": "pr.preview.unit",
+              "selection": "declared-filter-match",
+              "compiled": "yes",
+              "advisory": false,
+              "execution": "unknown",
+              "required": "unknown"
+            }
+          ]
+        }
+      ],
+      "gaps": [
+        {
+          "gap_id": "G-PART-013-1",
+          "severity": "high",
+          "summary": "No test asserts the one-shot contract: first 410/1000 sets ForceNameCacheRefresh and clears routing hints, second 410/1000 returns NoRetry.",
+          "suggested_test": "Unit on InvalidPartitionExceptionRetryPolicy: two consecutive 410/1000 -> RetryAfter(0) then NoRetry; OnBeforeSendRequest after the first sets request.ForceNameCacheRefresh and clears PartitionKeyRangeIdentity."
+        },
+        {
+          "gap_id": "G-PART-013-2",
+          "severity": "low",
+          "summary": "PartitionKeyRangeHandlerTests.InvalidPartitionRetryPolicyWith(out)NextRetryPolicy re-assert exceptionResult instead of messageResult, so the ResponseMessage path is unverified.",
+          "suggested_test": "Fix the asserts to check messageResult.ShouldRetry/BackoffTime."
+        }
+      ],
+      "peer_sdk_refs": []
+    },
+    {
+      "behavior_id": "B-PART-014",
+      "title": "400/1001 PartitionKeyMismatch: SDK-extracted key triggers one collection-cache refresh and re-extraction; caller-supplied key is not retried",
+      "lane_ids": [
+        "F-07",
+        "F-08"
+      ],
+      "component_ids": [
+        "core.partitioning",
+        "core.metadata-caches"
+      ],
+      "source_refs": [
+        "Microsoft.Azure.Cosmos/src/PartitionKeyMismatchRetryPolicy.cs:103-131",
+        "Microsoft.Azure.Cosmos/src/Resource/Container/ContainerCore.Items.cs:833-920"
+      ],
+      "statement": "When the SDK extracted the partition key from the item using a possibly stale PK definition and the service returns 400/1001, the SDK refreshes the collection cache once, re-extracts the key from the new definition and resends; a second mismatch, or any mismatch when the caller supplied the partition key, is returned as 400/1001 without resending the same key.",
+      "cells": {
+        "pk_source": "extracted | caller-supplied",
+        "attempt": "first | second"
+      },
+      "authority": "SDK source at the pin (current behavior, not a documented contract).",
+      "cosmos_concept_refs": [
+        "cosmosdb-design-docs:src/content/docs/04-partitioning.mdx#definition-value-scope-and-target"
+      ],
+      "interacts_with": [
+        "B-PART-012"
+      ],
+      "tests": [
+        {
+          "test_id": "Microsoft.Azure.Cosmos.EmulatorTests::Microsoft.Azure.Cosmos.SDK.EmulatorTests.NameRoutingTests.TestInvalidPartitionKeyException",
+          "file": "Microsoft.Azure.Cosmos/tests/Microsoft.Azure.Cosmos.EmulatorTests/NameRoutingTests.cs",
+          "line": 1314,
+          "end_line": 1358,
+          "kind": "emulator",
+          "categories": [],
+          "evidence_level": "V2",
+          "assertion_lines": [
+            1326,
+            1341,
+            1345,
+            1346,
+            1356
+          ],
+          "assertion_summary": "Caller-supplied wrong key: asserts 400/1001 surfaces, the same PK is never re-sent and the request is sent exactly once.",
+          "ci_jobs": [
+            {
+              "job_id": "pr.emulator.2",
+              "selection": "declared-filter-match",
+              "compiled": "yes",
+              "advisory": false,
+              "execution": "unknown",
+              "required": "unknown"
+            }
+          ]
+        },
+        {
+          "test_id": "Microsoft.Azure.Cosmos.EmulatorTests::Microsoft.Azure.Cosmos.SDK.EmulatorTests.NameRoutingTests.TestPartitionKeyDefinitionOnContainerRecreateFromDifferentPartitionKeyPath",
+          "file": "Microsoft.Azure.Cosmos/tests/Microsoft.Azure.Cosmos.EmulatorTests/NameRoutingTests.cs",
+          "line": 1270,
+          "end_line": 1278,
+          "kind": "emulator",
+          "categories": [],
+          "evidence_level": "I1",
+          "assertion_lines": [],
+          "assertion_summary": "Other client recreates with /field2; the original client's CreateItemAsync must succeed (no Assert; does not check that exactly one refresh/re-extraction happened).",
+          "ci_jobs": [
+            {
+              "job_id": "pr.emulator.2",
+              "selection": "declared-filter-match",
+              "compiled": "yes",
+              "advisory": false,
+              "execution": "unknown",
+              "required": "unknown"
+            }
+          ]
+        }
+      ],
+      "gaps": [
+        {
+          "gap_id": "G-PART-014-1",
+          "severity": "high",
+          "summary": "The extracted-key path is only implied by an assert-free emulator test: nothing asserts one 400/1001 -> collection cache refresh -> re-extracted key sent -> success, nor that a second 400/1001 is not retried.",
+          "suggested_test": "Unit on ContainerCore.CreateItemStreamAsync without PK: mock collection cache returns /field1 then /field2, handler returns 400/1001 once -> second request header is [\"v2\"], Refresh called once; with two mismatches the 400/1001 is returned after 2 sends."
+        }
+      ],
+      "peer_sdk_refs": []
+    }
+  ]
+}

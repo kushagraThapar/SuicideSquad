@@ -157,6 +157,11 @@ def analyse(changed: dict[str, dict], m: dict, base_commit: str | None, sdk: Pat
         touched_comp.setdefault(comp["component_id"], []).append(path)
         if comp["kind"] in ("verification", "build"):
             fire("R-VERIFICATION-SURFACE", f"{path} ({comp['component_id']})")
+    # Data-driven rules: any rule with path_globs fires for each matching changed path.
+    for rule in m["risk"]["rules"]:
+        for path in sorted(changed):
+            if any(glob_match(g, path) for g in rule.get("path_globs", [])):
+                fire(rule["rule_id"], path)
     if touched_comp:
         base_tier = max((comp_by_id[c]["base_risk"] for c in touched_comp), key=RISK_TIERS.index)
     else:
