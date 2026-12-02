@@ -9,6 +9,9 @@ provision. A V2 entry becomes E1 only when every executed row of that test
 passed; failures and not-found tests stay V2 and are reported. The SDK checkout
 must be at the pin and already built (dotnet build -c Release -f net6.0).
 Receipts record the local runtime because it may differ from CI.
+After a re-pin, E1 entries whose receipt names another commit are re-run too:
+a pass refreshes the receipt; a failure or missing test demotes the entry to V2
+and removes the stale receipt.
 """
 
 from __future__ import annotations
@@ -54,9 +57,10 @@ def main(argv: list[str] | None = None) -> int:
     for path in lane_files:
         for b in load_json(path)["behaviors"]:
             for t in b["tests"]:
-                if t["evidence_level"] == "V2" and t["kind"] == "unit" and not t.get("ignored") and t["ci_jobs"]:
+                stale = t["evidence_level"] == "E1" and t.get("run_receipt", {}).get("sdk_commit") != pin
+                if (t["evidence_level"] == "V2" or stale) and t["kind"] == "unit" and not t.get("ignored") and t["ci_jobs"]:
                     targets[t["test_id"]] = inv[t["test_id"]]["fully_qualified_name"]
-    print(f"{len(targets)} V2 unit tests to run")
+    print(f"{len(targets)} V2 or stale-E1 unit tests to run")
     if args.dry_run or not targets:
         for tid in sorted(targets):
             print(" ", tid)
@@ -92,20 +96,28 @@ def main(argv: list[str] | None = None) -> int:
             print(f"chunk {i // 25 + 1}: {len(chunk)} tests, exit {proc.returncode}")
 
     today = dt.datetime.now(dt.timezone.utc).strftime("%Y-%m-%d")
-    promoted, failed, missing = 0, [], []
+    promoted, failed, missing, demoted = 0, [], [], []
     for path in lane_files:
         lane = load_json(path)
         for b in lane["behaviors"]:
             for t in b["tests"]:
                 fqn = targets.get(t["test_id"])
-                if not fqn or t["evidence_level"] != "V2":
+                stale = t["evidence_level"] == "E1" and t.get("run_receipt", {}).get("sdk_commit") != pin
+                if not fqn or not (t["evidence_level"] == "V2" or stale):
                     continue
                 rows = outcomes.get(fqn)
+                bad = None
                 if not rows:
                     missing.append(t["test_id"])
-                    continue
-                if any(o != "Passed" for o in rows):
+                    bad = "not found"
+                elif any(o != "Passed" for o in rows):
                     failed.append(f"{t['test_id']} {rows}")
+                    bad = "failed"
+                if bad:
+                    if stale:
+                        t["evidence_level"] = "V2"
+                        t.pop("run_receipt", None)
+                        demoted.append(f"{t['test_id']} ({bad})")
                     continue
                 t["evidence_level"] = "E1"
                 t["run_receipt"] = {
@@ -117,7 +129,9 @@ def main(argv: list[str] | None = None) -> int:
                 }
                 promoted += 1
         path.write_text(json.dumps(lane, indent=2, ensure_ascii=False) + "\n", encoding="utf-8")
-    print(f"promoted {promoted} entries to E1; failed {len(failed)}; not found {len(missing)}")
+    print(f"E1 receipts written {promoted}; failed {len(failed)}; not found {len(missing)}; demoted {len(demoted)}")
+    for d in demoted:
+        print("DEMOTED", d)
     for f in failed:
         print("FAILED", f)
     for m in missing:

@@ -90,11 +90,15 @@ def fetch_pr(repo: str, number: int) -> tuple[str, str | None]:
 # ---------------------------------------------------------------- map
 
 def load_map() -> dict:
+    gc_path = MAP_ROOT / "gaps" / "gap-classification.json"
+    gc = {g["gap_id"]: g for g in load_json(gc_path)["gaps"]} if gc_path.exists() else {}
+    keep = ("status", "closure_class", "rank_in_class", "routed_to", "risk_score", "blocked_by", "suspected_product_bug")
     behaviors = []
     for path in sorted((MAP_ROOT / "behaviors").glob("*.json")):
         lane = load_json(path)
         for b in lane["behaviors"]:
-            behaviors.append({**b, "_lane_file": path.stem})
+            gaps = [{**g, **{k: gc[g["gap_id"]][k] for k in keep if k in gc.get(g["gap_id"], {})}} for g in b["gaps"]]
+            behaviors.append({**b, "gaps": gaps, "_lane_file": path.stem})
     return {
         "pin": load_json(MAP_ROOT / "pin.json"),
         "components": load_json(MAP_ROOT / "components.json"),
@@ -330,7 +334,9 @@ def to_markdown(r: dict) -> str:
                 out.append(f"  - {t['evidence_level']} `{t['test_id'].split('::')[-1]}` "
                            f"({t['kind']}; jobs: {', '.join(t['jobs']) or 'none'}){flags}")
             for g in b["gaps"]:
-                out.append(f"  - gap {g['gap_id']} ({g['severity']}): {g['summary']}")
+                cls = f"; closes via {g['closure_class']}" if g.get("closure_class") else ""
+                cls += f", routed to {g['routed_to']}" if g.get("routed_to") else ""
+                out.append(f"  - gap {g['gap_id']} ({g['severity']}{cls}): {g['summary']}")
         out.append("")
     else:
         out += ["No mapped behavior is touched directly; see context behaviors and L0 components.", ""]

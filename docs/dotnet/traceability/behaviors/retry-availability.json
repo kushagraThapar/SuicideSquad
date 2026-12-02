@@ -1,7 +1,7 @@
 {
   "schema_version": "0.1.0",
   "kind": "dotnet-traceability-behaviors",
-  "sdk_commit": "5e78c41197e04597945276e40c49db7559146068",
+  "sdk_commit": "417ca338e09e7174c3f4d1a701ff2932d65aa844",
   "lane": "retry-availability",
   "title": "Retry decisions, regional failover and availability (F-10, F-11, F-12)",
   "scope": "ClientRetryPolicy/ResourceThrottleRetryPolicy status/substatus decisions and budgets, LocationCache/GlobalEndpointManager region selection, exclusion and unavailability, CrossRegionHedgingAvailabilityStrategy, and GlobalPartitionEndpointManagerCore PPAF/PPCB.",
@@ -92,7 +92,7 @@
           "run_receipt": {
             "command": "dotnet test Microsoft.Azure.Cosmos/tests/Microsoft.Azure.Cosmos.Tests/Microsoft.Azure.Cosmos.Tests.csproj -c Release -f net6.0 --filter FullyQualifiedName=Microsoft.Azure.Cosmos.Tests.ResourceThrottleRetryPolicyTests.MissingRetryAfterHeader_RespectsMaxWaitTime",
             "result": "passed (1 row)",
-            "sdk_commit": "5e78c41197e04597945276e40c49db7559146068",
+            "sdk_commit": "417ca338e09e7174c3f4d1a701ff2932d65aa844",
             "dotnet_sdk": "dotnet SDK 9.0.304; net6.0 test assembly run with DOTNET_ROLL_FORWARD=Major on Microsoft.NETCore.App 9.0.8 (darwin); CI runs net6.0 on hosted Windows",
             "date": "2026-12-02"
           },
@@ -148,7 +148,7 @@
           "run_receipt": {
             "command": "dotnet test Microsoft.Azure.Cosmos/tests/Microsoft.Azure.Cosmos.Tests/Microsoft.Azure.Cosmos.Tests.csproj -c Release -f net6.0 --filter FullyQualifiedName=Microsoft.Azure.Cosmos.Tests.ResourceThrottleRetryPolicyTests.PresentRetryAfterHeader_UseServerProvidedDelay",
             "result": "passed (1 row)",
-            "sdk_commit": "5e78c41197e04597945276e40c49db7559146068",
+            "sdk_commit": "417ca338e09e7174c3f4d1a701ff2932d65aa844",
             "dotnet_sdk": "dotnet SDK 9.0.304; net6.0 test assembly run with DOTNET_ROLL_FORWARD=Major on Microsoft.NETCore.App 9.0.8 (darwin); CI runs net6.0 on hosted Windows",
             "date": "2026-12-02"
           },
@@ -380,7 +380,7 @@
           "run_receipt": {
             "command": "dotnet test Microsoft.Azure.Cosmos/tests/Microsoft.Azure.Cosmos.Tests/Microsoft.Azure.Cosmos.Tests.csproj -c Release -f net6.0 --filter FullyQualifiedName=Microsoft.Azure.Cosmos.Client.Tests.BarrierEarlyYieldOn429Tests.RequestTimeoutWithWriteBarrierThrottledSubStatusReturnsNoRetry",
             "result": "passed (1 row)",
-            "sdk_commit": "5e78c41197e04597945276e40c49db7559146068",
+            "sdk_commit": "417ca338e09e7174c3f4d1a701ff2932d65aa844",
             "dotnet_sdk": "dotnet SDK 9.0.304; net6.0 test assembly run with DOTNET_ROLL_FORWARD=Major on Microsoft.NETCore.App 9.0.8 (darwin); CI runs net6.0 on hosted Windows",
             "date": "2026-12-02"
           }
@@ -430,7 +430,7 @@
           "run_receipt": {
             "command": "dotnet test Microsoft.Azure.Cosmos/tests/Microsoft.Azure.Cosmos.Tests/Microsoft.Azure.Cosmos.Tests.csproj -c Release -f net6.0 --filter FullyQualifiedName=Microsoft.Azure.Cosmos.Client.Tests.BarrierEarlyYieldOn429Tests.RequestTimeoutWithWriteBarrierThrottledSubStatusDoesNotMarkEndpointUnavailable",
             "result": "passed (1 row)",
-            "sdk_commit": "5e78c41197e04597945276e40c49db7559146068",
+            "sdk_commit": "417ca338e09e7174c3f4d1a701ff2932d65aa844",
             "dotnet_sdk": "dotnet SDK 9.0.304; net6.0 test assembly run with DOTNET_ROLL_FORWARD=Major on Microsoft.NETCore.App 9.0.8 (darwin); CI runs net6.0 on hosted Windows",
             "date": "2026-12-02"
           }
@@ -481,7 +481,7 @@
           "run_receipt": {
             "command": "dotnet test Microsoft.Azure.Cosmos/tests/Microsoft.Azure.Cosmos.Tests/Microsoft.Azure.Cosmos.Tests.csproj -c Release -f net6.0 --filter FullyQualifiedName=Microsoft.Azure.Cosmos.Client.Tests.BarrierEarlyYieldOn429Tests.RequestTimeoutWithoutSubStatusMarksEndpointUnavailable",
             "result": "passed (1 row)",
-            "sdk_commit": "5e78c41197e04597945276e40c49db7559146068",
+            "sdk_commit": "417ca338e09e7174c3f4d1a701ff2932d65aa844",
             "dotnet_sdk": "dotnet SDK 9.0.304; net6.0 test assembly run with DOTNET_ROLL_FORWARD=Major on Microsoft.NETCore.App 9.0.8 (darwin); CI runs net6.0 on hosted Windows",
             "date": "2026-12-02"
           }
@@ -531,7 +531,7 @@
           "run_receipt": {
             "command": "dotnet test Microsoft.Azure.Cosmos/tests/Microsoft.Azure.Cosmos.Tests/Microsoft.Azure.Cosmos.Tests.csproj -c Release -f net6.0 --filter FullyQualifiedName=Microsoft.Azure.Cosmos.Client.Tests.ClientRetryPolicyTests.NonDtxWriteRequest_408_ShouldNotRetry",
             "result": "passed (1 row)",
-            "sdk_commit": "5e78c41197e04597945276e40c49db7559146068",
+            "sdk_commit": "417ca338e09e7174c3f4d1a701ff2932d65aa844",
             "dotnet_sdk": "dotnet SDK 9.0.304; net6.0 test assembly run with DOTNET_ROLL_FORWARD=Major on Microsoft.NETCore.App 9.0.8 (darwin); CI runs net6.0 on hosted Windows",
             "date": "2026-12-02"
           }
@@ -629,7 +629,7 @@
           "run_receipt": {
             "command": "dotnet test Microsoft.Azure.Cosmos/tests/Microsoft.Azure.Cosmos.Tests/Microsoft.Azure.Cosmos.Tests.csproj -c Release -f net6.0 --filter FullyQualifiedName=Microsoft.Azure.Cosmos.Client.Tests.LocationCacheTests.ClientRetryPolicy_ValidateRetryOnServiceUnavailable",
             "result": "passed (32 rows)",
-            "sdk_commit": "5e78c41197e04597945276e40c49db7559146068",
+            "sdk_commit": "417ca338e09e7174c3f4d1a701ff2932d65aa844",
             "dotnet_sdk": "dotnet SDK 9.0.304; net6.0 test assembly run with DOTNET_ROLL_FORWARD=Major on Microsoft.NETCore.App 9.0.8 (darwin); CI runs net6.0 on hosted Windows",
             "date": "2026-12-02"
           }
@@ -857,7 +857,7 @@
           "run_receipt": {
             "command": "dotnet test Microsoft.Azure.Cosmos/tests/Microsoft.Azure.Cosmos.Tests/Microsoft.Azure.Cosmos.Tests.csproj -c Release -f net6.0 --filter FullyQualifiedName=Microsoft.Azure.Cosmos.Client.Tests.ClientRetryPolicyTests.ShouldRetryAsync_WhenRequestThrottledWithResourceNotAvailable_ShouldThrow503OnMultiMasterWriteAndRetryOnNextRegion",
             "result": "passed (2 rows)",
-            "sdk_commit": "5e78c41197e04597945276e40c49db7559146068",
+            "sdk_commit": "417ca338e09e7174c3f4d1a701ff2932d65aa844",
             "dotnet_sdk": "dotnet SDK 9.0.304; net6.0 test assembly run with DOTNET_ROLL_FORWARD=Major on Microsoft.NETCore.App 9.0.8 (darwin); CI runs net6.0 on hosted Windows",
             "date": "2026-12-02"
           }
@@ -951,7 +951,7 @@
           "run_receipt": {
             "command": "dotnet test Microsoft.Azure.Cosmos/tests/Microsoft.Azure.Cosmos.Tests/Microsoft.Azure.Cosmos.Tests.csproj -c Release -f net6.0 --filter FullyQualifiedName=Microsoft.Azure.Cosmos.Client.Tests.LocationCacheTests.ValidateRetryOnWriteForbiddenExceptionAsync",
             "result": "passed (4 rows)",
-            "sdk_commit": "5e78c41197e04597945276e40c49db7559146068",
+            "sdk_commit": "417ca338e09e7174c3f4d1a701ff2932d65aa844",
             "dotnet_sdk": "dotnet SDK 9.0.304; net6.0 test assembly run with DOTNET_ROLL_FORWARD=Major on Microsoft.NETCore.App 9.0.8 (darwin); CI runs net6.0 on hosted Windows",
             "date": "2026-12-02"
           }
@@ -1002,7 +1002,7 @@
           "run_receipt": {
             "command": "dotnet test Microsoft.Azure.Cosmos/tests/Microsoft.Azure.Cosmos.Tests/Microsoft.Azure.Cosmos.Tests.csproj -c Release -f net6.0 --filter FullyQualifiedName=Microsoft.Azure.Cosmos.Client.Tests.ClientRetryPolicyTests.MultimasterMetadataWriteRetryTest",
             "result": "passed (1 row)",
-            "sdk_commit": "5e78c41197e04597945276e40c49db7559146068",
+            "sdk_commit": "417ca338e09e7174c3f4d1a701ff2932d65aa844",
             "dotnet_sdk": "dotnet SDK 9.0.304; net6.0 test assembly run with DOTNET_ROLL_FORWARD=Major on Microsoft.NETCore.App 9.0.8 (darwin); CI runs net6.0 on hosted Windows",
             "date": "2026-12-02"
           },
@@ -1178,7 +1178,7 @@
           "run_receipt": {
             "command": "dotnet test Microsoft.Azure.Cosmos/tests/Microsoft.Azure.Cosmos.Tests/Microsoft.Azure.Cosmos.Tests.csproj -c Release -f net6.0 --filter FullyQualifiedName=Microsoft.Azure.Cosmos.Client.Tests.ClientRetryPolicyTests.ClientRetryPolicy_HubRegion_Returns4041002_WithHubHeader_ShouldNotRetry",
             "result": "passed (1 row)",
-            "sdk_commit": "5e78c41197e04597945276e40c49db7559146068",
+            "sdk_commit": "417ca338e09e7174c3f4d1a701ff2932d65aa844",
             "dotnet_sdk": "dotnet SDK 9.0.304; net6.0 test assembly run with DOTNET_ROLL_FORWARD=Major on Microsoft.NETCore.App 9.0.8 (darwin); CI runs net6.0 on hosted Windows",
             "date": "2026-12-02"
           }
@@ -1356,7 +1356,7 @@
           "run_receipt": {
             "command": "dotnet test Microsoft.Azure.Cosmos/tests/Microsoft.Azure.Cosmos.Tests/Microsoft.Azure.Cosmos.Tests.csproj -c Release -f net6.0 --filter FullyQualifiedName=Microsoft.Azure.Cosmos.Tests.GlobalPartitionEndpointManagerUnitTests.TryMoveNextLocation_LateArrivingStale403_DoesNotOverwriteConfirmedHub",
             "result": "passed (1 row)",
-            "sdk_commit": "5e78c41197e04597945276e40c49db7559146068",
+            "sdk_commit": "417ca338e09e7174c3f4d1a701ff2932d65aa844",
             "dotnet_sdk": "dotnet SDK 9.0.304; net6.0 test assembly run with DOTNET_ROLL_FORWARD=Major on Microsoft.NETCore.App 9.0.8 (darwin); CI runs net6.0 on hosted Windows",
             "date": "2026-12-02"
           }
@@ -1410,7 +1410,7 @@
           "run_receipt": {
             "command": "dotnet test Microsoft.Azure.Cosmos/tests/Microsoft.Azure.Cosmos.Tests/Microsoft.Azure.Cosmos.Tests.csproj -c Release -f net6.0 --filter FullyQualifiedName=Microsoft.Azure.Cosmos.Client.Tests.ClientRetryPolicyTests.ClientRetryPolicy_HubRegion_403_3_OnCachedHub_InvalidatesCache",
             "result": "passed (1 row)",
-            "sdk_commit": "5e78c41197e04597945276e40c49db7559146068",
+            "sdk_commit": "417ca338e09e7174c3f4d1a701ff2932d65aa844",
             "dotnet_sdk": "dotnet SDK 9.0.304; net6.0 test assembly run with DOTNET_ROLL_FORWARD=Major on Microsoft.NETCore.App 9.0.8 (darwin); CI runs net6.0 on hosted Windows",
             "date": "2026-12-02"
           }
@@ -1464,7 +1464,7 @@
           "run_receipt": {
             "command": "dotnet test Microsoft.Azure.Cosmos/tests/Microsoft.Azure.Cosmos.Tests/Microsoft.Azure.Cosmos.Tests.csproj -c Release -f net6.0 --filter FullyQualifiedName=Microsoft.Azure.Cosmos.Client.Tests.ClientRetryPolicyTests.ClientRetryPolicy_HubRegion_503_OnCachedHub_DoesNotInvalidateCache",
             "result": "passed (1 row)",
-            "sdk_commit": "5e78c41197e04597945276e40c49db7559146068",
+            "sdk_commit": "417ca338e09e7174c3f4d1a701ff2932d65aa844",
             "dotnet_sdk": "dotnet SDK 9.0.304; net6.0 test assembly run with DOTNET_ROLL_FORWARD=Major on Microsoft.NETCore.App 9.0.8 (darwin); CI runs net6.0 on hosted Windows",
             "date": "2026-12-02"
           }
@@ -1518,7 +1518,7 @@
           "run_receipt": {
             "command": "dotnet test Microsoft.Azure.Cosmos/tests/Microsoft.Azure.Cosmos.Tests/Microsoft.Azure.Cosmos.Tests.csproj -c Release -f net6.0 --filter FullyQualifiedName=Microsoft.Azure.Cosmos.Client.Tests.ClientRetryPolicyTests.ClientRetryPolicy_HubRegion_429_OnCachedHub_DoesNotInvalidateCache",
             "result": "passed (1 row)",
-            "sdk_commit": "5e78c41197e04597945276e40c49db7559146068",
+            "sdk_commit": "417ca338e09e7174c3f4d1a701ff2932d65aa844",
             "dotnet_sdk": "dotnet SDK 9.0.304; net6.0 test assembly run with DOTNET_ROLL_FORWARD=Major on Microsoft.NETCore.App 9.0.8 (darwin); CI runs net6.0 on hosted Windows",
             "date": "2026-12-02"
           },
@@ -1617,7 +1617,7 @@
           "run_receipt": {
             "command": "dotnet test Microsoft.Azure.Cosmos/tests/Microsoft.Azure.Cosmos.Tests/Microsoft.Azure.Cosmos.Tests.csproj -c Release -f net6.0 --filter FullyQualifiedName=Microsoft.Azure.Cosmos.Client.Tests.ClientRetryPolicyTests.HttpRequestExceptionHandelingTests",
             "result": "passed (2 rows)",
-            "sdk_commit": "5e78c41197e04597945276e40c49db7559146068",
+            "sdk_commit": "417ca338e09e7174c3f4d1a701ff2932d65aa844",
             "dotnet_sdk": "dotnet SDK 9.0.304; net6.0 test assembly run with DOTNET_ROLL_FORWARD=Major on Microsoft.NETCore.App 9.0.8 (darwin); CI runs net6.0 on hosted Windows",
             "date": "2026-12-02"
           }
@@ -1704,7 +1704,7 @@
           "run_receipt": {
             "command": "dotnet test Microsoft.Azure.Cosmos/tests/Microsoft.Azure.Cosmos.Tests/Microsoft.Azure.Cosmos.Tests.csproj -c Release -f net6.0 --filter FullyQualifiedName=Microsoft.Azure.Cosmos.Client.Tests.ClientRetryPolicyTests.CosmosOperationCancelledBeforeDispatch_WithPartitionFailover_DoesNotThrowArgumentNullException",
             "result": "passed (1 row)",
-            "sdk_commit": "5e78c41197e04597945276e40c49db7559146068",
+            "sdk_commit": "417ca338e09e7174c3f4d1a701ff2932d65aa844",
             "dotnet_sdk": "dotnet SDK 9.0.304; net6.0 test assembly run with DOTNET_ROLL_FORWARD=Major on Microsoft.NETCore.App 9.0.8 (darwin); CI runs net6.0 on hosted Windows",
             "date": "2026-12-02"
           },
@@ -1763,7 +1763,7 @@
           "run_receipt": {
             "command": "dotnet test Microsoft.Azure.Cosmos/tests/Microsoft.Azure.Cosmos.Tests/Microsoft.Azure.Cosmos.Tests.csproj -c Release -f net6.0 --filter FullyQualifiedName=Microsoft.Azure.Cosmos.Client.Tests.ClientRetryPolicyTests.CosmosOperationCancelledAfterDispatch_WithPartitionFailover_HandledGracefully",
             "result": "passed (2 rows)",
-            "sdk_commit": "5e78c41197e04597945276e40c49db7559146068",
+            "sdk_commit": "417ca338e09e7174c3f4d1a701ff2932d65aa844",
             "dotnet_sdk": "dotnet SDK 9.0.304; net6.0 test assembly run with DOTNET_ROLL_FORWARD=Major on Microsoft.NETCore.App 9.0.8 (darwin); CI runs net6.0 on hosted Windows",
             "date": "2026-12-02"
           }
@@ -1847,7 +1847,7 @@
           "run_receipt": {
             "command": "dotnet test Microsoft.Azure.Cosmos/tests/Microsoft.Azure.Cosmos.Tests/Microsoft.Azure.Cosmos.Tests.csproj -c Release -f net6.0 --filter FullyQualifiedName=Microsoft.Azure.Cosmos.Client.Tests.LocationCacheTests.VerifyRegionExcludedTest",
             "result": "passed (16 rows)",
-            "sdk_commit": "5e78c41197e04597945276e40c49db7559146068",
+            "sdk_commit": "417ca338e09e7174c3f4d1a701ff2932d65aa844",
             "dotnet_sdk": "dotnet SDK 9.0.304; net6.0 test assembly run with DOTNET_ROLL_FORWARD=Major on Microsoft.NETCore.App 9.0.8 (darwin); CI runs net6.0 on hosted Windows",
             "date": "2026-12-02"
           }
@@ -1897,7 +1897,7 @@
           "run_receipt": {
             "command": "dotnet test Microsoft.Azure.Cosmos/tests/Microsoft.Azure.Cosmos.Tests/Microsoft.Azure.Cosmos.Tests.csproj -c Release -f net6.0 --filter FullyQualifiedName=Microsoft.Azure.Cosmos.Client.Tests.LocationCacheTests.ValidateResolveServiceEndpoint_PPAFOverride_WinsOverExcludeRegions",
             "result": "passed (1 row)",
-            "sdk_commit": "5e78c41197e04597945276e40c49db7559146068",
+            "sdk_commit": "417ca338e09e7174c3f4d1a701ff2932d65aa844",
             "dotnet_sdk": "dotnet SDK 9.0.304; net6.0 test assembly run with DOTNET_ROLL_FORWARD=Major on Microsoft.NETCore.App 9.0.8 (darwin); CI runs net6.0 on hosted Windows",
             "date": "2026-12-02"
           }
@@ -2026,7 +2026,7 @@
           "run_receipt": {
             "command": "dotnet test Microsoft.Azure.Cosmos/tests/Microsoft.Azure.Cosmos.Tests/Microsoft.Azure.Cosmos.Tests.csproj -c Release -f net6.0 --filter FullyQualifiedName=Microsoft.Azure.Cosmos.GlobalEndpointManagerTest.ReadLocationRemoveAndAddMockTest",
             "result": "passed (1 row)",
-            "sdk_commit": "5e78c41197e04597945276e40c49db7559146068",
+            "sdk_commit": "417ca338e09e7174c3f4d1a701ff2932d65aa844",
             "dotnet_sdk": "dotnet SDK 9.0.304; net6.0 test assembly run with DOTNET_ROLL_FORWARD=Major on Microsoft.NETCore.App 9.0.8 (darwin); CI runs net6.0 on hosted Windows",
             "date": "2026-12-02"
           }
@@ -2114,7 +2114,7 @@
           "run_receipt": {
             "command": "dotnet test Microsoft.Azure.Cosmos/tests/Microsoft.Azure.Cosmos.Tests/Microsoft.Azure.Cosmos.Tests.csproj -c Release -f net6.0 --filter FullyQualifiedName=Microsoft.Azure.Cosmos.Tests.AvailabilityStrategyUnitTests.PrimaryRequestFinalResult_NoAdditionalHedgesSent",
             "result": "passed (1 row)",
-            "sdk_commit": "5e78c41197e04597945276e40c49db7559146068",
+            "sdk_commit": "417ca338e09e7174c3f4d1a701ff2932d65aa844",
             "dotnet_sdk": "dotnet SDK 9.0.304; net6.0 test assembly run with DOTNET_ROLL_FORWARD=Major on Microsoft.NETCore.App 9.0.8 (darwin); CI runs net6.0 on hosted Windows",
             "date": "2026-12-02"
           }
@@ -2165,7 +2165,7 @@
           "run_receipt": {
             "command": "dotnet test Microsoft.Azure.Cosmos/tests/Microsoft.Azure.Cosmos.Tests/Microsoft.Azure.Cosmos.Tests.csproj -c Release -f net6.0 --filter FullyQualifiedName=Microsoft.Azure.Cosmos.Tests.AvailabilityStrategyUnitTests.AllHedgesTransientError_ReturnsLastResponse",
             "result": "passed (1 row)",
-            "sdk_commit": "5e78c41197e04597945276e40c49db7559146068",
+            "sdk_commit": "417ca338e09e7174c3f4d1a701ff2932d65aa844",
             "dotnet_sdk": "dotnet SDK 9.0.304; net6.0 test assembly run with DOTNET_ROLL_FORWARD=Major on Microsoft.NETCore.App 9.0.8 (darwin); CI runs net6.0 on hosted Windows",
             "date": "2026-12-02"
           }
@@ -2216,7 +2216,7 @@
           "run_receipt": {
             "command": "dotnet test Microsoft.Azure.Cosmos/tests/Microsoft.Azure.Cosmos.Tests/Microsoft.Azure.Cosmos.Tests.csproj -c Release -f net6.0 --filter FullyQualifiedName=Microsoft.Azure.Cosmos.Tests.AvailabilityStrategyUnitTests.FaultedHedgeTask_DoesNotAbortWhenOtherRegionSucceeds",
             "result": "passed (1 row)",
-            "sdk_commit": "5e78c41197e04597945276e40c49db7559146068",
+            "sdk_commit": "417ca338e09e7174c3f4d1a701ff2932d65aa844",
             "dotnet_sdk": "dotnet SDK 9.0.304; net6.0 test assembly run with DOTNET_ROLL_FORWARD=Major on Microsoft.NETCore.App 9.0.8 (darwin); CI runs net6.0 on hosted Windows",
             "date": "2026-12-02"
           }
@@ -2269,7 +2269,7 @@
           "run_receipt": {
             "command": "dotnet test Microsoft.Azure.Cosmos/tests/Microsoft.Azure.Cosmos.Tests/Microsoft.Azure.Cosmos.Tests.csproj -c Release -f net6.0 --filter FullyQualifiedName=Microsoft.Azure.Cosmos.Tests.AvailabilityStrategyUnitTests.HedgeTriggered_HedgeContextContainsMultipleRegions",
             "result": "passed (1 row)",
-            "sdk_commit": "5e78c41197e04597945276e40c49db7559146068",
+            "sdk_commit": "417ca338e09e7174c3f4d1a701ff2932d65aa844",
             "dotnet_sdk": "dotnet SDK 9.0.304; net6.0 test assembly run with DOTNET_ROLL_FORWARD=Major on Microsoft.NETCore.App 9.0.8 (darwin); CI runs net6.0 on hosted Windows",
             "date": "2026-12-02"
           }
@@ -2357,7 +2357,7 @@
           "run_receipt": {
             "command": "dotnet test Microsoft.Azure.Cosmos/tests/Microsoft.Azure.Cosmos.Tests/Microsoft.Azure.Cosmos.Tests.csproj -c Release -f net6.0 --filter FullyQualifiedName=Microsoft.Azure.Cosmos.Tests.AvailabilityStrategyUnitTests.ShouldHedge_DistributedTransaction_RemainsExcluded",
             "result": "passed (2 rows)",
-            "sdk_commit": "5e78c41197e04597945276e40c49db7559146068",
+            "sdk_commit": "417ca338e09e7174c3f4d1a701ff2932d65aa844",
             "dotnet_sdk": "dotnet SDK 9.0.304; net6.0 test assembly run with DOTNET_ROLL_FORWARD=Major on Microsoft.NETCore.App 9.0.8 (darwin); CI runs net6.0 on hosted Windows",
             "date": "2026-12-02"
           }
@@ -2487,7 +2487,7 @@
           "run_receipt": {
             "command": "dotnet test Microsoft.Azure.Cosmos/tests/Microsoft.Azure.Cosmos.Tests/Microsoft.Azure.Cosmos.Tests.csproj -c Release -f net6.0 --filter FullyQualifiedName=Microsoft.Azure.Cosmos.Tests.GlobalPartitionEndpointManagerUnitTests.TryMarkEndpointUnavailableForPartitionKeyRange_WithSingleMasterWriteAccount_WritesShouldNotAddOverrideWhenCircuitBreakerEnabled",
             "result": "passed (4 rows)",
-            "sdk_commit": "5e78c41197e04597945276e40c49db7559146068",
+            "sdk_commit": "417ca338e09e7174c3f4d1a701ff2932d65aa844",
             "dotnet_sdk": "dotnet SDK 9.0.304; net6.0 test assembly run with DOTNET_ROLL_FORWARD=Major on Microsoft.NETCore.App 9.0.8 (darwin); CI runs net6.0 on hosted Windows",
             "date": "2026-12-02"
           }
@@ -2541,7 +2541,7 @@
           "run_receipt": {
             "command": "dotnet test Microsoft.Azure.Cosmos/tests/Microsoft.Azure.Cosmos.Tests/Microsoft.Azure.Cosmos.Tests.csproj -c Release -f net6.0 --filter FullyQualifiedName=Microsoft.Azure.Cosmos.Tests.GlobalPartitionEndpointManagerUnitTests.TryMarkEndpointUnavailableForPartitionKeyRange_WithMultiMasterWriteAccount_WritesShouldAddOverrideWhenCircuitBreakerEnabled",
             "result": "passed (2 rows)",
-            "sdk_commit": "5e78c41197e04597945276e40c49db7559146068",
+            "sdk_commit": "417ca338e09e7174c3f4d1a701ff2932d65aa844",
             "dotnet_sdk": "dotnet SDK 9.0.304; net6.0 test assembly run with DOTNET_ROLL_FORWARD=Major on Microsoft.NETCore.App 9.0.8 (darwin); CI runs net6.0 on hosted Windows",
             "date": "2026-12-02"
           }
@@ -2594,7 +2594,7 @@
           "run_receipt": {
             "command": "dotnet test Microsoft.Azure.Cosmos/tests/Microsoft.Azure.Cosmos.Tests/Microsoft.Azure.Cosmos.Tests.csproj -c Release -f net6.0 --filter FullyQualifiedName=Microsoft.Azure.Cosmos.Tests.GlobalPartitionEndpointManagerUnitTests.InitializeAndStartCircuitBreakerFailbackBackgroundRefresh_WithCircuitBreakerEnabled_ShouldValidateUnhealthyEndpoints",
             "result": "passed (1 row)",
-            "sdk_commit": "5e78c41197e04597945276e40c49db7559146068",
+            "sdk_commit": "417ca338e09e7174c3f4d1a701ff2932d65aa844",
             "dotnet_sdk": "dotnet SDK 9.0.304; net6.0 test assembly run with DOTNET_ROLL_FORWARD=Major on Microsoft.NETCore.App 9.0.8 (darwin); CI runs net6.0 on hosted Windows",
             "date": "2026-12-02"
           }

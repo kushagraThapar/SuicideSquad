@@ -44,7 +44,7 @@ def skeleton(test: dict, jobs: dict) -> dict:
             continue
         ci.append({
             "job_id": job["job_id"],
-            "selection": "declared-filter-match",
+            "selection": "manifest-exact" if job.get("selection_mode") == "manifest-exact" else "declared-filter-match",
             "compiled": "yes" if state == "selected" else "unknown",
             "advisory": bool(job.get("continue_on_error")),
             "execution": "unknown",

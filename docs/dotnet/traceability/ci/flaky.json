@@ -1,7 +1,7 @@
 {
   "schema_version": "0.1.0",
   "kind": "dotnet-traceability-test-status",
-  "sdk_commit": "5e78c41197e04597945276e40c49db7559146068",
+  "sdk_commit": "417ca338e09e7174c3f4d1a701ff2932d65aa844",
   "generator": "tools/dotnet-traceability/generate.py test-status",
   "status_meaning": {
     "Flaky": "Declared flaky. PR unit job ReleaseArguments do not exclude it; dedicated Flaky jobs also run it.",

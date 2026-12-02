@@ -1,7 +1,7 @@
 {
   "schema_version": "0.1.0",
   "kind": "dotnet-traceability-behaviors",
-  "sdk_commit": "5e78c41197e04597945276e40c49db7559146068",
+  "sdk_commit": "417ca338e09e7174c3f4d1a701ff2932d65aa844",
   "lane": "changefeed",
   "title": "Change feed pull model (F-22) and change feed processor (F-23)",
   "scope": "Pull-model continuation/304/resume, start options, split fan-out, cross-range 304 handling, AVAD mode headers and validation, iterator error handling; processor lease acquire/renew/balance, checkpoint-after-delegate and error handling, stop/shutdown, split lease handling, and estimator lag. Evidence is graded from test bodies read at the pin.",
@@ -612,7 +612,7 @@
           "run_receipt": {
             "command": "dotnet test Microsoft.Azure.Cosmos/tests/Microsoft.Azure.Cosmos.Tests/Microsoft.Azure.Cosmos.Tests.csproj -c Release -f net6.0 --filter FullyQualifiedName=Microsoft.Azure.Cosmos.Tests.ChangeFeed.CrossPartitionChangeFeedAsyncEnumeratorTests.ShouldReturnNotModifiedAfterCyclingOnAllRanges",
             "result": "passed (3 rows)",
-            "sdk_commit": "5e78c41197e04597945276e40c49db7559146068",
+            "sdk_commit": "417ca338e09e7174c3f4d1a701ff2932d65aa844",
             "dotnet_sdk": "dotnet SDK 9.0.304; net6.0 test assembly run with DOTNET_ROLL_FORWARD=Major on Microsoft.NETCore.App 9.0.8 (darwin); CI runs net6.0 on hosted Windows",
             "date": "2026-12-02"
           },
@@ -672,7 +672,7 @@
           "run_receipt": {
             "command": "dotnet test Microsoft.Azure.Cosmos/tests/Microsoft.Azure.Cosmos.Tests/Microsoft.Azure.Cosmos.Tests.csproj -c Release -f net6.0 --filter FullyQualifiedName=Microsoft.Azure.Cosmos.Tests.ChangeFeed.CrossPartitionChangeFeedAsyncEnumeratorTests.ShouldSkipNotModifiedAndReturnResults",
             "result": "passed (1 row)",
-            "sdk_commit": "5e78c41197e04597945276e40c49db7559146068",
+            "sdk_commit": "417ca338e09e7174c3f4d1a701ff2932d65aa844",
             "dotnet_sdk": "dotnet SDK 9.0.304; net6.0 test assembly run with DOTNET_ROLL_FORWARD=Major on Microsoft.NETCore.App 9.0.8 (darwin); CI runs net6.0 on hosted Windows",
             "date": "2026-12-02"
           }
@@ -1026,7 +1026,7 @@
           "run_receipt": {
             "command": "dotnet test Microsoft.Azure.Cosmos/tests/Microsoft.Azure.Cosmos.Tests/Microsoft.Azure.Cosmos.Tests.csproj -c Release -f net6.0 --filter FullyQualifiedName=Microsoft.Azure.Cosmos.ChangeFeed.Tests.ChangeFeedProcessorCoreTests.StartAsync_ThrowsWhenAllVersionsAndDeletes_WithStartFromBeginning",
             "result": "passed (1 row)",
-            "sdk_commit": "5e78c41197e04597945276e40c49db7559146068",
+            "sdk_commit": "417ca338e09e7174c3f4d1a701ff2932d65aa844",
             "dotnet_sdk": "dotnet SDK 9.0.304; net6.0 test assembly run with DOTNET_ROLL_FORWARD=Major on Microsoft.NETCore.App 9.0.8 (darwin); CI runs net6.0 on hosted Windows",
             "date": "2026-12-02"
           }
@@ -1079,7 +1079,7 @@
           "run_receipt": {
             "command": "dotnet test Microsoft.Azure.Cosmos/tests/Microsoft.Azure.Cosmos.Tests/Microsoft.Azure.Cosmos.Tests.csproj -c Release -f net6.0 --filter FullyQualifiedName=Microsoft.Azure.Cosmos.ChangeFeed.Tests.ChangeFeedProcessorCoreTests.StartAsync_ThrowsWhenAllVersionsAndDeletes_WithStartTime",
             "result": "passed (1 row)",
-            "sdk_commit": "5e78c41197e04597945276e40c49db7559146068",
+            "sdk_commit": "417ca338e09e7174c3f4d1a701ff2932d65aa844",
             "dotnet_sdk": "dotnet SDK 9.0.304; net6.0 test assembly run with DOTNET_ROLL_FORWARD=Major on Microsoft.NETCore.App 9.0.8 (darwin); CI runs net6.0 on hosted Windows",
             "date": "2026-12-02"
           }
@@ -1228,7 +1228,7 @@
           "run_receipt": {
             "command": "dotnet test Microsoft.Azure.Cosmos/tests/Microsoft.Azure.Cosmos.Tests/Microsoft.Azure.Cosmos.Tests.csproj -c Release -f net6.0 --filter FullyQualifiedName=Microsoft.Azure.Cosmos.Tests.FeedRange.ChangeFeedIteratorCoreTests.ChangeFeedIteratorCore_DoesNotUpdateContinuation_OnError",
             "result": "passed (1 row)",
-            "sdk_commit": "5e78c41197e04597945276e40c49db7559146068",
+            "sdk_commit": "417ca338e09e7174c3f4d1a701ff2932d65aa844",
             "dotnet_sdk": "dotnet SDK 9.0.304; net6.0 test assembly run with DOTNET_ROLL_FORWARD=Major on Microsoft.NETCore.App 9.0.8 (darwin); CI runs net6.0 on hosted Windows",
             "date": "2026-12-02"
           }
@@ -1279,7 +1279,7 @@
           "run_receipt": {
             "command": "dotnet test Microsoft.Azure.Cosmos/tests/Microsoft.Azure.Cosmos.Tests/Microsoft.Azure.Cosmos.Tests.csproj -c Release -f net6.0 --filter FullyQualifiedName=Microsoft.Azure.Cosmos.Tests.FeedRange.ChangeFeedIteratorCoreTests.ChangeFeedIteratorCore_OnCosmosException_HasMoreResults",
             "result": "passed (1 row)",
-            "sdk_commit": "5e78c41197e04597945276e40c49db7559146068",
+            "sdk_commit": "417ca338e09e7174c3f4d1a701ff2932d65aa844",
             "dotnet_sdk": "dotnet SDK 9.0.304; net6.0 test assembly run with DOTNET_ROLL_FORWARD=Major on Microsoft.NETCore.App 9.0.8 (darwin); CI runs net6.0 on hosted Windows",
             "date": "2026-12-02"
           }
@@ -1368,7 +1368,7 @@
           "run_receipt": {
             "command": "dotnet test Microsoft.Azure.Cosmos/tests/Microsoft.Azure.Cosmos.Tests/Microsoft.Azure.Cosmos.Tests.csproj -c Release -f net6.0 --filter FullyQualifiedName=Microsoft.Azure.Cosmos.ChangeFeed.Tests.EqualPartitionsBalancingStrategyTests.CalculateLeasesToTake_ExpiredLeasesOnly_ReturnsAll",
             "result": "passed (1 row)",
-            "sdk_commit": "5e78c41197e04597945276e40c49db7559146068",
+            "sdk_commit": "417ca338e09e7174c3f4d1a701ff2932d65aa844",
             "dotnet_sdk": "dotnet SDK 9.0.304; net6.0 test assembly run with DOTNET_ROLL_FORWARD=Major on Microsoft.NETCore.App 9.0.8 (darwin); CI runs net6.0 on hosted Windows",
             "date": "2026-12-02"
           }
@@ -1421,7 +1421,7 @@
           "run_receipt": {
             "command": "dotnet test Microsoft.Azure.Cosmos/tests/Microsoft.Azure.Cosmos.Tests/Microsoft.Azure.Cosmos.Tests.csproj -c Release -f net6.0 --filter FullyQualifiedName=Microsoft.Azure.Cosmos.ChangeFeed.Tests.EqualPartitionsBalancingStrategyTests.CalculateLeasesToTake_ExpiredAndOtherOwner_ReturnsExpiredOnly",
             "result": "passed (1 row)",
-            "sdk_commit": "5e78c41197e04597945276e40c49db7559146068",
+            "sdk_commit": "417ca338e09e7174c3f4d1a701ff2932d65aa844",
             "dotnet_sdk": "dotnet SDK 9.0.304; net6.0 test assembly run with DOTNET_ROLL_FORWARD=Major on Microsoft.NETCore.App 9.0.8 (darwin); CI runs net6.0 on hosted Windows",
             "date": "2026-12-02"
           }
@@ -1558,7 +1558,7 @@
           "run_receipt": {
             "command": "dotnet test Microsoft.Azure.Cosmos/tests/Microsoft.Azure.Cosmos.Tests/Microsoft.Azure.Cosmos.Tests.csproj -c Release -f net6.0 --filter FullyQualifiedName=Microsoft.Azure.Cosmos.ChangeFeed.Tests.DocumentServiceLeaseManagerCosmosTests.IfOwnerChangedThrowOnRenew",
             "result": "passed (1 row)",
-            "sdk_commit": "5e78c41197e04597945276e40c49db7559146068",
+            "sdk_commit": "417ca338e09e7174c3f4d1a701ff2932d65aa844",
             "dotnet_sdk": "dotnet SDK 9.0.304; net6.0 test assembly run with DOTNET_ROLL_FORWARD=Major on Microsoft.NETCore.App 9.0.8 (darwin); CI runs net6.0 on hosted Windows",
             "date": "2026-12-02"
           }
@@ -1612,7 +1612,7 @@
           "run_receipt": {
             "command": "dotnet test Microsoft.Azure.Cosmos/tests/Microsoft.Azure.Cosmos.Tests/Microsoft.Azure.Cosmos.Tests.csproj -c Release -f net6.0 --filter FullyQualifiedName=Microsoft.Azure.Cosmos.ChangeFeed.Tests.PartitionSupervisorTests.RunObserver_ShouldCancelProcessor_IfRenewerFailed",
             "result": "passed (1 row)",
-            "sdk_commit": "5e78c41197e04597945276e40c49db7559146068",
+            "sdk_commit": "417ca338e09e7174c3f4d1a701ff2932d65aa844",
             "dotnet_sdk": "dotnet SDK 9.0.304; net6.0 test assembly run with DOTNET_ROLL_FORWARD=Major on Microsoft.NETCore.App 9.0.8 (darwin); CI runs net6.0 on hosted Windows",
             "date": "2026-12-02"
           },
@@ -1755,7 +1755,7 @@
           "run_receipt": {
             "command": "dotnet test Microsoft.Azure.Cosmos/tests/Microsoft.Azure.Cosmos.Tests/Microsoft.Azure.Cosmos.Tests.csproj -c Release -f net6.0 --filter FullyQualifiedName=Microsoft.Azure.Cosmos.ChangeFeed.Tests.ObserverExceptionWrappingChangeFeedObserverDecoratorTests.ProcessChangesAsync_ShouldThrow_IfObserverThrows",
             "result": "passed (1 row)",
-            "sdk_commit": "5e78c41197e04597945276e40c49db7559146068",
+            "sdk_commit": "417ca338e09e7174c3f4d1a701ff2932d65aa844",
             "dotnet_sdk": "dotnet SDK 9.0.304; net6.0 test assembly run with DOTNET_ROLL_FORWARD=Major on Microsoft.NETCore.App 9.0.8 (darwin); CI runs net6.0 on hosted Windows",
             "date": "2026-12-02"
           }
@@ -1809,7 +1809,7 @@
           "run_receipt": {
             "command": "dotnet test Microsoft.Azure.Cosmos/tests/Microsoft.Azure.Cosmos.Tests/Microsoft.Azure.Cosmos.Tests.csproj -c Release -f net6.0 --filter FullyQualifiedName=Microsoft.Azure.Cosmos.ChangeFeed.Tests.PartitionControllerTests.Controller_ShouldNotify_IfProcessingFails",
             "result": "passed (1 row)",
-            "sdk_commit": "5e78c41197e04597945276e40c49db7559146068",
+            "sdk_commit": "417ca338e09e7174c3f4d1a701ff2932d65aa844",
             "dotnet_sdk": "dotnet SDK 9.0.304; net6.0 test assembly run with DOTNET_ROLL_FORWARD=Major on Microsoft.NETCore.App 9.0.8 (darwin); CI runs net6.0 on hosted Windows",
             "date": "2026-12-02"
           }
@@ -1926,7 +1926,7 @@
           "run_receipt": {
             "command": "dotnet test Microsoft.Azure.Cosmos/tests/Microsoft.Azure.Cosmos.Tests/Microsoft.Azure.Cosmos.Tests.csproj -c Release -f net6.0 --filter FullyQualifiedName=Microsoft.Azure.Cosmos.ChangeFeed.Tests.ChangeFeedProcessorCoreTests.StopAsync_CallsShutdownAsync",
             "result": "passed (1 row)",
-            "sdk_commit": "5e78c41197e04597945276e40c49db7559146068",
+            "sdk_commit": "417ca338e09e7174c3f4d1a701ff2932d65aa844",
             "dotnet_sdk": "dotnet SDK 9.0.304; net6.0 test assembly run with DOTNET_ROLL_FORWARD=Major on Microsoft.NETCore.App 9.0.8 (darwin); CI runs net6.0 on hosted Windows",
             "date": "2026-12-02"
           },
@@ -2024,7 +2024,7 @@
           "run_receipt": {
             "command": "dotnet test Microsoft.Azure.Cosmos/tests/Microsoft.Azure.Cosmos.Tests/Microsoft.Azure.Cosmos.Tests.csproj -c Release -f net6.0 --filter FullyQualifiedName=Microsoft.Azure.Cosmos.ChangeFeed.Tests.FeedProcessorCoreTests.ThrowOnPartitionSplit",
             "result": "passed (2 rows)",
-            "sdk_commit": "5e78c41197e04597945276e40c49db7559146068",
+            "sdk_commit": "417ca338e09e7174c3f4d1a701ff2932d65aa844",
             "dotnet_sdk": "dotnet SDK 9.0.304; net6.0 test assembly run with DOTNET_ROLL_FORWARD=Major on Microsoft.NETCore.App 9.0.8 (darwin); CI runs net6.0 on hosted Windows",
             "date": "2026-12-02"
           }
@@ -2081,7 +2081,7 @@
           "run_receipt": {
             "command": "dotnet test Microsoft.Azure.Cosmos/tests/Microsoft.Azure.Cosmos.Tests/Microsoft.Azure.Cosmos.Tests.csproj -c Release -f net6.0 --filter FullyQualifiedName=Microsoft.Azure.Cosmos.ChangeFeed.Tests.PartitionControllerSplitTests.Controller_ShouldRunProcessingOnChildPartitions_IfHappyPath",
             "result": "passed (1 row)",
-            "sdk_commit": "5e78c41197e04597945276e40c49db7559146068",
+            "sdk_commit": "417ca338e09e7174c3f4d1a701ff2932d65aa844",
             "dotnet_sdk": "dotnet SDK 9.0.304; net6.0 test assembly run with DOTNET_ROLL_FORWARD=Major on Microsoft.NETCore.App 9.0.8 (darwin); CI runs net6.0 on hosted Windows",
             "date": "2026-12-02"
           }
@@ -2133,7 +2133,7 @@
           "run_receipt": {
             "command": "dotnet test Microsoft.Azure.Cosmos/tests/Microsoft.Azure.Cosmos.Tests/Microsoft.Azure.Cosmos.Tests.csproj -c Release -f net6.0 --filter FullyQualifiedName=Microsoft.Azure.Cosmos.ChangeFeed.Tests.PartitionControllerSplitTests.Controller_ShouldKeepParentLease_IfSplitThrows",
             "result": "passed (1 row)",
-            "sdk_commit": "5e78c41197e04597945276e40c49db7559146068",
+            "sdk_commit": "417ca338e09e7174c3f4d1a701ff2932d65aa844",
             "dotnet_sdk": "dotnet SDK 9.0.304; net6.0 test assembly run with DOTNET_ROLL_FORWARD=Major on Microsoft.NETCore.App 9.0.8 (darwin); CI runs net6.0 on hosted Windows",
             "date": "2026-12-02"
           }
@@ -2219,7 +2219,7 @@
           "run_receipt": {
             "command": "dotnet test Microsoft.Azure.Cosmos/tests/Microsoft.Azure.Cosmos.Tests/Microsoft.Azure.Cosmos.Tests.csproj -c Release -f net6.0 --filter FullyQualifiedName=Microsoft.Azure.Cosmos.ChangeFeed.Tests.ChangeFeedEstimatorIteratorTests.ShouldReturnEstimationFromLSNWhenResponseContainsItems",
             "result": "passed (1 row)",
-            "sdk_commit": "5e78c41197e04597945276e40c49db7559146068",
+            "sdk_commit": "417ca338e09e7174c3f4d1a701ff2932d65aa844",
             "dotnet_sdk": "dotnet SDK 9.0.304; net6.0 test assembly run with DOTNET_ROLL_FORWARD=Major on Microsoft.NETCore.App 9.0.8 (darwin); CI runs net6.0 on hosted Windows",
             "date": "2026-12-02"
           }
@@ -2274,7 +2274,7 @@
           "run_receipt": {
             "command": "dotnet test Microsoft.Azure.Cosmos/tests/Microsoft.Azure.Cosmos.Tests/Microsoft.Azure.Cosmos.Tests.csproj -c Release -f net6.0 --filter FullyQualifiedName=Microsoft.Azure.Cosmos.ChangeFeed.Tests.ChangeFeedEstimatorIteratorTests.ChangeFeedEstimator_ShouldReturnSentinelLag_WhenLeaseHasNoContinuationToken",
             "result": "passed (1 row)",
-            "sdk_commit": "5e78c41197e04597945276e40c49db7559146068",
+            "sdk_commit": "417ca338e09e7174c3f4d1a701ff2932d65aa844",
             "dotnet_sdk": "dotnet SDK 9.0.304; net6.0 test assembly run with DOTNET_ROLL_FORWARD=Major on Microsoft.NETCore.App 9.0.8 (darwin); CI runs net6.0 on hosted Windows",
             "date": "2026-12-02"
           }
@@ -2328,7 +2328,7 @@
           "run_receipt": {
             "command": "dotnet test Microsoft.Azure.Cosmos/tests/Microsoft.Azure.Cosmos.Tests/Microsoft.Azure.Cosmos.Tests.csproj -c Release -f net6.0 --filter FullyQualifiedName=Microsoft.Azure.Cosmos.ChangeFeed.Tests.ChangeFeedEstimatorIteratorTests.ShouldReturnEstimatedLagIsOneWhenGoneCosmosException",
             "result": "passed (1 row)",
-            "sdk_commit": "5e78c41197e04597945276e40c49db7559146068",
+            "sdk_commit": "417ca338e09e7174c3f4d1a701ff2932d65aa844",
             "dotnet_sdk": "dotnet SDK 9.0.304; net6.0 test assembly run with DOTNET_ROLL_FORWARD=Major on Microsoft.NETCore.App 9.0.8 (darwin); CI runs net6.0 on hosted Windows",
             "date": "2026-12-02"
           }

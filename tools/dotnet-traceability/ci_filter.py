@@ -231,8 +231,13 @@ def job_selection(test, job, known_absent=()):
     """'selected' | 'not-selected' | 'unknown' for one test and one job model.
 
     This is a declared-filter match only: it does not prove the job ran,
-    passed, or is required for merge.
+    passed, or is required for merge. Jobs with selection_mode
+    "manifest-exact" select exactly the tests listed in their manifest
+    snapshot (the job's runner fails on missing or extra cases).
     """
+    if job.get('selection_mode') == 'manifest-exact':
+        listed = {r['test_id'] for r in job['manifest']['tests']}
+        return 'selected' if test.get('test_id') in listed and not test.get('ignored') else 'not-selected'
     if test.get('project') != job.get('test_project'):
         return 'not-selected'
     if test.get('ignored'):

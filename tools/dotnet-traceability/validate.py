@@ -50,8 +50,15 @@ def schema_errors(value, schema: dict, where: str) -> list[str]:
 
     errs: list[str] = []
     typ = schema.get("type")
-    if typ and not (isinstance(value, _TYPES[typ]) and not (typ == "integer" and isinstance(value, bool))):
-        return [f"{where}: expected {typ}"]
+    if typ:
+        typs = typ if isinstance(typ, list) else [typ]
+        if not any(isinstance(value, _TYPES[t]) and not (t == "integer" and isinstance(value, bool)) for t in typs):
+            return [f"{where}: expected {typ}"]
+    if isinstance(value, (int, float)) and not isinstance(value, bool):
+        if "minimum" in schema and value < schema["minimum"]:
+            errs.append(f"{where}: {value} < minimum {schema['minimum']}")
+        if "maximum" in schema and value > schema["maximum"]:
+            errs.append(f"{where}: {value} > maximum {schema['maximum']}")
     if "const" in schema and value != schema["const"]:
         errs.append(f"{where}: expected {schema['const']!r}")
     if "enum" in schema and value not in schema["enum"]:
@@ -99,7 +106,86 @@ def load_map() -> dict:
     }
     for path in sorted((MAP_ROOT / "behaviors").glob("*.json")):
         data["behaviors"][path.stem] = load_json(path)
+    gc = MAP_ROOT / "gaps" / "gap-classification.json"
+    data["gap_classification"] = load_json(gc) if gc.exists() else None
     return data
+
+
+CLOSURE_CLASSES = {"inmemory", "unit", "real-emulator-or-live", "product-decision"}
+
+
+def check_gap_classification(m: dict, r: Report, inv: dict | None = None) -> None:
+    gc = m["gap_classification"]
+    if gc is None:
+        return
+    pin = m["pin"]["sdk"]["commit"]
+    for e in schema_errors(gc, load_json(MAP_ROOT / "schema" / "gap-classification.schema.json"), "gaps/gap-classification"):
+        r.error(e)
+    if gc.get("sdk_commit") != pin:
+        r.error("gaps/gap-classification: sdk_commit != pin")
+    behaviors = {b["behavior_id"]: b for lane in m["behaviors"].values() for b in lane["behaviors"]}
+    recorded = {g["gap_id"]: b["behavior_id"] for lane in m["behaviors"].values()
+                for b in lane["behaviors"] for g in b.get("gaps", [])}
+    seen: set[str] = set()
+    ranks: dict[str, list[int]] = {}
+    for g in gc.get("gaps", []):
+        gid = g.get("gap_id", "?")
+        if gid in seen:
+            r.error(f"{gid}: classified twice")
+        seen.add(gid)
+        cls, status = g.get("closure_class"), g.get("status")
+        if status == "closed":
+            if gid in recorded:
+                r.error(f"{gid}: closed gap must be removed from behaviors/*.json gaps")
+            if cls is not None:
+                r.error(f"{gid}: closed gaps have closure_class null")
+            v2 = {t["test_id"] for t in g.get("existing_tests", []) if t.get("evidence_level") == "V2"}
+            if not v2:
+                r.error(f"{gid}: closed requires an existing V2 test")
+            beh = behaviors.get(g.get("behavior_id"))
+            if beh is None:
+                r.error(f"{gid}: unknown behavior {g.get('behavior_id')}")
+            elif not v2 & {t["test_id"] for t in beh["tests"] if t["evidence_level"] in {"V2", "E1", "E2"}}:
+                r.error(f"{gid}: closing V2 test is not mapped at V2+ on {g.get('behavior_id')}")
+        elif gid not in recorded:
+            r.error(f"{gid}: open gap not recorded in behaviors/*.json")
+        elif recorded[gid] != g.get("behavior_id"):
+            r.error(f"{gid}: behavior_id {g.get('behavior_id')} != {recorded[gid]}")
+        if status != "closed":
+            if cls not in CLOSURE_CLASSES:
+                r.error(f"{gid}: open gap needs closure_class in {sorted(CLOSURE_CLASSES)}")
+            if not g.get("proposed_test") and cls != "product-decision":
+                r.error(f"{gid}: open {cls} gap needs proposed_test")
+            if status == "partially-covered" and not g.get("existing_tests"):
+                r.error(f"{gid}: partially-covered needs existing_tests")
+        if cls in {"inmemory", "unit"}:
+            if not isinstance(g.get("rank_in_class"), int):
+                r.error(f"{gid}: {cls} gap needs rank_in_class")
+            else:
+                ranks.setdefault(cls, []).append(g["rank_in_class"])
+        elif g.get("rank_in_class") is not None:
+            r.error(f"{gid}: rank_in_class only applies to inmemory/unit")
+        if cls == "inmemory" and not g.get("required_host_capabilities"):
+            r.error(f"{gid}: inmemory gap needs required_host_capabilities")
+        if cls == "real-emulator-or-live" and not g.get("blocked_by"):
+            r.error(f"{gid}: real-emulator-or-live gap needs blocked_by")
+        if inv is not None:
+            tests = {t["test_id"]: t for t in inv["tests"]}
+            for t in g.get("existing_tests", []):
+                found = tests.get(t["test_id"])
+                if found is None:
+                    r.error(f"{gid}: existing test {t['test_id']} not in inventory")
+                    continue
+                if (found["file"], found["line"]) != (t["file"], t["line"]):
+                    r.error(f"{gid}: {t['test_id']} location != inventory {found['file']}:{found['line']}")
+                for ln in t.get("assertion_lines", []):
+                    if not (found["line"] <= ln <= found["end_line"]):
+                        r.error(f"{gid}: {t['test_id']} assertion line {ln} outside test body")
+    for gid in sorted(set(recorded) - seen):
+        r.error(f"{gid}: recorded gap not classified")
+    for cls, rs in ranks.items():
+        if sorted(rs) != list(range(1, len(rs) + 1)):
+            r.error(f"{cls}: rank_in_class must be 1..{len(rs)} without gaps or ties")
 
 
 def check_structure(m: dict, r: Report) -> None:
@@ -153,11 +239,13 @@ def check_structure(m: dict, r: Report) -> None:
                     r.error(f"{bid}/{t['test_id']}: {lvl} requires assertion_lines")
                 if lvl in {"E1", "E2"} and not t.get("run_receipt"):
                     r.error(f"{bid}/{t['test_id']}: {lvl} requires run_receipt")
+                elif lvl == "E1" and t["run_receipt"].get("sdk_commit") != pin:
+                    r.warn(f"{bid}/{t['test_id']}: E1 receipt is from {t['run_receipt'].get('sdk_commit')}, not the pin; re-run run_receipts.py")
                 for cj in t.get("ci_jobs", []):
                     if cj.get("job_id") not in job_ids:
                         r.error(f"{bid}/{t['test_id']}: unknown job {cj.get('job_id')}")
-                    if cj.get("selection") != "declared-filter-match":
-                        r.error(f"{bid}/{t['test_id']}: ci selection must be declared-filter-match")
+                    if cj.get("selection") not in {"declared-filter-match", "manifest-exact"}:
+                        r.error(f"{bid}/{t['test_id']}: ci selection must be declared-filter-match or manifest-exact")
             if not any(lvl in VERIFIED_LEVELS for lvl in levels) and not b.get("gaps"):
                 r.error(f"{bid}: no V-level test and no recorded gap")
     for interacting in (
@@ -228,6 +316,21 @@ def check_sdk(m: dict, r: Report, sdk: Path, inv: dict, write_owners: bool) -> N
         print(f"updated owners/file_count in {path}")
 
     tests = {t["test_id"]: t for t in inv["tests"]}
+    by_fqn = {t["fully_qualified_name"]: t["test_id"] for t in inv["tests"]}
+    for job in m["jobs"]["test_jobs"]:
+        if job.get("selection_mode") != "manifest-exact":
+            continue
+        man = job["manifest"]
+        src = json.loads((sdk / man["path"]).read_text(encoding="utf-8")).get(man["group"], {})
+        actual = set()
+        for side in ("host", "shared"):
+            for cls, methods in src.get(side, {}).items():
+                for meth, n in methods.items():
+                    actual.add((by_fqn.get(f"{cls}.{meth}", f"UNRESOLVED:{cls}.{meth}"), side, n))
+        snap = {(x["test_id"], x["side"], x["expected_cases"]) for x in man["tests"]}
+        if snap != actual:
+            r.error(f"{job['job_id']}: manifest snapshot != {man['path']} group {man['group']} "
+                    f"(missing {sorted(actual - snap)[:3]}, extra {sorted(snap - actual)[:3]})")
     for lane_file, lane in m["behaviors"].items():
         for b in lane["behaviors"]:
             for t in b["tests"]:
@@ -271,9 +374,11 @@ def main(argv: list[str] | None = None) -> int:
     r = Report()
     m = load_map()
     check_structure(m, r)
+    inv = None
     if args.sdk:
         inv = load_json(args.inventory) if args.inventory else inventory_mod.build(args.sdk)
         check_sdk(m, r, args.sdk, inv, args.write_owners)
+    check_gap_classification(m, r, inv)
     for w in r.warnings:
         print(f"WARN  {w}")
     for e in r.errors:

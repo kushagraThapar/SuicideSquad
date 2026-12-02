@@ -1,7 +1,7 @@
 {
   "schema_version": "0.1.0",
   "kind": "dotnet-traceability-components",
-  "sdk_commit": "5e78c41197e04597945276e40c49db7559146068",
+  "sdk_commit": "417ca338e09e7174c3f4d1a701ff2932d65aa844",
   "level": "L0",
   "matching": "Paths are SDK-repository-relative. Components are evaluated in file order; the first component whose path_globs match and whose excludes do not match owns the path. Glob semantics are defined in tools/dotnet-traceability/tracelib.py (glob_regex).",
   "evidence_ceiling": "I0",
@@ -149,7 +149,7 @@
         "@sboshra",
         "@xinlian12"
       ],
-      "file_count": 1012
+      "file_count": 1026
     },
     {
       "component_id": "tests.companions",

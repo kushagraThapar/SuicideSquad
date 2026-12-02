@@ -2,7 +2,7 @@
   "schema_version": "0.1.0",
   "kind": "dotnet-ci-jobs",
   "sdk_repository": "Azure/azure-cosmos-dotnet-v3",
-  "sdk_commit": "5e78c41197e04597945276e40c49db7559146068",
+  "sdk_commit": "417ca338e09e7174c3f4d1a701ff2932d65aa844",
   "pipeline": "azure-pipelines.yml",
   "trigger": {
     "pr_branches": [
@@ -438,20 +438,20 @@
       ]
     },
     {
-      "job_id": "pr.inmemory",
-      "alias": "J-I",
+      "job_id": "pr.inmemory.items",
+      "alias": "J-I1",
       "template": "templates/build-inmemory-emulator.yml",
-      "template_line": 78,
-      "display_name": "SDK in-memory emulator tests",
-      "test_project": "Microsoft.Azure.Cosmos.InMemoryEmulatorTests",
-      "filter": "",
+      "template_line": 90,
+      "display_name": "SDK in-memory emulator tests (Items)",
+      "test_project": null,
+      "filter": null,
       "environment": "ubuntu + Rust in-memory emulator built from Azure Artifacts feed",
       "retry_count_on_task_failure": 0,
       "continue_on_error": false,
       "condition": "succeeded()",
       "required": "unknown",
       "execution": "unknown",
-      "notes": "No filter; TRX check requires every result Passed and all process-backed ItemTests executed.",
+      "notes": "Matrix leg ScenarioGroup=Items. run_ci.py --group Items runs exactly the manifest's host (InMemoryEmulatorTests) and shared (EmulatorTests sources against the in-memory host) methods with the listed case counts; missing, extra, skipped or failed cases fail the run. A test is selected only if listed here; a new in-memory test does not run in PR CI until added to ci-scenarios.json. test_run_ci.py gate tests also run in this leg.",
       "target_frameworks": [
         "net6.0"
       ],
@@ -460,7 +460,346 @@
         "PREVIEW",
         "ENCRYPTIONPREVIEW",
         "ENCRYPTIONTESTPREVIEW"
-      ]
+      ],
+      "selection_mode": "manifest-exact",
+      "manifest": {
+        "path": "Microsoft.Azure.Cosmos/tests/Microsoft.Azure.Cosmos.InMemoryEmulatorTests/ci-scenarios.json",
+        "group": "Items",
+        "tests": [
+          {
+            "test_id": "Microsoft.Azure.Cosmos.EmulatorTests::Microsoft.Azure.Cosmos.SDK.EmulatorTests.BinaryNumericWireTests.FractionalServerIncrementPersistsExactValue",
+            "side": "shared",
+            "expected_cases": 1
+          },
+          {
+            "test_id": "Microsoft.Azure.Cosmos.EmulatorTests::Microsoft.Azure.Cosmos.SDK.EmulatorTests.BinaryNumericWireTests.PointRoundTripPreservesNumberAndRequestedWireFormat",
+            "side": "shared",
+            "expected_cases": 14
+          },
+          {
+            "test_id": "Microsoft.Azure.Cosmos.EmulatorTests::Microsoft.Azure.Cosmos.SDK.EmulatorTests.CosmosContainerTests.ContainerBuilderContractTest",
+            "side": "shared",
+            "expected_cases": 1
+          },
+          {
+            "test_id": "Microsoft.Azure.Cosmos.EmulatorTests::Microsoft.Azure.Cosmos.SDK.EmulatorTests.CosmosContainerTests.ContainerBuilderPartitionKeyDefinitionContractTest",
+            "side": "shared",
+            "expected_cases": 1
+          },
+          {
+            "test_id": "Microsoft.Azure.Cosmos.EmulatorTests::Microsoft.Azure.Cosmos.SDK.EmulatorTests.CosmosContainerTests.ContainerContractTest",
+            "side": "shared",
+            "expected_cases": 1
+          },
+          {
+            "test_id": "Microsoft.Azure.Cosmos.EmulatorTests::Microsoft.Azure.Cosmos.SDK.EmulatorTests.CosmosContainerTests.CreateContainerIfNotExistsAsyncTest",
+            "side": "shared",
+            "expected_cases": 1
+          },
+          {
+            "test_id": "Microsoft.Azure.Cosmos.EmulatorTests::Microsoft.Azure.Cosmos.SDK.EmulatorTests.CosmosContainerTests.CreateContainerIfNotExistsPropertiesTestAsync",
+            "side": "shared",
+            "expected_cases": 1
+          },
+          {
+            "test_id": "Microsoft.Azure.Cosmos.EmulatorTests::Microsoft.Azure.Cosmos.SDK.EmulatorTests.CosmosContainerTests.DeleteNonExistingContainer",
+            "side": "shared",
+            "expected_cases": 1
+          },
+          {
+            "test_id": "Microsoft.Azure.Cosmos.EmulatorTests::Microsoft.Azure.Cosmos.SDK.EmulatorTests.CosmosContainerTests.ImplicitConversion",
+            "side": "shared",
+            "expected_cases": 1
+          },
+          {
+            "test_id": "Microsoft.Azure.Cosmos.EmulatorTests::Microsoft.Azure.Cosmos.SDK.EmulatorTests.CosmosContainerTests.NoPartitionedCreateFail",
+            "side": "shared",
+            "expected_cases": 1
+          },
+          {
+            "test_id": "Microsoft.Azure.Cosmos.EmulatorTests::Microsoft.Azure.Cosmos.SDK.EmulatorTests.CosmosContainerTests.PartitionedCRUDTest",
+            "side": "shared",
+            "expected_cases": 1
+          },
+          {
+            "test_id": "Microsoft.Azure.Cosmos.EmulatorTests::Microsoft.Azure.Cosmos.SDK.EmulatorTests.CosmosContainerTests.PartitionedCreateDeleteIfNotExists",
+            "side": "shared",
+            "expected_cases": 1
+          },
+          {
+            "test_id": "Microsoft.Azure.Cosmos.EmulatorTests::Microsoft.Azure.Cosmos.SDK.EmulatorTests.CosmosContainerTests.PartitionedCreateWithPathDelete",
+            "side": "shared",
+            "expected_cases": 1
+          },
+          {
+            "test_id": "Microsoft.Azure.Cosmos.EmulatorTests::Microsoft.Azure.Cosmos.SDK.EmulatorTests.CosmosContainerTests.StreamPartitionedCreateWithPathDelete",
+            "side": "shared",
+            "expected_cases": 1
+          },
+          {
+            "test_id": "Microsoft.Azure.Cosmos.EmulatorTests::Microsoft.Azure.Cosmos.SDK.EmulatorTests.CosmosDatabaseTests.CreateConflict",
+            "side": "shared",
+            "expected_cases": 1
+          },
+          {
+            "test_id": "Microsoft.Azure.Cosmos.EmulatorTests::Microsoft.Azure.Cosmos.SDK.EmulatorTests.CosmosDatabaseTests.CreateDropDatabase",
+            "side": "shared",
+            "expected_cases": 1
+          },
+          {
+            "test_id": "Microsoft.Azure.Cosmos.EmulatorTests::Microsoft.Azure.Cosmos.SDK.EmulatorTests.CosmosDatabaseTests.CreateIfNotExists",
+            "side": "shared",
+            "expected_cases": 1
+          },
+          {
+            "test_id": "Microsoft.Azure.Cosmos.EmulatorTests::Microsoft.Azure.Cosmos.SDK.EmulatorTests.CosmosDatabaseTests.DatabaseContractTest",
+            "side": "shared",
+            "expected_cases": 1
+          },
+          {
+            "test_id": "Microsoft.Azure.Cosmos.EmulatorTests::Microsoft.Azure.Cosmos.SDK.EmulatorTests.CosmosDatabaseTests.DropNonExistingDatabase",
+            "side": "shared",
+            "expected_cases": 1
+          },
+          {
+            "test_id": "Microsoft.Azure.Cosmos.EmulatorTests::Microsoft.Azure.Cosmos.SDK.EmulatorTests.CosmosDatabaseTests.ImplicitConversion",
+            "side": "shared",
+            "expected_cases": 1
+          },
+          {
+            "test_id": "Microsoft.Azure.Cosmos.EmulatorTests::Microsoft.Azure.Cosmos.SDK.EmulatorTests.CosmosDatabaseTests.NoThroughputTests",
+            "side": "shared",
+            "expected_cases": 1
+          },
+          {
+            "test_id": "Microsoft.Azure.Cosmos.EmulatorTests::Microsoft.Azure.Cosmos.SDK.EmulatorTests.CosmosDatabaseTests.StreamCreateConflictTestAsync",
+            "side": "shared",
+            "expected_cases": 1
+          },
+          {
+            "test_id": "Microsoft.Azure.Cosmos.EmulatorTests::Microsoft.Azure.Cosmos.SDK.EmulatorTests.CosmosDatabaseTests.StreamCrudTestAsync",
+            "side": "shared",
+            "expected_cases": 1
+          },
+          {
+            "test_id": "Microsoft.Azure.Cosmos.EmulatorTests::Microsoft.Azure.Cosmos.SDK.EmulatorTests.CosmosItemTests.AutoGenerateIdPatternTest",
+            "side": "shared",
+            "expected_cases": 1
+          },
+          {
+            "test_id": "Microsoft.Azure.Cosmos.EmulatorTests::Microsoft.Azure.Cosmos.SDK.EmulatorTests.CosmosItemTests.ContainerRecreateScenarioGatewayTest",
+            "side": "shared",
+            "expected_cases": 1
+          },
+          {
+            "test_id": "Microsoft.Azure.Cosmos.EmulatorTests::Microsoft.Azure.Cosmos.SDK.EmulatorTests.CosmosItemTests.GivenDeleteItemAsyncWhenMissingMemberHandlingIsErrorThenExpectsCosmosExceptionTestAsync",
+            "side": "shared",
+            "expected_cases": 1
+          },
+          {
+            "test_id": "Microsoft.Azure.Cosmos.EmulatorTests::Microsoft.Azure.Cosmos.SDK.EmulatorTests.CosmosItemTests.GivenDeleteItemStreamAsyncWhenMissingMemberHandlingIsErrorThenExpectsCosmosExceptionTestAsync",
+            "side": "shared",
+            "expected_cases": 1
+          },
+          {
+            "test_id": "Microsoft.Azure.Cosmos.EmulatorTests::Microsoft.Azure.Cosmos.SDK.EmulatorTests.CosmosItemTests.GivenPatchItemAsyncWhenMissingMemberHandlingIsErrorThenExpectsCosmosExceptionTestAsync",
+            "side": "shared",
+            "expected_cases": 1
+          },
+          {
+            "test_id": "Microsoft.Azure.Cosmos.EmulatorTests::Microsoft.Azure.Cosmos.SDK.EmulatorTests.CosmosItemTests.GivenPatchItemStreamAsyncWhenMissingMemberHandlingIsErrorThenExpectsCosmosExceptionTestAsync",
+            "side": "shared",
+            "expected_cases": 1
+          },
+          {
+            "test_id": "Microsoft.Azure.Cosmos.EmulatorTests::Microsoft.Azure.Cosmos.SDK.EmulatorTests.CosmosItemTests.HttpRequestVersionIsOnePointOneWhenUsingGatewayMode",
+            "side": "shared",
+            "expected_cases": 1
+          },
+          {
+            "test_id": "Microsoft.Azure.Cosmos.EmulatorTests::Microsoft.Azure.Cosmos.SDK.EmulatorTests.CosmosItemTests.ItemPatchCustomSerializerTest",
+            "side": "shared",
+            "expected_cases": 1
+          },
+          {
+            "test_id": "Microsoft.Azure.Cosmos.EmulatorTests::Microsoft.Azure.Cosmos.SDK.EmulatorTests.CosmosItemTests.ItemPatchStreamInputTest",
+            "side": "shared",
+            "expected_cases": 1
+          },
+          {
+            "test_id": "Microsoft.Azure.Cosmos.EmulatorTests::Microsoft.Azure.Cosmos.SDK.EmulatorTests.CosmosItemTests.ItemPatchSuccessTest",
+            "side": "shared",
+            "expected_cases": 1
+          },
+          {
+            "test_id": "Microsoft.Azure.Cosmos.EmulatorTests::Microsoft.Azure.Cosmos.SDK.EmulatorTests.CosmosItemTests.ItemPatchViaGatewayTest",
+            "side": "shared",
+            "expected_cases": 1
+          },
+          {
+            "test_id": "Microsoft.Azure.Cosmos.EmulatorTests::Microsoft.Azure.Cosmos.SDK.EmulatorTests.CosmosItemTests.NoAutoGenerateIdTest",
+            "side": "shared",
+            "expected_cases": 1
+          },
+          {
+            "test_id": "Microsoft.Azure.Cosmos.EmulatorTests::Microsoft.Azure.Cosmos.SDK.EmulatorTests.CosmosItemTests.ParentResourceTest",
+            "side": "shared",
+            "expected_cases": 1
+          },
+          {
+            "test_id": "Microsoft.Azure.Cosmos.EmulatorTests::Microsoft.Azure.Cosmos.SDK.EmulatorTests.CosmosItemTests.PatchItemStreamTest",
+            "side": "shared",
+            "expected_cases": 1
+          },
+          {
+            "test_id": "Microsoft.Azure.Cosmos.EmulatorTests::Microsoft.Azure.Cosmos.SDK.EmulatorTests.ResourceValidationTests.CreateContainerRejectsEmptyId",
+            "side": "shared",
+            "expected_cases": 1
+          },
+          {
+            "test_id": "Microsoft.Azure.Cosmos.EmulatorTests::Microsoft.Azure.Cosmos.SDK.EmulatorTests.ResourceValidationTests.CreateDatabaseRejectsEmptyId",
+            "side": "shared",
+            "expected_cases": 1
+          },
+          {
+            "test_id": "Microsoft.Azure.Cosmos.InMemoryEmulatorTests::Microsoft.Azure.Cosmos.InMemoryEmulatorTests.EmulatorLifecycleTests.MissingExecutableIsAnError",
+            "side": "host",
+            "expected_cases": 1
+          },
+          {
+            "test_id": "Microsoft.Azure.Cosmos.InMemoryEmulatorTests::Microsoft.Azure.Cosmos.InMemoryEmulatorTests.EmulatorLifecycleTests.ReadsDynamicallyAssignedEndpoints",
+            "side": "host",
+            "expected_cases": 1
+          },
+          {
+            "test_id": "Microsoft.Azure.Cosmos.InMemoryEmulatorTests::Microsoft.Azure.Cosmos.InMemoryEmulatorTests.EmulatorLifecycleTests.RejectsUnexpectedEndpoints",
+            "side": "host",
+            "expected_cases": 4
+          },
+          {
+            "test_id": "Microsoft.Azure.Cosmos.InMemoryEmulatorTests::Microsoft.Azure.Cosmos.InMemoryEmulatorTests.EmulatorLifecycleTests.ReportsExitBeforeReadiness",
+            "side": "host",
+            "expected_cases": 1
+          },
+          {
+            "test_id": "Microsoft.Azure.Cosmos.InMemoryEmulatorTests::Microsoft.Azure.Cosmos.InMemoryEmulatorTests.ItemTests.DuplicateAndStaleEtagReturnServiceErrors",
+            "side": "host",
+            "expected_cases": 1
+          },
+          {
+            "test_id": "Microsoft.Azure.Cosmos.InMemoryEmulatorTests::Microsoft.Azure.Cosmos.InMemoryEmulatorTests.ItemTests.HostsHaveIsolatedStateAndStopOnDisposal",
+            "side": "host",
+            "expected_cases": 1
+          },
+          {
+            "test_id": "Microsoft.Azure.Cosmos.InMemoryEmulatorTests::Microsoft.Azure.Cosmos.InMemoryEmulatorTests.ItemTests.InvalidConfigurationReportsStartupFailure",
+            "side": "host",
+            "expected_cases": 1
+          },
+          {
+            "test_id": "Microsoft.Azure.Cosmos.InMemoryEmulatorTests::Microsoft.Azure.Cosmos.InMemoryEmulatorTests.ItemTests.ItemCrudRoundTripsThroughGateway",
+            "side": "host",
+            "expected_cases": 1
+          },
+          {
+            "test_id": "Microsoft.Azure.Cosmos.InMemoryEmulatorTests::Microsoft.Azure.Cosmos.InMemoryEmulatorTests.ItemTests.PartitionKeysIsolateIdenticalIds",
+            "side": "host",
+            "expected_cases": 1
+          },
+          {
+            "test_id": "Microsoft.Azure.Cosmos.InMemoryEmulatorTests::Microsoft.Azure.Cosmos.InMemoryEmulatorTests.ItemTests.PartitionScopedReadFeedPaginates",
+            "side": "host",
+            "expected_cases": 1
+          },
+          {
+            "test_id": "Microsoft.Azure.Cosmos.InMemoryEmulatorTests::Microsoft.Azure.Cosmos.InMemoryEmulatorTests.ItemTests.PatchPersistsUpdatedValue",
+            "side": "host",
+            "expected_cases": 1
+          },
+          {
+            "test_id": "Microsoft.Azure.Cosmos.InMemoryEmulatorTests::Microsoft.Azure.Cosmos.InMemoryEmulatorTests.PartitionTopologyTests.ManualSplitMergePreservesPartitionScopedContinuation",
+            "side": "host",
+            "expected_cases": 3
+          }
+        ]
+      }
+    },
+    {
+      "job_id": "pr.inmemory.reads",
+      "alias": "J-I2",
+      "template": "templates/build-inmemory-emulator.yml",
+      "template_line": 90,
+      "display_name": "SDK in-memory emulator tests (Reads)",
+      "test_project": null,
+      "filter": null,
+      "environment": "ubuntu + Rust in-memory emulator built from Azure Artifacts feed",
+      "retry_count_on_task_failure": 0,
+      "continue_on_error": false,
+      "condition": "succeeded()",
+      "required": "unknown",
+      "execution": "unknown",
+      "notes": "Matrix leg ScenarioGroup=Reads. run_ci.py --group Reads runs exactly the manifest's host (InMemoryEmulatorTests) and shared (EmulatorTests sources against the in-memory host) methods with the listed case counts; missing, extra, skipped or failed cases fail the run. A test is selected only if listed here; a new in-memory test does not run in PR CI until added to ci-scenarios.json.",
+      "target_frameworks": [
+        "net6.0"
+      ],
+      "known_defines": [],
+      "known_undefined": [
+        "PREVIEW",
+        "ENCRYPTIONPREVIEW",
+        "ENCRYPTIONTESTPREVIEW"
+      ],
+      "selection_mode": "manifest-exact",
+      "manifest": {
+        "path": "Microsoft.Azure.Cosmos/tests/Microsoft.Azure.Cosmos.InMemoryEmulatorTests/ci-scenarios.json",
+        "group": "Reads",
+        "tests": [
+          {
+            "test_id": "Microsoft.Azure.Cosmos.EmulatorTests::Microsoft.Azure.Cosmos.SDK.EmulatorTests.CosmosContainerTests.StreamIteratorTest",
+            "side": "shared",
+            "expected_cases": 1
+          },
+          {
+            "test_id": "Microsoft.Azure.Cosmos.EmulatorTests::Microsoft.Azure.Cosmos.SDK.EmulatorTests.CosmosDatabaseTests.DatabaseIterator",
+            "side": "shared",
+            "expected_cases": 1
+          },
+          {
+            "test_id": "Microsoft.Azure.Cosmos.EmulatorTests::Microsoft.Azure.Cosmos.SDK.EmulatorTests.CosmosDatabaseTests.DatabaseQueryIterator",
+            "side": "shared",
+            "expected_cases": 1
+          },
+          {
+            "test_id": "Microsoft.Azure.Cosmos.EmulatorTests::Microsoft.Azure.Cosmos.SDK.EmulatorTests.CosmosDatabaseTests.ReadDatabase",
+            "side": "shared",
+            "expected_cases": 1
+          },
+          {
+            "test_id": "Microsoft.Azure.Cosmos.EmulatorTests::Microsoft.Azure.Cosmos.SDK.EmulatorTests.CosmosItemTests.GivenReadItemAsyncWhenMissingMemberHandlingIsErrorThenExpectsCosmosExceptionTestAsync",
+            "side": "shared",
+            "expected_cases": 1
+          },
+          {
+            "test_id": "Microsoft.Azure.Cosmos.EmulatorTests::Microsoft.Azure.Cosmos.SDK.EmulatorTests.CosmosItemTests.GivenReadItemStreamAsyncWhenMissingMemberHandlingIsErrorThenExpectsCosmosExceptionTestAsync",
+            "side": "shared",
+            "expected_cases": 1
+          },
+          {
+            "test_id": "Microsoft.Azure.Cosmos.EmulatorTests::Microsoft.Azure.Cosmos.SDK.EmulatorTests.CosmosItemTests.ReadCollectionNotExists",
+            "side": "shared",
+            "expected_cases": 1
+          },
+          {
+            "test_id": "Microsoft.Azure.Cosmos.InMemoryEmulatorTests::Microsoft.Azure.Cosmos.InMemoryEmulatorTests.ReplicationRoutingTests.ExplicitSessionTokenRecoversFromReplicaLagAndResume",
+            "side": "host",
+            "expected_cases": 1
+          },
+          {
+            "test_id": "Microsoft.Azure.Cosmos.InMemoryEmulatorTests::Microsoft.Azure.Cosmos.InMemoryEmulatorTests.ReplicationRoutingTests.PausedReplicaHonorsEventualReadRouting",
+            "side": "host",
+            "expected_cases": 3
+          }
+        ]
+      }
     },
     {
       "job_id": "pr.qpi.linux",

@@ -1,0 +1,78 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://github.com/kushagraThapar/SuicideSquad/docs/dotnet/traceability/schema/gap-classification.schema.json",
+  "title": ".NET traceability gap classification",
+  "description": "One entry per gap recorded in behaviors/*.json. Records existing tests found at the pin, the kind of test that can close the gap, a proposed test, and ranking and routing. validate.py checks cross-file consistency; this schema documents the shape.",
+  "type": "object",
+  "required": ["schema_version", "kind", "sdk_commit", "closure_classes", "gaps"],
+  "properties": {
+    "schema_version": {"const": "0.1.0"},
+    "kind": {"const": "dotnet-traceability-gap-classification"},
+    "sdk_commit": {"type": "string", "pattern": "^[0-9a-f]{40}$"},
+    "closure_classes": {"type": "object", "description": "Meaning of each closure_class value, including the coordinator letter (a)-(d)."},
+    "routing": {"type": "object", "description": "Where (a) gaps were routed and what the receiving session must do."},
+    "gaps": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "required": ["gap_id", "behavior_id", "original_severity", "status", "existing_tests", "closure_class",
+                     "class_rationale", "behavior_to_assert", "risk_score", "concept_refs"],
+        "properties": {
+          "gap_id": {"type": "string"},
+          "behavior_id": {"type": "string"},
+          "original_severity": {"enum": ["high", "medium", "low"]},
+          "status": {
+            "enum": ["closed", "partially-covered", "open"],
+            "description": "closed: an existing test at the pin asserts the behavior at V2. partially-covered: best existing evidence is V1 or I1."
+          },
+          "existing_tests": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "required": ["test_id", "file", "line", "evidence_level", "assertion_summary"],
+              "properties": {
+                "test_id": {"type": "string"},
+                "file": {"type": "string"},
+                "line": {"type": "integer"},
+                "end_line": {"type": "integer"},
+                "kind": {"type": "string"},
+                "categories": {"type": "array", "items": {"type": "string"}},
+                "evidence_level": {"enum": ["I1", "V1", "V2"]},
+                "assertion_lines": {"type": "array", "items": {"type": "integer"}},
+                "assertion_summary": {"type": "string"}
+              }
+            }
+          },
+          "closure_class": {
+            "enum": ["inmemory", "unit", "real-emulator-or-live", "product-decision", null],
+            "description": "null only when status is closed."
+          },
+          "class_rationale": {"type": "string"},
+          "required_host_capabilities": {"type": "array", "items": {"type": "string"}},
+          "blocked_by": {"type": ["string", "null"]},
+          "suspected_product_bug": {"type": "boolean"},
+          "behavior_to_assert": {"type": "string"},
+          "proposed_test": {
+            "type": ["object", "null"],
+            "properties": {
+              "project": {"type": "string"},
+              "class": {"type": "string"},
+              "method": {"type": "string"},
+              "setup": {"type": "string"},
+              "steps": {"type": "string"},
+              "asserts": {"type": "array", "items": {"type": "string"}},
+              "negative_control": {"type": "string"},
+              "ci_manifest_group": {"enum": ["Items", "Reads", null]}
+            }
+          },
+          "alternatives": {"type": "string"},
+          "risk_score": {"type": "integer", "minimum": 1, "maximum": 10},
+          "rank_in_class": {"type": ["integer", "null"], "description": "1 = highest risk within inmemory or unit; null for other classes."},
+          "routed_to": {"type": ["string", "null"]},
+          "concept_refs": {"type": "array", "items": {"type": "string"}},
+          "notes": {"type": "string"}
+        }
+      }
+    }
+  }
+}
