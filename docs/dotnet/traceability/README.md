@@ -271,8 +271,9 @@ closure claim never overrides that re-read):
   G-OPTIONS-006-01, GAP-AVAIL-002-a, GAP-RETRY-001-a). Where earlier emulator
   evidence existed, it is kept in notes. Partial: B-SESSION-008-G1 (request-level
   Strong rejection is only on the emulator branch), GAP-RETRY-004-a (asserts
-  `>= 1` account refresh, not exactly one), G-PART-013-2 (one copy-paste test
-  still defective). Not covered: B-SESSION-010-G2; B-SESSION-004-G2 stays a
+  `>= 1` account refresh, not exactly one), G-PART-013-2 (three copy-paste sites
+  remain in `PartitionKeyRangeHandlerTests`: `InvalidPartitionRetryPolicyWithoutNextRetryPolicy`
+  and both `PartitionKeyRangeGoneRetryPolicy*` tests). Not covered: B-SESSION-010-G2; B-SESSION-004-G2 stays a
   product decision (the branch locks in the current merged token only).
 - Caveat: the query drain tests use an unseeded `new Random()`.
 - `observations` in the JSON records behaviors the tests lock in that are not

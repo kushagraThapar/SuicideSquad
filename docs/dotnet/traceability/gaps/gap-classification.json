@@ -9192,7 +9192,7 @@
       "concept_refs": [
         "cosmosdb-design-docs:src/content/docs/17-status-codes-and-sdk-retries.mdx#410-identify-the-policy-layer"
       ],
-      "notes": "Suspected test bug, not product bug. Unit branch 4540869a fixes the WithNextRetryPolicy copy-paste only; the WithoutNextRetryPolicy test is still defective.",
+      "notes": "Suspected test bug, not product bug. Unit branch 4540869a fixes InvalidPartitionRetryPolicyWithNextRetryPolicy only; three copy-paste sites remain (see branch_evidence.remaining).",
       "rank_in_class": 85,
       "branch_evidence": {
         "repository": "Azure/azure-cosmos-dotnet-v3",
@@ -9222,7 +9222,7 @@
             "assertion_summary": "Fixed on the branch: the ResponseMessage path now asserts messageResult (ShouldRetry, BackoffTime) and verifies delegation once per path."
           }
         ],
-        "remaining": "InvalidPartitionRetryPolicyWithoutNextRetryPolicy still re-asserts exceptionResult instead of messageResult at lines 736-737 on the branch."
+        "remaining": "Remaining copy-paste sites in PartitionKeyRangeHandlerTests.cs at 4540869a: InvalidPartitionRetryPolicyWithoutNextRetryPolicy lines 736-737 (assigns messageResult, asserts exceptionResult); PartitionKeyRangeGoneRetryPolicyWithNextRetryPolicy lines 624-626 (same pattern); PartitionKeyRangeGoneRetryPolicyWithoutNextRetryPolicy lines 637-639 (discards the ResponseMessage result, then re-asserts exceptionResult). Only the first is in this gap's scope (InvalidPartitionExceptionRetryPolicy, 410/1000); the two PartitionKeyRangeGoneRetryPolicy (410/1002) sites leave that policy's ResponseMessage path unverified too. The SDK is read-only here, so the fix is routed to the unit-test session."
       }
     },
     {
@@ -10441,7 +10441,7 @@
       "branch": "kushagrathapar-dotnet-unit-gap-tests",
       "commit": "4540869a9a1b2c4806ab8064ab0baf79a3bc6e2a",
       "test": "PartitionKeyRangeHandlerTests copy-paste (asserting exceptionResult on the message path)",
-      "fix": "Fixed in InvalidPartitionRetryPolicyWithNextRetryPolicy only; InvalidPartitionRetryPolicyWithoutNextRetryPolicy still asserts exceptionResult (G-PART-013-2 stays partial).",
+      "fix": "Fixed in InvalidPartitionRetryPolicyWithNextRetryPolicy only. Remaining copy-paste sites in PartitionKeyRangeHandlerTests.cs at 4540869a: InvalidPartitionRetryPolicyWithoutNextRetryPolicy lines 736-737 (assigns messageResult, asserts exceptionResult); PartitionKeyRangeGoneRetryPolicyWithNextRetryPolicy lines 624-626 (same pattern); PartitionKeyRangeGoneRetryPolicyWithoutNextRetryPolicy lines 637-639 (discards the ResponseMessage result, then re-asserts exceptionResult). Not fixed by this map (SDK read-only); routed to the unit-test session.",
       "complete": false
     }
   ]
