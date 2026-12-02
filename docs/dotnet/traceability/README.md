@@ -214,7 +214,7 @@ assert. Each open gap gets the cheapest closure class that can fully close it:
 | Class | Meaning | Open gaps |
 |---|---|---|
 | (a) `inmemory` | Test in `Microsoft.Azure.Cosmos.InMemoryEmulatorTests` using only host capabilities at the pin (Gateway mode, split/merge, multi-region, replication pause/resume, throttling, consistency) | 5 (4 partially covered) |
-| (b) `unit` | Unit test with mocks or fakes in `Microsoft.Azure.Cosmos.Tests` | 87 (59 partially covered) |
+| (b) `unit` | Unit test with mocks or fakes in `Microsoft.Azure.Cosmos.Tests` | 86 (58 partially covered) |
 | (c) `real-emulator-or-live` | Windows emulator, Direct mode, live or multi-region account; also gaps the in-memory host cannot reach yet | 14 (10 partially covered) |
 | (d) `product-decision` | Expected behavior undecided, or a suspected product bug | 13 (3 suspected bugs) |
 
@@ -223,8 +223,8 @@ GAP-REGION-001-a (`LocationCacheTests.VerifyRegionExcludedTest`, single-master
 write rows) and G-CF-007E-1
 (`ChangeFeedIteratorCore_OnRetriableCosmosException_HasMoreResults`).
 
-24 more gaps are `closed-on-branch` (see below), so
-2 + 24 + 5 + 87 + 14 + 13 = 145.
+25 more gaps are `closed-on-branch` (see below), so
+2 + 25 + 5 + 86 + 14 + 13 = 145.
 
 `inmemory` and `unit` gaps that still need work carry `rank_in_class` (risk
 score, then severity, then id) across all lanes. The extension re-ranked the
@@ -263,6 +263,34 @@ closure claim never overrides that re-read):
   G-CF-007-1, G-CF-007-2, G-CF-008-1 (`ChangeFeedContinuationTests`) and
   B-SESSION-005-G1 (`SessionIsolationTests`, with negative controls proving
   tokens are sent). These depend on the fork host until its fixes land upstream.
+- Emulator-test branch `b23e8944f2b036df83e8612e4be2ffb64ac2f1f5`
+  (fork host `a7b9c26637e06b41fd16c22aead7ce646e8c489a`):
+  `ProcessorHandlesRealSplitWithChildLeases` has V2 assertions for G-CF-011-1:
+  all 60 IDs, two persisted child leases/no parent, parent 410/1002 and both
+  child requests resuming the parent checkpoint. Zero replay is asserted only
+  after a confirmed checkpoint, not as an exactly-once contract.
+  `ExpiredLeaseIsTakenOverBySecondInstance` has V2 **single-lease** evidence
+  for G-CF-008L-1: long-expiration control retains A; short-expiration B takes
+  ownership within 10s and receives all 20 new IDs. It does not exercise the
+  recorded two-range/all-leases scenario, which remains open.
+  Both methods are listed once in the branch's Items host CI manifest.
+- **Inspected local receipts, not CI:** Items host TRX passed 27/27, including
+  both processor methods; Items shared passed 52/52, Reads host 15/15 and
+  Reads shared 7/7. The retained assigned/verified manifests record Release,
+  net6.0 and fork a7b9c266, but `sdkRevision` is **327a3c7e**, not b23e8944,
+  with no working-tree digest. These are passing local results with an
+  unresolved source-revision binding, not verified execution of the reviewed
+  head. Both processor gaps stay `partially-covered` in class (c); risk scores
+  remain 9 and 7. TRX and verified-manifest hashes are recorded in each gap.
+  The producing commands were `run_ci.py --group Items --results-directory
+  /tmp/cosmos-inmemory-items` and the equivalent Reads command. `/tmp` receipts
+  are ephemeral; their contents were inspected and copied into this mapping
+  session's evidence folder. Five Debug and five preview Release repetitions,
+  a 35/35 host-suite run, the no-split mutation, and the 2s-expiration control
+  mutation remain **reported only**, with no retained logs inspected.
+  The canonical [change-feed reference](https://github.com/tvaron3/cosmosdb-design-docs/blob/224841039b00500f72c19f1339fcd5f78b3fec0e/src/content/docs/12-change-feed.mdx#evidence-limits-and-original-chapter)
+  explicitly limits cross-SDK/merge inferences; the .NET assertions, not those
+  historical claims, establish these narrowly scoped mappings.
 - Unit branch `kushagrathapar-dotnet-unit-gap-tests` at
   `4540869a9a1b2c4806ab8064ab0baf79a3bc6e2a`: full coverage for 16 gaps
   (G-DIRECT-001-1, G-DIRECT-005-1, G-DIRECT-011-1, G-QUERY-003-1,
@@ -271,10 +299,18 @@ closure claim never overrides that re-read):
   G-OPTIONS-006-01, GAP-AVAIL-002-a, GAP-RETRY-001-a). Where earlier emulator
   evidence existed, it is kept in notes. Partial: B-SESSION-008-G1 (request-level
   Strong rejection is only on the emulator branch), GAP-RETRY-004-a (asserts
-  `>= 1` account refresh, not exactly one), G-PART-013-2 (three copy-paste sites
-  remain in `PartitionKeyRangeHandlerTests`: `InvalidPartitionRetryPolicyWithoutNextRetryPolicy`
-  and both `PartitionKeyRangeGoneRetryPolicy*` tests). Not covered: B-SESSION-010-G2; B-SESSION-004-G2 stays a
+  `>= 1` account refresh, not exactly one). G-PART-013-2 was partial at that
+  revision; see the later fix below. Not covered: B-SESSION-010-G2; B-SESSION-004-G2 stays a
   product decision (the branch locks in the current merged token only).
+- Unit branch `4b2aeeadcbdabe9ff05e315eecbb8efb79923514` closes G-PART-013-2
+  **on branch only**. All three remaining copy-paste sites independently
+  assert `messageResult`, and both chained overloads are verified once.
+  These default-response delegation tests alone do not prove 410/1000 parity:
+  the mapping also includes inherited handler tests for actual 410/1000
+  responses (retry once, then stop) and the exception-path policy comparator,
+  all re-read at 4b2aeead. Focused runs and negative controls are **reported
+  only**, using .NET 9 roll-forward for net6.0; no retained receipt inspected
+  and no CI execution claimed. This brings unit branch closures to 17.
 - Caveat: the query drain tests use an unseeded `new Random()`.
 - `observations` in the JSON records behaviors the tests lock in that are not
   bugs: request `QueryTextMode` overrides the client setting (non-nullable);

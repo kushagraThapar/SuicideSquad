@@ -20,23 +20,23 @@
         "Implement the proposed asserts and negative_control so the test fails without the behavior.",
         "Report the SDK PR and test ids back so this map can record V2 evidence; until then the gap stays open here."
       ],
-      "status": "5 (a) gaps await tests, in rank order: G-PART-007-1, G-BATCH-012-1, G-DIAG-002-1, G-DIAG-005-1, G-DIAG-001-2. Emulator-test branch kushagrathapar-in-memory-emulator-gap-tests at 327a3c7e (host pin: fork 74ce3c84, unmerged) fully covers G-CF-002-1, G-CF-001-2, G-CF-007-1, G-CF-007-2, G-CF-008-1 and B-SESSION-005-G1 (closed-on-branch, re-read at assertion level). G-CF-011-1, G-CF-008L-1, G-DIAG-011-1 and G-QUERY-011-1 stay (c) until their tests pass against the fork host.",
+      "status": "5 (a) gaps await tests, in rank order: G-PART-007-1, G-BATCH-012-1, G-DIAG-002-1, G-DIAG-005-1, G-DIAG-001-2. Emulator-test branch 327a3c7e (host pin: fork 74ce3c84) fully covers G-CF-002-1, G-CF-001-2, G-CF-007-1, G-CF-007-2, G-CF-008-1 and B-SESSION-005-G1 (closed-on-branch). At b23e8944 (fork a7b9c266), G-CF-011-1 has full static split assertions and G-CF-008L-1 has single-lease takeover assertions. Both stay partially-covered in (c): inspected local receipts name parent SDK revision 327a3c7e, not the reviewed head, and multi-range takeover remains untested. G-DIAG-011-1 and G-QUERY-011-1 still await passing test evidence. All branch evidence is unmerged.",
       "branch": {
         "repository": "Azure/azure-cosmos-dotnet-v3",
         "branch": "kushagrathapar-in-memory-emulator-gap-tests",
-        "commit": "327a3c7e7e1ec59030ea0a1ffa43151124c68796",
+        "commit": "b23e8944f2b036df83e8612e4be2ffb64ac2f1f5",
         "merged": false
       }
     },
     "unit": {
       "session": "kushagrathapar-dotnet-unit-gap-tests",
       "repository": "Azure/azure-cosmos-dotnet-v3",
-      "status": "A parallel SDK session writes unit tests on branch kushagrathapar-dotnet-unit-gap-tests from the first-slice ranking. The five-lane extension re-ranked the unit class globally (risk desc, severity, id); previous_ranks maps each first-slice unit gap to its rank before this revision. Branch results are recorded only after an assertion-level re-read here. At 4540869a, 16 unit gaps are fully covered (closed-on-branch) and B-SESSION-008-G1, GAP-RETRY-004-a and G-PART-013-2 are partially covered; the 87 remaining unit gaps were re-ranked contiguously.",
+      "status": "A parallel SDK session writes unit tests on branch kushagrathapar-dotnet-unit-gap-tests from the first-slice ranking. previous_ranks preserves that earlier ranking. At 4540869a, 16 unit gaps are fully covered. At 4b2aeead, G-PART-013-2 is also closed-on-branch: all copy-paste assertions are fixed, and inherited handler/exception tests corroborate the actual 410/1000 decision. B-SESSION-008-G1 and GAP-RETRY-004-a remain partial. The 86 remaining unit gaps are ranked contiguously. Local unit execution and negative controls are reported, not independently verified; no CI receipt.",
       "branch": {
         "repository": "Azure/azure-cosmos-dotnet-v3",
         "branch": "kushagrathapar-dotnet-unit-gap-tests",
         "merged": false,
-        "commit": "4540869a9a1b2c4806ab8064ab0baf79a3bc6e2a"
+        "commit": "4b2aeeadcbdabe9ff05e315eecbb8efb79923514"
       },
       "previous_ranks": {
         "B-SESSION-004-G1": 1,
@@ -525,7 +525,7 @@
         "partition split with completion",
         "pkranges read for the SDK routing-map refresh"
       ],
-      "blocked_by": "Unblocked on the emulator fork, pending test evidence: EMU-RID-METADATA-404 (8be02171), EMU-CF-304-NO-ITEM-COUNT (74ce3c84) and EMU-EMPTY-QUERY-ENGINE-CONFIG (a7b9c266) are all fixed on kushagraThapar/azure-sdk-for-rust branch kushagrathapar-emulator-rid-metadata (unmerged). Stays (c) until a .NET in-memory test passes against that host, or use the Windows emulator.",
+      "blocked_by": "Host limitations are fixed only on fork a7b9c266. The b23e8944 split test has full static assertion coverage, and a retained local TRX contains a pass, but its assigned/verified manifests record parent SDK revision 327a3c7e without a working-tree digest. Stays (c) until execution is bound to the reviewed test source; no CI receipt.",
       "alternatives": "Merge under a running processor should stay unit-only: the host renumbers document LSNs on merge (store.rs ~3470-3500), so a pre-merge lease continuation can replay or skip items on the in-memory host. FaultInjection emulator tests could inject 410/1002 but would not change topology.",
       "concept_refs": [
         "cosmosdb-design-docs:src/content/docs/12-change-feed.mdx#range-changes-and-request-boundaries",
@@ -533,12 +533,51 @@
         "cosmosdb-design-docs:src/content/docs/12-change-feed.mdx#scenario-1-duplicate-processing-after-merge",
         "cosmosdb-design-docs:src/content/docs/04-partitioning.mdx#split-semantics-in-these-terms"
       ],
-      "notes": "Gap claim that the PartitionSynchronizerCore merge path is untested is incorrect at pin 417ca338 (see the two Merge tests). CFP delivery is at-least-once; assert no loss and bounded duplicates, not exactly-once. Lease document schema (PKRange vs EPK leases) depends on whether the processor creates PKRange leases on a fresh container; check which the 2-lease assert should match.",
+      "notes": "Gap claim that the PartitionSynchronizerCore merge path is untested is incorrect at pin 417ca338 (see the two Merge tests). At b23e8944, ChangeFeedProcessorTests verifies PKRange lease tokens and all 60 delivered IDs across a real host split. The zero-duplicate assertion is scoped to an already-confirmed parent checkpoint, not an exactly-once guarantee. Concept reference 12-change-feed.mdx#continuation-and-initial-start and #evidence-limits-and-original-chapter distinguish opaque checkpoints from unverified merge claims. Merge under a running processor is not established by this test.",
       "emulator_limitations": [
         "EMU-CF-304-NO-ITEM-COUNT",
         "EMU-EMPTY-QUERY-ENGINE-CONFIG",
         "EMU-RID-METADATA-404"
-      ]
+      ],
+      "branch_evidence": {
+        "repository": "Azure/azure-cosmos-dotnet-v3",
+        "branch": "kushagrathapar-in-memory-emulator-gap-tests",
+        "commit": "b23e8944f2b036df83e8612e4be2ffb64ac2f1f5",
+        "merged": false,
+        "coverage": "partial",
+        "run_evidence": "E1 local receipt inspected, revision binding unverified: /tmp/cosmos-inmemory-items/host.trx SHA256 122afbde8ce0148263c685cc43c98e50ea2803c0fc0fe31fe28fbe26fa9f33d2 records 27/27 passed, including this test (1.0722652s, 60 deliveries, parent 0 -> children 1,2). verified-scenarios.json SHA256 59d4c8ad1aaf5d9f0514e3e6cd66195139a8c9e6d87831ede0abb46afeb55941 records Release/net6.0, host a7b9c26637e06b41fd16c22aead7ce646e8c489a and SDK 327a3c7e7e1ec59030ea0a1ffa43151124c68796, not b23e8944. No source/dirty-tree digest or CI receipt; not rerun here. Five Debug and five preview Release repetitions and the no-split mutation are report-only.",
+        "reported_by": "SDK emulator-test session, relayed by coordinator; branch assertions, CI manifest and retained local TRX/manifest contents independently read by this map",
+        "remaining": "Bind a passing local receipt to b23e8944 or an attested identical test source before closed-on-branch. Static assertions cover the complete recorded split behavior. The no-split mutation has no retained receipt.",
+        "tests": [
+          {
+            "test_id": "Microsoft.Azure.Cosmos.InMemoryEmulatorTests::Microsoft.Azure.Cosmos.InMemoryEmulatorTests.ChangeFeedProcessorTests.ProcessorHandlesRealSplitWithChildLeases",
+            "file": "Microsoft.Azure.Cosmos/tests/Microsoft.Azure.Cosmos.InMemoryEmulatorTests/ChangeFeedProcessorTests.cs",
+            "line": 46,
+            "end_line": 101,
+            "kind": "inmemory-emulator",
+            "categories": [
+              "InMemoryEmulator"
+            ],
+            "evidence_level": "V2",
+            "assertion_lines": [
+              59,
+              65,
+              66,
+              67,
+              71,
+              73,
+              74,
+              78,
+              81,
+              82,
+              83,
+              87,
+              93
+            ],
+            "assertion_summary": "Writes 30 IDs, confirms the persisted parent checkpoint, performs a real split, writes 30 more, and waits for all 60 plus exactly the child lease tokens/no parent. SplitAsync verifies two distinct children against topology (EmulatorControlFixture.cs:177-202). Asserts parent 410/1002 and both children's first If-None-Match equal the checkpoint; zero duplicates after the confirmed checkpoint. Pre-split control asserts one parent lease and no Gone. Registered once in Items host ci-scenarios.json:35-38; template InMemoryEmulatorTests/Items pins fork a7b9c266. Selection is verified, CI execution is not."
+          }
+        ]
+      }
     },
     {
       "gap_id": "G-CF-001-2",
@@ -919,18 +958,52 @@
         "query over lease container (id prefix)",
         "server _ts on lease documents"
       ],
-      "blocked_by": "Unblocked on the emulator fork, pending test evidence: EMU-RID-METADATA-404 (8be02171), EMU-CF-304-NO-ITEM-COUNT (74ce3c84) and EMU-EMPTY-QUERY-ENGINE-CONFIG (a7b9c266) are all fixed on kushagraThapar/azure-sdk-for-rust branch kushagrathapar-emulator-rid-metadata (unmerged). Stays (c) until a .NET in-memory test passes against that host, or use the Windows emulator.",
+      "blocked_by": "Host limitations are fixed only on fork a7b9c266. b23e8944 tests one expired lease, not the recorded two-range/all-leases scenario. Its retained passing local receipt names parent SDK revision 327a3c7e with no working-tree digest. Stays (c) pending complete, revision-bound evidence.",
       "alternatives": "Real emulator via EmulatorTests ChangeFeed suite (pr.emulator) with the same design; unit-only coverage cannot show the etag race on a real lease store.",
       "concept_refs": [
         "cosmosdb-design-docs:src/content/docs/12-change-feed.mdx#key-classes",
         "cosmosdb-design-docs:src/content/docs/12-change-feed.mdx#scenario-5-change-feed-processor-lease-merge"
       ],
-      "notes": "Duplicate gap_id with the B-008 entry above. Expiration is judged by the acquiring instance's options against lease _ts, so the asymmetric intervals avoid needing a crash or clock control; verify the host stamps _ts on replace. Lease-store query support for the CFP query shape (id prefix) was not verified against the host. CFP guarantees at-least-once, so assert coverage, not exactly-once. Mark the new class with [TestCategory(\"InMemoryEmulator\")] and add it to ci-scenarios.json.",
+      "notes": "b23e8944 deliberately uses one lease to isolate expiration from load-balancing theft: EqualPartitionsBalancingStrategy at the SDK pin calculates target 1 and does not steal from an owner with 1 lease. The 60s-expiration control retains A; B uses 3s expiration after observed lease age >3s, takes ownership in <10s and receives all 20 new IDs. This is meaningful single-lease evidence, not the original two-range/all-leases scenario. Preserve that remaining scope rather than silently changing the proposed test. At-least-once semantics do not require exclusive delivery by B; the local receipt reports A delivered 20 and B delivered 20. Concept reference 12-change-feed.mdx#evidence-limits-and-original-chapter does not establish .NET balancing from Java snapshots.",
       "emulator_limitations": [
         "EMU-CF-304-NO-ITEM-COUNT",
         "EMU-EMPTY-QUERY-ENGINE-CONFIG",
         "EMU-RID-METADATA-404"
-      ]
+      ],
+      "branch_evidence": {
+        "repository": "Azure/azure-cosmos-dotnet-v3",
+        "branch": "kushagrathapar-in-memory-emulator-gap-tests",
+        "commit": "b23e8944f2b036df83e8612e4be2ffb64ac2f1f5",
+        "merged": false,
+        "coverage": "partial",
+        "run_evidence": "E1 local receipt inspected, revision binding unverified: /tmp/cosmos-inmemory-items/host.trx SHA256 122afbde8ce0148263c685cc43c98e50ea2803c0fc0fe31fe28fbe26fa9f33d2 records this test Passed (6.0278819s; takeover 0.4368424s; A delivered 20, B delivered 20). verified-scenarios.json SHA256 59d4c8ad1aaf5d9f0514e3e6cd66195139a8c9e6d87831ede0abb46afeb55941 records Release/net6.0, host a7b9c26637e06b41fd16c22aead7ce646e8c489a and SDK parent 327a3c7e7e1ec59030ea0a1ffa43151124c68796 without a source/dirty-tree digest. No CI receipt; not rerun here. Five Debug and five preview Release repetitions and a 2s-expiration patient-acquirer mutation are report-only.",
+        "reported_by": "SDK emulator-test session, relayed by coordinator; branch assertions, CI manifest and retained local TRX/manifest contents independently read by this map",
+        "remaining": "The original two-range/all-leases takeover and post-takeover no-loss scenario is not exercised by this single-lease test. Need revision-bound passing evidence for the reviewed source and the remaining multi-range scenario; do not infer balancing or concurrent-etag race coverage from this run. Mutation execution is report-only.",
+        "tests": [
+          {
+            "test_id": "Microsoft.Azure.Cosmos.InMemoryEmulatorTests::Microsoft.Azure.Cosmos.InMemoryEmulatorTests.ChangeFeedProcessorTests.ExpiredLeaseIsTakenOverBySecondInstance",
+            "file": "Microsoft.Azure.Cosmos/tests/Microsoft.Azure.Cosmos.InMemoryEmulatorTests/ChangeFeedProcessorTests.cs",
+            "line": 106,
+            "end_line": 163,
+            "kind": "inmemory-emulator",
+            "categories": [
+              "InMemoryEmulator"
+            ],
+            "evidence_level": "V2",
+            "assertion_lines": [
+              122,
+              124,
+              135,
+              137,
+              145,
+              147,
+              150,
+              152
+            ],
+            "assertion_summary": "One persisted lease: A owns it and delivers 10 IDs; B-patient's 60s expiration leaves A owner after 5s. Observed lease age exceeds B's 3s expiration. B becomes owner within 10s, delivers all 20 post-takeover IDs and remains owner while A is still running with long acquire/renew intervals. Does not split or test takeover across multiple ranges. Registered once in Items host ci-scenarios.json:35-38; template InMemoryEmulatorTests/Items pins fork a7b9c266. Selection is verified, CI execution is not."
+          }
+        ]
+      }
     },
     {
       "gap_id": "G-CF-007-1",
@@ -5190,7 +5263,7 @@
       "original_severity": "low",
       "status": "open",
       "closure_class": "unit",
-      "rank_in_class": 86,
+      "rank_in_class": 85,
       "risk_score": 2,
       "suspected_product_bug": false,
       "class_rationale": "Pure policy arithmetic in ResourceThrottleRetryPolicy.CheckIfRetryNeeded; no wire interaction.",
@@ -5234,7 +5307,7 @@
       "original_severity": "low",
       "status": "partially-covered",
       "closure_class": "unit",
-      "rank_in_class": 87,
+      "rank_in_class": 86,
       "risk_score": 1,
       "suspected_product_bug": false,
       "class_rationale": "Test hygiene only: behavior is asserted (V2 via helper ValidateConnectTimeoutTriggersClientRetryPolicyAsync 1811-1921) but three method names state the opposite of their expectation.",
@@ -9136,7 +9209,7 @@
       "gap_id": "G-PART-013-2",
       "behavior_id": "B-PART-013",
       "original_severity": "low",
-      "status": "partially-covered",
+      "status": "closed-on-branch",
       "existing_tests": [
         {
           "test_id": "Microsoft.Azure.Cosmos.Tests::Microsoft.Azure.Cosmos.Tests.RetryHandlerTests.InvalidPartitionExceptionRetryHandlerDoesNotRetryOn410",
@@ -9171,7 +9244,7 @@
         }
       ],
       "closure_class": "unit",
-      "class_rationale": "Test defect: copy-paste asserts re-check exceptionResult instead of messageResult.",
+      "class_rationale": "Test defect fixed on unmerged branch 4b2aeead: each ResponseMessage result is independently asserted. Inherited handler tests exercise actual 410/1000 responses (retry once then stop), matching the exception-path policy test; corrected delegation tests alone would not prove 410/1000 parity.",
       "required_host_capabilities": [],
       "suspected_product_bug": false,
       "behavior_to_assert": "ResponseMessage-based ShouldRetryAsync for 410/1000 returns the same decision as the exception path.",
@@ -9192,37 +9265,132 @@
       "concept_refs": [
         "cosmosdb-design-docs:src/content/docs/17-status-codes-and-sdk-retries.mdx#410-identify-the-policy-layer"
       ],
-      "notes": "Suspected test bug, not product bug. Unit branch 4540869a fixes InvalidPartitionRetryPolicyWithNextRetryPolicy only; three copy-paste sites remain (see branch_evidence.remaining).",
-      "rank_in_class": 85,
+      "notes": "Test defect, not product bug. 4540869a fixed InvalidPartitionRetryPolicyWithNextRetryPolicy; 4b2aeead fixes InvalidPartitionRetryPolicyWithoutNextRetryPolicy and both PartitionKeyRangeGoneRetryPolicy tests. The Gone-policy tests concern delegation/fallback, not stale-name 410/1000 parity. Actual 410/1000 decisions are corroborated separately by the inherited RetryHandlerTests and InvalidPartitionExceptionRetryPolicyTests below. No SDK code was changed by this map.",
+      "rank_in_class": null,
       "branch_evidence": {
         "repository": "Azure/azure-cosmos-dotnet-v3",
         "branch": "kushagrathapar-dotnet-unit-gap-tests",
-        "commit": "4540869a9a1b2c4806ab8064ab0baf79a3bc6e2a",
+        "commit": "4b2aeeadcbdabe9ff05e315eecbb8efb79923514",
         "merged": false,
-        "run_evidence": "E1 (reported): local runs reported by the unit-test session; not run here; no CI receipt.",
+        "run_evidence": "E1 (reported only): focused tests and negative controls passed according to the unit-test session, using .NET 9 roll-forward for net6.0. No retained execution receipt inspected and no rerun here; no CI evidence. V2 below is assertion inspection at 4b2aeead, not independent execution verification.",
         "reported_by": "SDK unit-test session (branch kushagrathapar-dotnet-unit-gap-tests), relayed by the coordinator; assertions re-read for this map at the branch commit",
-        "coverage": "partial",
+        "coverage": "full",
         "tests": [
           {
             "test_id": "Microsoft.Azure.Cosmos.Tests::Microsoft.Azure.Cosmos.Tests.PartitionKeyRangeHandlerTests.InvalidPartitionRetryPolicyWithNextRetryPolicy",
             "file": "Microsoft.Azure.Cosmos/tests/Microsoft.Azure.Cosmos.Tests/PartitionKeyRangeHandlerTests.cs",
-            "line": 694,
-            "end_line": 722,
+            "line": 696,
+            "end_line": 724,
             "kind": "unit",
             "categories": [],
             "evidence_level": "V2",
             "assertion_lines": [
-              716,
-              717,
               718,
               719,
               720,
-              721
+              721,
+              722,
+              723
             ],
-            "assertion_summary": "Fixed on the branch: the ResponseMessage path now asserts messageResult (ShouldRetry, BackoffTime) and verifies delegation once per path."
+            "assertion_summary": "Independent ResponseMessage assertions: retry, one-day delegated backoff, both next-policy overloads called once. Default ResponseMessage only; this does not exercise 410/1000."
+          },
+          {
+            "test_id": "Microsoft.Azure.Cosmos.Tests::Microsoft.Azure.Cosmos.Tests.PartitionKeyRangeHandlerTests.InvalidPartitionRetryPolicyWithoutNextRetryPolicy",
+            "file": "Microsoft.Azure.Cosmos/tests/Microsoft.Azure.Cosmos.Tests/PartitionKeyRangeHandlerTests.cs",
+            "line": 727,
+            "end_line": 740,
+            "kind": "unit",
+            "categories": [],
+            "evidence_level": "V2",
+            "assertion_lines": [
+              734,
+              735,
+              738,
+              739
+            ],
+            "assertion_summary": "Now asserts the default ResponseMessage result independently: non-null and no retry, matching the generic exception without a next policy. Fixes the remaining InvalidPartition copy-paste site."
+          },
+          {
+            "test_id": "Microsoft.Azure.Cosmos.Tests::Microsoft.Azure.Cosmos.Tests.PartitionKeyRangeHandlerTests.PartitionKeyRangeGoneRetryPolicyWithNextRetryPolicy",
+            "file": "Microsoft.Azure.Cosmos/tests/Microsoft.Azure.Cosmos.Tests/PartitionKeyRangeHandlerTests.cs",
+            "line": 603,
+            "end_line": 629,
+            "kind": "unit",
+            "categories": [],
+            "evidence_level": "V2",
+            "assertion_lines": [
+              624,
+              625,
+              626,
+              627,
+              628
+            ],
+            "assertion_summary": "Related copy-paste fix: independently asserts message retry and one-day backoff, verifies both delegation overloads once. Does not exercise a Gone response or establish 410/1000 behavior."
+          },
+          {
+            "test_id": "Microsoft.Azure.Cosmos.Tests::Microsoft.Azure.Cosmos.Tests.PartitionKeyRangeHandlerTests.PartitionKeyRangeGoneRetryPolicyWithoutNextRetryPolicy",
+            "file": "Microsoft.Azure.Cosmos/tests/Microsoft.Azure.Cosmos.Tests/PartitionKeyRangeHandlerTests.cs",
+            "line": 632,
+            "end_line": 642,
+            "kind": "unit",
+            "categories": [],
+            "evidence_level": "V2",
+            "assertion_lines": [
+              637,
+              638,
+              640,
+              641
+            ],
+            "assertion_summary": "Related copy-paste fix: retains the default ResponseMessage result instead of discarding it, asserts non-null/no retry independently of the exception result."
+          },
+          {
+            "test_id": "Microsoft.Azure.Cosmos.Tests::Microsoft.Azure.Cosmos.Tests.RetryHandlerTests.InvalidPartitionExceptionRetryHandlerRetriesOnceOn410NameCacheStaleThenSucceeds",
+            "file": "Microsoft.Azure.Cosmos/tests/Microsoft.Azure.Cosmos.Tests/RetryHandlerTests.cs",
+            "line": 644,
+            "end_line": 675,
+            "kind": "unit",
+            "categories": [],
+            "evidence_level": "V2",
+            "assertion_lines": [
+              673,
+              674
+            ],
+            "assertion_summary": "Actual 410/1000 ResponseMessage followed by success: asserts OK and exactly [false,true] ForceNameCacheRefresh observations, establishing one stale-name retry. Inherited from 4540869a and re-read at 4b2aeead."
+          },
+          {
+            "test_id": "Microsoft.Azure.Cosmos.Tests::Microsoft.Azure.Cosmos.Tests.RetryHandlerTests.InvalidPartitionExceptionRetryHandlerDoesNotRetrySecond410NameCacheStale",
+            "file": "Microsoft.Azure.Cosmos/tests/Microsoft.Azure.Cosmos.Tests/RetryHandlerTests.cs",
+            "line": 678,
+            "end_line": 707,
+            "kind": "unit",
+            "categories": [],
+            "evidence_level": "V2",
+            "assertion_lines": [
+              704,
+              705,
+              706
+            ],
+            "assertion_summary": "Repeated actual 410/1000 responses: exactly two calls and final Gone/NameCacheIsStale, proving the second response is not retried. Inherited from 4540869a."
+          },
+          {
+            "test_id": "Microsoft.Azure.Cosmos.Tests::Microsoft.Azure.Cosmos.Tests.InvalidPartitionExceptionRetryPolicyTests.TwoConsecutive410_1000_RetryOnceThenStop",
+            "file": "Microsoft.Azure.Cosmos/tests/Microsoft.Azure.Cosmos.Tests/InvalidPartitionExceptionRetryPolicyTests.cs",
+            "line": 19,
+            "end_line": 35,
+            "kind": "unit",
+            "categories": [],
+            "evidence_level": "V2",
+            "assertion_lines": [
+              26,
+              27,
+              28,
+              29,
+              30,
+              34
+            ],
+            "assertion_summary": "Exception-path comparator: first InvalidPartitionException retries with zero backoff, refresh flag and cleared hints; second does not retry. Together with handler response tests, establishes the recorded 410/1000 retry/no-retry decision parity, not a direct comparison of both overloads' BackoffTime."
           }
-        ],
-        "remaining": "Remaining copy-paste sites in PartitionKeyRangeHandlerTests.cs at 4540869a: InvalidPartitionRetryPolicyWithoutNextRetryPolicy lines 736-737 (assigns messageResult, asserts exceptionResult); PartitionKeyRangeGoneRetryPolicyWithNextRetryPolicy lines 624-626 (same pattern); PartitionKeyRangeGoneRetryPolicyWithoutNextRetryPolicy lines 637-639 (discards the ResponseMessage result, then re-asserts exceptionResult). Only the first is in this gap's scope (InvalidPartitionExceptionRetryPolicy, 410/1000); the two PartitionKeyRangeGoneRetryPolicy (410/1002) sites leave that policy's ResponseMessage path unverified too. The SDK is read-only here, so the fix is routed to the unit-test session."
+        ]
       }
     },
     {
@@ -10439,10 +10607,10 @@
     },
     {
       "branch": "kushagrathapar-dotnet-unit-gap-tests",
-      "commit": "4540869a9a1b2c4806ab8064ab0baf79a3bc6e2a",
+      "commit": "4b2aeeadcbdabe9ff05e315eecbb8efb79923514",
       "test": "PartitionKeyRangeHandlerTests copy-paste (asserting exceptionResult on the message path)",
-      "fix": "Fixed in InvalidPartitionRetryPolicyWithNextRetryPolicy only. Remaining copy-paste sites in PartitionKeyRangeHandlerTests.cs at 4540869a: InvalidPartitionRetryPolicyWithoutNextRetryPolicy lines 736-737 (assigns messageResult, asserts exceptionResult); PartitionKeyRangeGoneRetryPolicyWithNextRetryPolicy lines 624-626 (same pattern); PartitionKeyRangeGoneRetryPolicyWithoutNextRetryPolicy lines 637-639 (discards the ResponseMessage result, then re-asserts exceptionResult). Not fixed by this map (SDK read-only); routed to the unit-test session.",
-      "complete": false
+      "fix": "4540869a fixed InvalidPartitionRetryPolicyWithNextRetryPolicy; 4b2aeeadcbdabe9ff05e315eecbb8efb79923514 fixes the remaining three sites: InvalidPartitionRetryPolicyWithoutNextRetryPolicy and both PartitionKeyRangeGoneRetryPolicy tests now assert messageResult, with both next-policy overloads verified once where applicable. Inspected at 4b2aeead. Local focused runs and negative controls are reported only (.NET 9 roll-forward for net6.0), not independently verified.",
+      "complete": true
     }
   ]
 }

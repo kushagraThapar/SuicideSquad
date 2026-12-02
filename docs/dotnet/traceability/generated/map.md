@@ -430,7 +430,7 @@ Components: `core.changefeed-processor`. Best evidence: **E1**. Concepts: none
 | `Microsoft.Azure.Cosmos.ChangeFeed.Tests.DocumentServiceLeaseManagerCosmosTests.AcquireCompletes` (DocumentServiceLeaseManagerCosmosTests.cs:40) | V1 | Mock lease updater: the update delegate sets Owner to this host and the returned lease owner is asserted (79). Does not exercise ETag conflicts. | Microsoft.Azure.Cosmos.Tests, Microsoft.Azure.Cosmos.Tests Coverage, Preview Tests Release (PREVIEW Microsoft.Azure.Cosmos.Tests) |
 
 Gaps:
-- **G-CF-008L-1** (medium; real-emulator-or-live; risk 7; in-memory blocked by EMU-CF-304-NO-ITEM-COUNT, EMU-EMPTY-QUERY-ENGINE-CONFIG, EMU-RID-METADATA-404): No PR test read runs two processor instances against one lease container and asserts an expired lease is taken over and processing continues without loss.
+- **G-CF-008L-1** (medium; real-emulator-or-live; risk 7; partial on unmerged SDK branch `kushagrathapar-in-memory-emulator-gap-tests` @b23e8944; in-memory blocked by EMU-CF-304-NO-ITEM-COUNT, EMU-EMPTY-QUERY-ENGINE-CONFIG, EMU-RID-METADATA-404): No PR test read runs two processor instances against one lease container and asserts an expired lease is taken over and processing continues without loss.
 
 ### B-CHANGEFEED-009: Losing a lease on renew stops processing that lease and closes the observer with LeaseLost
 
@@ -488,7 +488,7 @@ Components: `core.changefeed-processor`, `core.partitioning`. Best evidence: **E
 | `Microsoft.Azure.Cosmos.ChangeFeed.Tests.PartitionControllerSplitTests.Controller_ShouldKeepParentLease_IfSplitThrows` (PartitionControllerSplitTests.cs:122) | E1 | Mocks: synchronizer throws; verifies the parent lease is never deleted (143). | Microsoft.Azure.Cosmos.Tests, Microsoft.Azure.Cosmos.Tests Coverage, Preview Tests Release (PREVIEW Microsoft.Azure.Cosmos.Tests) |
 
 Gaps:
-- **G-CF-011-1** (high; real-emulator-or-live; risk 9; in-memory blocked by EMU-CF-304-NO-ITEM-COUNT, EMU-EMPTY-QUERY-ENGINE-CONFIG, EMU-RID-METADATA-404): All processor split tests read are mock-based. No PR test runs a processor across a real split or merge, and the merge path in PartitionSynchronizerCore (reusing the parent feed range with the last continuation) was not exercised by any test read.
+- **G-CF-011-1** (high; real-emulator-or-live; risk 9; partial on unmerged SDK branch `kushagrathapar-in-memory-emulator-gap-tests` @b23e8944; in-memory blocked by EMU-CF-304-NO-ITEM-COUNT, EMU-EMPTY-QUERY-ENGINE-CONFIG, EMU-RID-METADATA-404): All processor split tests read are mock-based. No PR test runs a processor across a real split or merge, and the merge path in PartitionSynchronizerCore (reusing the parent feed range with the last continuation) was not exercised by any test read.
 
 ### B-CHANGEFEED-012: Estimator lag is the LSN difference per lease, with a sentinel of 1 for unknown positions
 
@@ -1322,7 +1322,7 @@ Components: `core.metadata-caches`. Best evidence: **V1**. Concepts: cosmosdb-de
 
 Gaps:
 - **G-PART-013-1** (high; unit; risk 7; full on unmerged SDK branch `kushagrathapar-dotnet-unit-gap-tests` @4540869a): No test asserts the one-shot contract: first 410/1000 sets ForceNameCacheRefresh and clears routing hints, second 410/1000 returns NoRetry.
-- **G-PART-013-2** (low; unit #85; risk 2; partial on unmerged SDK branch `kushagrathapar-dotnet-unit-gap-tests` @4540869a): PartitionKeyRangeHandlerTests.InvalidPartitionRetryPolicyWith(out)NextRetryPolicy re-assert exceptionResult instead of messageResult, so the ResponseMessage path is unverified.
+- **G-PART-013-2** (low; unit; risk 2; full on unmerged SDK branch `kushagrathapar-dotnet-unit-gap-tests` @4b2aeead): PartitionKeyRangeHandlerTests.InvalidPartitionRetryPolicyWith(out)NextRetryPolicy re-assert exceptionResult instead of messageResult, so the ResponseMessage path is unverified.
 
 ### B-PART-014: 400/1001 PartitionKeyMismatch: SDK-extracted key triggers one collection-cache refresh and re-extraction; caller-supplied key is not retried
 
@@ -1570,7 +1570,7 @@ Components: `core.retry-policies`, `core.handler-pipeline`. Best evidence: **E1*
 
 Gaps:
 - **GAP-RETRY-001-a** (medium; unit; risk 4; full on unmerged SDK branch `kushagrathapar-dotnet-unit-gap-tests` @4540869a): No test drives a normal (non-DTX) document 429 through ClientRetryPolicy/RetryHandler with configured MaxRetryAttemptsOnRateLimitedRequests/MaxRetryWaitTimeOnRateLimitedRequests and asserts the cap; options->RetryOptions mapping is not asserted end to end.
-- **GAP-RETRY-001-b** (low; unit #86; risk 2): Backoff factor >1 and the cumulative-delay boundary (equal to cap) are not asserted.
+- **GAP-RETRY-001-b** (low; unit #85; risk 2): Backoff factor >1 and the cumulative-delay boundary (equal to cap) are not asserted.
 
 ### B-005: 408 with substatus 21013 (write barrier throttled) is not retried and does not fail over the partition; generic 408 marks the partition but is not retried by ClientRetryPolicy
 
@@ -1603,7 +1603,7 @@ Components: `core.retry-policies`, `core.regional-routing`. Best evidence: **E1*
 
 Gaps:
 - **GAP-RETRY-002-a** (medium; unit #40; risk 5; in-memory blocked by EMU-NO-FAILOVER): 500-on-read and 410/1022 positive retry paths only covered by the negative single-region test.
-- **GAP-RETRY-002-b** (low; unit #87; risk 1; in-memory blocked by EMU-GATEWAY-ONLY): Several ClientRetryPolicy_NoRetry_* tests assert a retry; misleading names hide intent.
+- **GAP-RETRY-002-b** (low; unit #86; risk 1; in-memory blocked by EMU-GATEWAY-ONLY): Several ClientRetryPolicy_NoRetry_* tests assert a retry; misleading names hide intent.
 
 ### B-RETRY-003: 429/3092 on a multi-master write is treated as 503 and retried in the next region
 
@@ -2000,6 +2000,7 @@ Gaps:
 | unit | - | G-OPTIONS-006-01 | B-OPTIONS-006 | closed-on-branch | 7 | `HandlerTests.RequestConsistencyLevelOverridesNonNullClientConsistencyLevel` | - |
 | unit | - | G-OPTIONS-006-02 | B-OPTIONS-006 | closed-on-branch | 6 | `HandlerTests.InvalidRequestConsistencyOverrideThrowsBeforeDispatch` | - |
 | unit | - | G-PART-013-1 | B-PART-013 | closed-on-branch | 7 | `InvalidPartitionExceptionRetryPolicyTests.TwoConsecutive410_1000_RetryOnceThenStop` | - |
+| unit | - | G-PART-013-2 | B-PART-013 | closed-on-branch | 2 | `PartitionKeyRangeHandlerTests.InvalidPartitionRetryPolicyWithNextRetryPolicy (fix asserts)` | - |
 | unit | - | G-QUERY-003-1 | B-QUERY-003 | closed-on-branch | 8 | `ParallelCrossPartitionQueryPipelineStageTests.TestDrainWithStateSplitsAndMerge_ExactIdSet` | - |
 | unit | - | G-QUERY-004-1 | B-QUERY-004 | closed-on-branch | 8 | `OrderByCrossPartitionQueryPipelineStageTests.TestDrainWithStateSplitsAndMerge_OrderAndExactSet` | - |
 | unit | - | GAP-AVAIL-002-a | B-AVAIL-002 | closed-on-branch | 6 | `AvailabilityStrategyUnitTests.ShouldHedge_Writes_OnlyWithMultiWriteAndFlag` | - |
@@ -2088,9 +2089,8 @@ Gaps:
 | unit | 82 | G-OPTIONS-005-01 | B-OPTIONS-005 | partially-covered | 2 | `CosmosClientOptionsUnitTests.BuilderSettingsReachLiveDocumentClientConnectionPolicy` | - |
 | unit | 83 | G-OPTIONS-008-01 | B-OPTIONS-008 | partially-covered | 2 | `CosmosClientOptionsUnitTests.GatewayModeMaxConnectionLimitRejectsNonPositive` | - |
 | unit | 84 | G-OPTIONS-009-03 | B-OPTIONS-009 | partially-covered | 2 | `ConfigurationManagerTests.GetMaxOperationsInDirectModeBatchRequest_RangeValidated` | - |
-| unit | 85 | G-PART-013-2 | B-PART-013 | partially-covered | 2 | `PartitionKeyRangeHandlerTests.InvalidPartitionRetryPolicyWithNextRetryPolicy (fix asserts)` | - |
-| unit | 86 | GAP-RETRY-001-b | B-RETRY-001 | open | 2 | `ResourceThrottleRetryPolicyTests.BackoffFactorAndCumulativeBoundary` | - |
-| unit | 87 | GAP-RETRY-002-b | B-RETRY-002 | partially-covered | 1 | `ClientRetryPolicyTests.ClientRetryPolicy_Retry_SingleMaster_Read_NoPreferredLocationsAsync (rename of 3 tests)` | - |
+| unit | 85 | GAP-RETRY-001-b | B-RETRY-001 | open | 2 | `ResourceThrottleRetryPolicyTests.BackoffFactorAndCumulativeBoundary` | - |
+| unit | 86 | GAP-RETRY-002-b | B-RETRY-002 | partially-covered | 1 | `ClientRetryPolicyTests.ClientRetryPolicy_Retry_SingleMaster_Read_NoPreferredLocationsAsync (rename of 3 tests)` | - |
 | real-emulator-or-live | - | G-BATCH-006-2 | B-BATCH-006 | open | 4 | `BulkTests.BulkCreatesAcrossPartitionsSucceed` | - |
 | real-emulator-or-live | - | G-BATCH-007-1 | B-BATCH-007 | partially-covered | 4 | `CosmosItemBulkTests.BulkUnderThrottlingCompletesWithRetries` | - |
 | real-emulator-or-live | - | G-BATCH-008-3 | B-BATCH-008 | open | 6 | `FaultInjectionBulkTests.BulkSurvivesPartitionKeyRangeGone` | - |
@@ -2139,6 +2139,8 @@ Not coverage at the pin. Run evidence is as reported; re-read the assertions whe
 | G-CF-007-1 | closed-on-branch | full | `ChangeFeedContinuationTests.NotModifiedCarriesResumableContinuation` (V2) | - |
 | G-CF-007-2 | closed-on-branch | full | `ChangeFeedContinuationTests.BeginningDrainOverSplitContainerEndsInNotModifiedCoveringEveryRange` (V2) | - |
 | G-CF-008-1 | closed-on-branch | full | `ChangeFeedContinuationTests.ResumeFromNotModifiedOverSplitContainerReturnsExactlyNewIds` (V2) | - |
+| G-CF-008L-1 | partially-covered | partial | `ChangeFeedProcessorTests.ExpiredLeaseIsTakenOverBySecondInstance` (V2) | The original two-range/all-leases takeover and post-takeover no-loss scenario is not exercised by this single-lease test. Need revision-bound passing evidence for the reviewed source and the remaining multi-range scenario; do not infer balancing or concurrent-etag race coverage from this run. Mutation execution is report-only. |
+| G-CF-011-1 | partially-covered | partial | `ChangeFeedProcessorTests.ProcessorHandlesRealSplitWithChildLeases` (V2) | Bind a passing local receipt to b23e8944 or an attested identical test source before closed-on-branch. Static assertions cover the complete recorded split behavior. The no-split mutation has no retained receipt. |
 | G-DIAG-009-1 | closed-on-branch | full | `OpenTelemetryRecorderTests.QueryTextMode_ControlsDbQueryTextOnOperationActivity` (V2) | - |
 | G-DIRECT-001-1 | closed-on-branch | full | `TrasnportClientTests.SentWriteTimeout_MapsTo408_NotGone` (V2)<br>`TrasnportClientTests.UnsentWriteNonTimeoutFailure_MapsToGone_SentNonTimeoutMapsTo503` (V2) | - |
 | G-DIRECT-005-1 | closed-on-branch | full | `DirectStoreReaderTests.ReadMultipleReplica_QuorumShortfall_ForcesAddressRefreshSecondPass` (V2) | - |
@@ -2146,7 +2148,7 @@ Not coverage at the pin. Run evidence is as reported; re-read the assertions whe
 | G-OPTIONS-006-01 | closed-on-branch | full | `HandlerTests.RequestConsistencyLevelOverridesNonNullClientConsistencyLevel` (V2) | - |
 | G-OPTIONS-006-02 | closed-on-branch | full | `ConsistencyOverrideTests.ConsistencyOverrideIsValidatedAgainstAccount` (V2) | - |
 | G-PART-013-1 | closed-on-branch | full | `InvalidPartitionExceptionRetryPolicyTests.TwoConsecutive410_1000_RetryOnceThenStop` (V2)<br>`InvalidPartitionExceptionRetryPolicyTests.GoneWithOtherSubStatus_IsNotHandledAndLeavesRoutingHints` (V2) | - |
-| G-PART-013-2 | partially-covered | partial | `PartitionKeyRangeHandlerTests.InvalidPartitionRetryPolicyWithNextRetryPolicy` (V2) | Remaining copy-paste sites in PartitionKeyRangeHandlerTests.cs at 4540869a: InvalidPartitionRetryPolicyWithoutNextRetryPolicy lines 736-737 (assigns messageResult, asserts exceptionResult); PartitionKeyRangeGoneRetryPolicyWithNextRetryPolicy lines 624-626 (same pattern); PartitionKeyRangeGoneRetryPolicyWithoutNextRetryPolicy lines 637-639 (discards the ResponseMessage result, then re-asserts exceptionResult). Only the first is in this gap's scope (InvalidPartitionExceptionRetryPolicy, 410/1000); the two PartitionKeyRangeGoneRetryPolicy (410/1002) sites leave that policy's ResponseMessage path unverified too. The SDK is read-only here, so the fix is routed to the unit-test session. |
+| G-PART-013-2 | closed-on-branch | full | `PartitionKeyRangeHandlerTests.InvalidPartitionRetryPolicyWithNextRetryPolicy` (V2)<br>`PartitionKeyRangeHandlerTests.InvalidPartitionRetryPolicyWithoutNextRetryPolicy` (V2)<br>`PartitionKeyRangeHandlerTests.PartitionKeyRangeGoneRetryPolicyWithNextRetryPolicy` (V2)<br>`PartitionKeyRangeHandlerTests.PartitionKeyRangeGoneRetryPolicyWithoutNextRetryPolicy` (V2)<br>`RetryHandlerTests.InvalidPartitionExceptionRetryHandlerRetriesOnceOn410NameCacheStaleThenSucceeds` (V2)<br>`RetryHandlerTests.InvalidPartitionExceptionRetryHandlerDoesNotRetrySecond410NameCacheStale` (V2)<br>`InvalidPartitionExceptionRetryPolicyTests.TwoConsecutive410_1000_RetryOnceThenStop` (V2) | - |
 | G-QUERY-003-1 | closed-on-branch | full | `ParallelCrossPartitionQueryPipelineStageTests.TestDrainWithStateSplitsAndMergeAsync` (V2) | - |
 | G-QUERY-004-1 | closed-on-branch | full | `OrderByCrossPartitionQueryPipelineStageTests.TestDrainWithStateSplitsAndMergeAsync` (V2) | - |
 | GAP-AVAIL-002-a | closed-on-branch | full | `AvailabilityStrategyUnitTests.ShouldHedge_DocumentWrites_RequireMultiWriteAccountAndFlag` (V2)<br>`AvailabilityStrategyUnitTests.ShouldHedge_NonDocumentResourceTypes_NeverHedge` (V2)<br>`AvailabilityStrategyUnitTests.ExecuteAvailabilityStrategy_NonHedgedWrites_InvokeSenderExactlyOnce` (V2) | - |
