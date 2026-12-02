@@ -1,0 +1,2540 @@
+{
+  "schema_version": "0.1.0",
+  "kind": "dotnet-traceability-test-status",
+  "sdk_commit": "5e78c41197e04597945276e40c49db7559146068",
+  "generator": "tools/dotnet-traceability/generate.py test-status",
+  "status_meaning": {
+    "Flaky": "Declared flaky. PR unit job ReleaseArguments do not exclude it; dedicated Flaky jobs also run it.",
+    "Quarantine": "Excluded from every modelled PR job by ReleaseArguments (TestCategory!=Quarantine).",
+    "Ignore": "Excluded from every modelled PR job by ReleaseArguments (TestCategory!=Ignore).",
+    "LongRunning": "Excluded by most PR job filters.",
+    "IgnoreAttribute": "Has [Ignore]; MSTest skips it in every job.",
+    "NoPrJobSelects": "Not ignored, yet no modelled PR job's project, filter and compile symbols select it. It may run only in release/nightly pipelines, which are not modelled, or nowhere."
+  },
+  "evidence_note": "Statuses come from source attributes and declared PR filters only. Observed flakiness (pass/fail history) is not recorded here; that needs CI run data.",
+  "counts": {
+    "Flaky": 7,
+    "Ignore": 3,
+    "IgnoreAttribute": 85,
+    "LongRunning": 13,
+    "NoPrJobSelects": 118,
+    "Quarantine": 42
+  },
+  "entries": [
+    {
+      "test_id": "Microsoft.Azure.Cosmos.Encryption.EmulatorTests::Microsoft.Azure.Cosmos.Encryption.EmulatorTests.MdeEncryptionTests.EncryptionChangeFeedDecryptionSuccessful",
+      "file": "Microsoft.Azure.Cosmos.Encryption/tests/EmulatorTests/MdeEncryptionTests.cs",
+      "line": 946,
+      "statuses": [
+        "IgnoreAttribute"
+      ],
+      "categories": [],
+      "selected_by": {}
+    },
+    {
+      "test_id": "FaultInjectionTests::Microsoft.Azure.Cosmos.FaultInjection.Tests.FaultInjectorUnitTests.FaultInjector_NullRules_Throws",
+      "file": "Microsoft.Azure.Cosmos/FaultInjection/tests/FaultInjectionBuilderValidationTests.cs",
+      "line": 855,
+      "statuses": [
+        "NoPrJobSelects"
+      ],
+      "categories": [],
+      "selected_by": {}
+    },
+    {
+      "test_id": "FaultInjectionTests::Microsoft.Azure.Cosmos.FaultInjection.Tests.FaultInjectorUnitTests.FaultInjector_EmptyRules_Succeeds",
+      "file": "Microsoft.Azure.Cosmos/FaultInjection/tests/FaultInjectionBuilderValidationTests.cs",
+      "line": 872,
+      "statuses": [
+        "NoPrJobSelects"
+      ],
+      "categories": [],
+      "selected_by": {}
+    },
+    {
+      "test_id": "FaultInjectionTests::Microsoft.Azure.Cosmos.FaultInjection.Tests.FaultInjectorUnitTests.FaultInjector_GetApplicationContext_BeforeInit_ReturnsNull",
+      "file": "Microsoft.Azure.Cosmos/FaultInjection/tests/FaultInjectionBuilderValidationTests.cs",
+      "line": 881,
+      "statuses": [
+        "NoPrJobSelects"
+      ],
+      "categories": [],
+      "selected_by": {}
+    },
+    {
+      "test_id": "FaultInjectionTests::Microsoft.Azure.Cosmos.FaultInjection.Tests.FaultInjectorUnitTests.FaultInjector_GetRuleId_UnknownActivity_ReturnsNull",
+      "file": "Microsoft.Azure.Cosmos/FaultInjection/tests/FaultInjectionBuilderValidationTests.cs",
+      "line": 890,
+      "statuses": [
+        "NoPrJobSelects"
+      ],
+      "categories": [],
+      "selected_by": {}
+    },
+    {
+      "test_id": "FaultInjectionTests::Microsoft.Azure.Cosmos.FaultInjection.Tests.FaultInjectorUnitTests.FaultInjector_GetClientOptions_SetsFactory",
+      "file": "Microsoft.Azure.Cosmos/FaultInjection/tests/FaultInjectionBuilderValidationTests.cs",
+      "line": 899,
+      "statuses": [
+        "NoPrJobSelects"
+      ],
+      "categories": [],
+      "selected_by": {}
+    },
+    {
+      "test_id": "FaultInjectionTests::Microsoft.Azure.Cosmos.FaultInjection.Tests.FaultInjectionApplicationContextUnitTests.ApplicationContext_AddAndGetByRuleId",
+      "file": "Microsoft.Azure.Cosmos/FaultInjection/tests/FaultInjectionBuilderValidationTests.cs",
+      "line": 917,
+      "statuses": [
+        "NoPrJobSelects"
+      ],
+      "categories": [],
+      "selected_by": {}
+    },
+    {
+      "test_id": "FaultInjectionTests::Microsoft.Azure.Cosmos.FaultInjection.Tests.FaultInjectionApplicationContextUnitTests.ApplicationContext_GetByActivityId",
+      "file": "Microsoft.Azure.Cosmos/FaultInjection/tests/FaultInjectionBuilderValidationTests.cs",
+      "line": 933,
+      "statuses": [
+        "NoPrJobSelects"
+      ],
+      "categories": [],
+      "selected_by": {}
+    },
+    {
+      "test_id": "FaultInjectionTests::Microsoft.Azure.Cosmos.FaultInjection.Tests.FaultInjectionApplicationContextUnitTests.ApplicationContext_NonExistentRuleId_ReturnsFalse",
+      "file": "Microsoft.Azure.Cosmos/FaultInjection/tests/FaultInjectionBuilderValidationTests.cs",
+      "line": 948,
+      "statuses": [
+        "NoPrJobSelects"
+      ],
+      "categories": [],
+      "selected_by": {}
+    },
+    {
+      "test_id": "FaultInjectionTests::Microsoft.Azure.Cosmos.FaultInjection.Tests.FaultInjectionApplicationContextUnitTests.ApplicationContext_NonExistentActivityId_ReturnsFalse",
+      "file": "Microsoft.Azure.Cosmos/FaultInjection/tests/FaultInjectionBuilderValidationTests.cs",
+      "line": 959,
+      "statuses": [
+        "NoPrJobSelects"
+      ],
+      "categories": [],
+      "selected_by": {}
+    },
+    {
+      "test_id": "FaultInjectionTests::Microsoft.Azure.Cosmos.FaultInjection.Tests.FaultInjectionApplicationContextUnitTests.ApplicationContext_MultipleExecutionsSameRuleId",
+      "file": "Microsoft.Azure.Cosmos/FaultInjection/tests/FaultInjectionBuilderValidationTests.cs",
+      "line": 971,
+      "statuses": [
+        "NoPrJobSelects"
+      ],
+      "categories": [],
+      "selected_by": {}
+    },
+    {
+      "test_id": "FaultInjectionTests::Microsoft.Azure.Cosmos.FaultInjection.Tests.FaultInjectionApplicationContextUnitTests.ApplicationContext_GetAllRuleExecutions",
+      "file": "Microsoft.Azure.Cosmos/FaultInjection/tests/FaultInjectionBuilderValidationTests.cs",
+      "line": 988,
+      "statuses": [
+        "NoPrJobSelects"
+      ],
+      "categories": [],
+      "selected_by": {}
+    },
+    {
+      "test_id": "FaultInjectionTests::Microsoft.Azure.Cosmos.FaultInjection.Tests.FaultInjectionApplicationContextUnitTests.ApplicationContext_ConcurrentAddRuleExecution",
+      "file": "Microsoft.Azure.Cosmos/FaultInjection/tests/FaultInjectionBuilderValidationTests.cs",
+      "line": 1001,
+      "statuses": [
+        "NoPrJobSelects"
+      ],
+      "categories": [],
+      "selected_by": {}
+    },
+    {
+      "test_id": "FaultInjectionTests::Microsoft.Azure.Cosmos.FaultInjection.Tests.FaultInjectionRuleLifecycleTests.Rule_EnableDisableToggle",
+      "file": "Microsoft.Azure.Cosmos/FaultInjection/tests/FaultInjectionBuilderValidationTests.cs",
+      "line": 1036,
+      "statuses": [
+        "NoPrJobSelects"
+      ],
+      "categories": [],
+      "selected_by": {}
+    },
+    {
+      "test_id": "FaultInjectionTests::Microsoft.Azure.Cosmos.FaultInjection.Tests.FaultInjectionRuleLifecycleTests.Rule_HitCount_Uninitialized_ReturnsZero",
+      "file": "Microsoft.Azure.Cosmos/FaultInjection/tests/FaultInjectionBuilderValidationTests.cs",
+      "line": 1070,
+      "statuses": [
+        "NoPrJobSelects"
+      ],
+      "categories": [],
+      "selected_by": {}
+    },
+    {
+      "test_id": "FaultInjectionTests::Microsoft.Azure.Cosmos.FaultInjection.Tests.FaultInjectionRuleLifecycleTests.Rule_DefaultCondition_AllOperationTypes",
+      "file": "Microsoft.Azure.Cosmos/FaultInjection/tests/FaultInjectionBuilderValidationTests.cs",
+      "line": 1086,
+      "statuses": [
+        "NoPrJobSelects"
+      ],
+      "categories": [],
+      "selected_by": {}
+    },
+    {
+      "test_id": "FaultInjectionTests::Microsoft.Azure.Cosmos.FaultInjection.Tests.FaultInjectionRuleLifecycleTests.Rule_AllOperationTypes",
+      "file": "Microsoft.Azure.Cosmos/FaultInjection/tests/FaultInjectionBuilderValidationTests.cs",
+      "line": 1097,
+      "statuses": [
+        "NoPrJobSelects"
+      ],
+      "categories": [],
+      "selected_by": {}
+    },
+    {
+      "test_id": "FaultInjectionTests::Microsoft.Azure.Cosmos.FaultInjection.Tests.FaultInjectionRuleLifecycleTests.Rule_ToString",
+      "file": "Microsoft.Azure.Cosmos/FaultInjection/tests/FaultInjectionBuilderValidationTests.cs",
+      "line": 1126,
+      "statuses": [
+        "NoPrJobSelects"
+      ],
+      "categories": [],
+      "selected_by": {}
+    },
+    {
+      "test_id": "FaultInjectionTests::Microsoft.Azure.Cosmos.FaultInjection.Tests.FaultInjectionRuleLifecycleTests.Endpoint_ToString",
+      "file": "Microsoft.Azure.Cosmos/FaultInjection/tests/FaultInjectionBuilderValidationTests.cs",
+      "line": 1152,
+      "statuses": [
+        "NoPrJobSelects"
+      ],
+      "categories": [],
+      "selected_by": {}
+    },
+    {
+      "test_id": "FaultInjectionTests::Microsoft.Azure.Cosmos.FaultInjection.Tests.FaultInjectionDirectModeTests.FaultInjectionServerErrorRule_OperationTypeTest",
+      "file": "Microsoft.Azure.Cosmos/FaultInjection/tests/FaultInjectionDirectModeTests.cs",
+      "line": 96,
+      "statuses": [
+        "NoPrJobSelects"
+      ],
+      "categories": [],
+      "selected_by": {}
+    },
+    {
+      "test_id": "FaultInjectionTests::Microsoft.Azure.Cosmos.FaultInjection.Tests.FaultInjectionDirectModeTests.FaultInjectionServerErrorRule_OperationTypeAddressTest",
+      "file": "Microsoft.Azure.Cosmos/FaultInjection/tests/FaultInjectionDirectModeTests.cs",
+      "line": 242,
+      "statuses": [
+        "NoPrJobSelects"
+      ],
+      "categories": [],
+      "selected_by": {}
+    },
+    {
+      "test_id": "FaultInjectionTests::Microsoft.Azure.Cosmos.FaultInjection.Tests.FaultInjectionDirectModeTests.FaultInjectionServerErrorRule_RegionTest",
+      "file": "Microsoft.Azure.Cosmos/FaultInjection/tests/FaultInjectionDirectModeTests.cs",
+      "line": 399,
+      "statuses": [
+        "NoPrJobSelects"
+      ],
+      "categories": [],
+      "selected_by": {}
+    },
+    {
+      "test_id": "FaultInjectionTests::Microsoft.Azure.Cosmos.FaultInjection.Tests.FaultInjectionDirectModeTests.FaultInjectionServerErrorRule_PartitionTest",
+      "file": "Microsoft.Azure.Cosmos/FaultInjection/tests/FaultInjectionDirectModeTests.cs",
+      "line": 515,
+      "statuses": [
+        "NoPrJobSelects"
+      ],
+      "categories": [],
+      "selected_by": {}
+    },
+    {
+      "test_id": "FaultInjectionTests::Microsoft.Azure.Cosmos.FaultInjection.Tests.FaultInjectionDirectModeTests.FaultInjectionServerErrorRule_ServerSendDelay",
+      "file": "Microsoft.Azure.Cosmos/FaultInjection/tests/FaultInjectionDirectModeTests.cs",
+      "line": 610,
+      "statuses": [
+        "NoPrJobSelects"
+      ],
+      "categories": [],
+      "selected_by": {}
+    },
+    {
+      "test_id": "FaultInjectionTests::Microsoft.Azure.Cosmos.FaultInjection.Tests.FaultInjectionDirectModeTests.FaultInjectionServerErrorRule_ServerResponseDelay",
+      "file": "Microsoft.Azure.Cosmos/FaultInjection/tests/FaultInjectionDirectModeTests.cs",
+      "line": 703,
+      "statuses": [
+        "NoPrJobSelects"
+      ],
+      "categories": [],
+      "selected_by": {}
+    },
+    {
+      "test_id": "FaultInjectionTests::Microsoft.Azure.Cosmos.FaultInjection.Tests.FaultInjectionDirectModeTests.FaultInjectionServerErrorRule_ServerTimeout",
+      "file": "Microsoft.Azure.Cosmos/FaultInjection/tests/FaultInjectionDirectModeTests.cs",
+      "line": 802,
+      "statuses": [
+        "NoPrJobSelects"
+      ],
+      "categories": [],
+      "selected_by": {}
+    },
+    {
+      "test_id": "FaultInjectionTests::Microsoft.Azure.Cosmos.FaultInjection.Tests.FaultInjectionDirectModeTests.FaultInjectionServerErrorRule_ConnecitonTimeout",
+      "file": "Microsoft.Azure.Cosmos/FaultInjection/tests/FaultInjectionDirectModeTests.cs",
+      "line": 869,
+      "statuses": [
+        "NoPrJobSelects"
+      ],
+      "categories": [],
+      "selected_by": {}
+    },
+    {
+      "test_id": "FaultInjectionTests::Microsoft.Azure.Cosmos.FaultInjection.Tests.FaultInjectionDirectModeTests.FaultInjectionServerErrorRule_ConnecitonDelay",
+      "file": "Microsoft.Azure.Cosmos/FaultInjection/tests/FaultInjectionDirectModeTests.cs",
+      "line": 949,
+      "statuses": [
+        "NoPrJobSelects"
+      ],
+      "categories": [],
+      "selected_by": {}
+    },
+    {
+      "test_id": "FaultInjectionTests::Microsoft.Azure.Cosmos.FaultInjection.Tests.FaultInjectionDirectModeTests.FaultInjectionServerErrorRule_ServerErrorResponseTest",
+      "file": "Microsoft.Azure.Cosmos/FaultInjection/tests/FaultInjectionDirectModeTests.cs",
+      "line": 1034,
+      "statuses": [
+        "NoPrJobSelects"
+      ],
+      "categories": [],
+      "selected_by": {}
+    },
+    {
+      "test_id": "FaultInjectionTests::Microsoft.Azure.Cosmos.FaultInjection.Tests.FaultInjectionDirectModeTests.FaultInjectionServerErrorRule_HitCountTest",
+      "file": "Microsoft.Azure.Cosmos/FaultInjection/tests/FaultInjectionDirectModeTests.cs",
+      "line": 1151,
+      "statuses": [
+        "NoPrJobSelects"
+      ],
+      "categories": [],
+      "selected_by": {}
+    },
+    {
+      "test_id": "FaultInjectionTests::Microsoft.Azure.Cosmos.FaultInjection.Tests.FaultInjectionDirectModeTests.FaultInjectionServerErrorRule_IncludePrimaryTest",
+      "file": "Microsoft.Azure.Cosmos/FaultInjection/tests/FaultInjectionDirectModeTests.cs",
+      "line": 1223,
+      "statuses": [
+        "NoPrJobSelects"
+      ],
+      "categories": [],
+      "selected_by": {}
+    },
+    {
+      "test_id": "FaultInjectionTests::Microsoft.Azure.Cosmos.FaultInjection.Tests.FaultInjectionDirectModeTests.FaultInjectionServerErrorRule_InjectionRateTest",
+      "file": "Microsoft.Azure.Cosmos/FaultInjection/tests/FaultInjectionDirectModeTests.cs",
+      "line": 1325,
+      "statuses": [
+        "NoPrJobSelects"
+      ],
+      "categories": [],
+      "selected_by": {}
+    },
+    {
+      "test_id": "FaultInjectionTests::Microsoft.Azure.Cosmos.FaultInjection.Tests.FaultInjectionDirectModeTests.FaultInjectionServerErrorRule_DynamicInjectionRateTest",
+      "file": "Microsoft.Azure.Cosmos/FaultInjection/tests/FaultInjectionDirectModeTests.cs",
+      "line": 1406,
+      "statuses": [
+        "NoPrJobSelects"
+      ],
+      "categories": [],
+      "selected_by": {}
+    },
+    {
+      "test_id": "FaultInjectionTests::Microsoft.Azure.Cosmos.FaultInjection.Tests.FaultInjectionDirectModeTests.FaultInjectionConnectionErrorRule_Test",
+      "file": "Microsoft.Azure.Cosmos/FaultInjection/tests/FaultInjectionDirectModeTests.cs",
+      "line": 1500,
+      "statuses": [
+        "NoPrJobSelects"
+      ],
+      "categories": [],
+      "selected_by": {}
+    },
+    {
+      "test_id": "FaultInjectionTests::Microsoft.Azure.Cosmos.FaultInjection.Tests.FaultInjectionDirectModeTests.FaultInjectionServerErrorRule_ReadFeedTest",
+      "file": "Microsoft.Azure.Cosmos/FaultInjection/tests/FaultInjectionDirectModeTests.cs",
+      "line": 1629,
+      "statuses": [
+        "NoPrJobSelects"
+      ],
+      "categories": [],
+      "selected_by": {}
+    },
+    {
+      "test_id": "FaultInjectionTests::Microsoft.Azure.Cosmos.FaultInjection.Tests.FaultInjectionDirectModeTests.FaultInjectionCustomServerErrorRule_DirectModeTest",
+      "file": "Microsoft.Azure.Cosmos/FaultInjection/tests/FaultInjectionDirectModeTests.cs",
+      "line": 2086,
+      "statuses": [
+        "NoPrJobSelects"
+      ],
+      "categories": [],
+      "selected_by": {}
+    },
+    {
+      "test_id": "FaultInjectionTests::Microsoft.Azure.Cosmos.FaultInjection.Tests.FaultInjectionGatewayModeTests.FIGatewayRegion",
+      "file": "Microsoft.Azure.Cosmos/FaultInjection/tests/FaultInjectionGatewayModeTests.cs",
+      "line": 91,
+      "statuses": [
+        "NoPrJobSelects"
+      ],
+      "categories": [],
+      "selected_by": {}
+    },
+    {
+      "test_id": "FaultInjectionTests::Microsoft.Azure.Cosmos.FaultInjection.Tests.FaultInjectionGatewayModeTests.FIGatewayUnautharizedTest",
+      "file": "Microsoft.Azure.Cosmos/FaultInjection/tests/FaultInjectionGatewayModeTests.cs",
+      "line": 224,
+      "statuses": [
+        "NoPrJobSelects"
+      ],
+      "categories": [],
+      "selected_by": {}
+    },
+    {
+      "test_id": "FaultInjectionTests::Microsoft.Azure.Cosmos.FaultInjection.Tests.FaultInjectionGatewayModeTests.FIGatewayAADRevokedTest",
+      "file": "Microsoft.Azure.Cosmos/FaultInjection/tests/FaultInjectionGatewayModeTests.cs",
+      "line": 286,
+      "statuses": [
+        "NoPrJobSelects"
+      ],
+      "categories": [],
+      "selected_by": {}
+    },
+    {
+      "test_id": "FaultInjectionTests::Microsoft.Azure.Cosmos.FaultInjection.Tests.FaultInjectionGatewayModeTests.FIGatewayPartitionTest",
+      "file": "Microsoft.Azure.Cosmos/FaultInjection/tests/FaultInjectionGatewayModeTests.cs",
+      "line": 356,
+      "statuses": [
+        "NoPrJobSelects"
+      ],
+      "categories": [],
+      "selected_by": {}
+    },
+    {
+      "test_id": "FaultInjectionTests::Microsoft.Azure.Cosmos.FaultInjection.Tests.FaultInjectionGatewayModeTests.FIGatewayResponseDelay",
+      "file": "Microsoft.Azure.Cosmos/FaultInjection/tests/FaultInjectionGatewayModeTests.cs",
+      "line": 506,
+      "statuses": [
+        "NoPrJobSelects"
+      ],
+      "categories": [],
+      "selected_by": {}
+    },
+    {
+      "test_id": "FaultInjectionTests::Microsoft.Azure.Cosmos.FaultInjection.Tests.FaultInjectionGatewayModeTests.FIGatewaySendDelay",
+      "file": "Microsoft.Azure.Cosmos/FaultInjection/tests/FaultInjectionGatewayModeTests.cs",
+      "line": 601,
+      "statuses": [
+        "NoPrJobSelects"
+      ],
+      "categories": [],
+      "selected_by": {}
+    },
+    {
+      "test_id": "FaultInjectionTests::Microsoft.Azure.Cosmos.FaultInjection.Tests.FaultInjectionGatewayModeTests.FIGatewayServerResponse",
+      "file": "Microsoft.Azure.Cosmos/FaultInjection/tests/FaultInjectionGatewayModeTests.cs",
+      "line": 701,
+      "statuses": [
+        "NoPrJobSelects"
+      ],
+      "categories": [],
+      "selected_by": {}
+    },
+    {
+      "test_id": "FaultInjectionTests::Microsoft.Azure.Cosmos.FaultInjection.Tests.FaultInjectionGatewayModeTests.FIGatewayHitLimit",
+      "file": "Microsoft.Azure.Cosmos/FaultInjection/tests/FaultInjectionGatewayModeTests.cs",
+      "line": 870,
+      "statuses": [
+        "NoPrJobSelects"
+      ],
+      "categories": [],
+      "selected_by": {}
+    },
+    {
+      "test_id": "FaultInjectionTests::Microsoft.Azure.Cosmos.FaultInjection.Tests.FaultInjectionGatewayModeTests.FIGatewayInjectionRate",
+      "file": "Microsoft.Azure.Cosmos/FaultInjection/tests/FaultInjectionGatewayModeTests.cs",
+      "line": 958,
+      "statuses": [
+        "NoPrJobSelects"
+      ],
+      "categories": [],
+      "selected_by": {}
+    },
+    {
+      "test_id": "FaultInjectionTests::Microsoft.Azure.Cosmos.FaultInjection.Tests.FaultInjectionGatewayModeTests.FIOnlyGateway",
+      "file": "Microsoft.Azure.Cosmos/FaultInjection/tests/FaultInjectionGatewayModeTests.cs",
+      "line": 1042,
+      "statuses": [
+        "NoPrJobSelects"
+      ],
+      "categories": [],
+      "selected_by": {}
+    },
+    {
+      "test_id": "FaultInjectionTests::Microsoft.Azure.Cosmos.FaultInjection.Tests.FaultInjectionGatewayModeTests.FaultInjectionCustomServerErrorRule_GatewayModeTest",
+      "file": "Microsoft.Azure.Cosmos/FaultInjection/tests/FaultInjectionGatewayModeTests.cs",
+      "line": 1218,
+      "statuses": [
+        "NoPrJobSelects"
+      ],
+      "categories": [],
+      "selected_by": {}
+    },
+    {
+      "test_id": "FaultInjectionTests::Microsoft.Azure.Cosmos.FaultInjection.Tests.FaultInjectionMetadataTests.AddressRefreshResponseDelayTest",
+      "file": "Microsoft.Azure.Cosmos/FaultInjection/tests/FaultInjectionMetadataTests.cs",
+      "line": 100,
+      "statuses": [
+        "NoPrJobSelects"
+      ],
+      "categories": [],
+      "selected_by": {}
+    },
+    {
+      "test_id": "FaultInjectionTests::Microsoft.Azure.Cosmos.FaultInjection.Tests.FaultInjectionMetadataTests.AddressRefreshTooManyRequestsTest",
+      "file": "Microsoft.Azure.Cosmos/FaultInjection/tests/FaultInjectionMetadataTests.cs",
+      "line": 173,
+      "statuses": [
+        "NoPrJobSelects"
+      ],
+      "categories": [],
+      "selected_by": {}
+    },
+    {
+      "test_id": "FaultInjectionTests::Microsoft.Azure.Cosmos.FaultInjection.Tests.FaultInjectionMetadataTests.FIMetadataAddressRefreshPartitionTest",
+      "file": "Microsoft.Azure.Cosmos/FaultInjection/tests/FaultInjectionMetadataTests.cs",
+      "line": 240,
+      "statuses": [
+        "NoPrJobSelects"
+      ],
+      "categories": [],
+      "selected_by": {}
+    },
+    {
+      "test_id": "FaultInjectionTests::Microsoft.Azure.Cosmos.FaultInjection.Tests.FaultInjectionMetadataTests.PKRangeResponseDelayTest",
+      "file": "Microsoft.Azure.Cosmos/FaultInjection/tests/FaultInjectionMetadataTests.cs",
+      "line": 388,
+      "statuses": [
+        "NoPrJobSelects"
+      ],
+      "categories": [],
+      "selected_by": {}
+    },
+    {
+      "test_id": "FaultInjectionTests::Microsoft.Azure.Cosmos.FaultInjection.Tests.FaultInjectionMetadataTests.CollectionReadResponseDelayTest",
+      "file": "Microsoft.Azure.Cosmos/FaultInjection/tests/FaultInjectionMetadataTests.cs",
+      "line": 476,
+      "statuses": [
+        "NoPrJobSelects"
+      ],
+      "categories": [],
+      "selected_by": {}
+    },
+    {
+      "test_id": "FaultInjectionTests::Microsoft.Azure.Cosmos.FaultInjection.Tests.FaultInjectionProxyTests.FIProxyRegion",
+      "file": "Microsoft.Azure.Cosmos/FaultInjection/tests/FaultInjectionProxyTests.cs",
+      "line": 91,
+      "statuses": [
+        "NoPrJobSelects"
+      ],
+      "categories": [],
+      "selected_by": {}
+    },
+    {
+      "test_id": "FaultInjectionTests::Microsoft.Azure.Cosmos.FaultInjection.Tests.FaultInjectionProxyTests.FIProxyPartitionTest",
+      "file": "Microsoft.Azure.Cosmos/FaultInjection/tests/FaultInjectionProxyTests.cs",
+      "line": 222,
+      "statuses": [
+        "NoPrJobSelects"
+      ],
+      "categories": [],
+      "selected_by": {}
+    },
+    {
+      "test_id": "FaultInjectionTests::Microsoft.Azure.Cosmos.FaultInjection.Tests.FaultInjectionProxyTests.FIProxyResponseDelay",
+      "file": "Microsoft.Azure.Cosmos/FaultInjection/tests/FaultInjectionProxyTests.cs",
+      "line": 372,
+      "statuses": [
+        "NoPrJobSelects"
+      ],
+      "categories": [],
+      "selected_by": {}
+    },
+    {
+      "test_id": "FaultInjectionTests::Microsoft.Azure.Cosmos.FaultInjection.Tests.FaultInjectionProxyTests.FIProxySendDelay",
+      "file": "Microsoft.Azure.Cosmos/FaultInjection/tests/FaultInjectionProxyTests.cs",
+      "line": 467,
+      "statuses": [
+        "NoPrJobSelects"
+      ],
+      "categories": [],
+      "selected_by": {}
+    },
+    {
+      "test_id": "FaultInjectionTests::Microsoft.Azure.Cosmos.FaultInjection.Tests.FaultInjectionProxyTests.FIProxyServerResponse",
+      "file": "Microsoft.Azure.Cosmos/FaultInjection/tests/FaultInjectionProxyTests.cs",
+      "line": 564,
+      "statuses": [
+        "NoPrJobSelects"
+      ],
+      "categories": [],
+      "selected_by": {}
+    },
+    {
+      "test_id": "FaultInjectionTests::Microsoft.Azure.Cosmos.FaultInjection.Tests.FaultInjectionProxyTests.FIProxyHitLimit",
+      "file": "Microsoft.Azure.Cosmos/FaultInjection/tests/FaultInjectionProxyTests.cs",
+      "line": 713,
+      "statuses": [
+        "NoPrJobSelects"
+      ],
+      "categories": [],
+      "selected_by": {}
+    },
+    {
+      "test_id": "FaultInjectionTests::Microsoft.Azure.Cosmos.FaultInjection.Tests.FaultInjectionProxyTests.FIProxyInjectionRate",
+      "file": "Microsoft.Azure.Cosmos/FaultInjection/tests/FaultInjectionProxyTests.cs",
+      "line": 794,
+      "statuses": [
+        "NoPrJobSelects"
+      ],
+      "categories": [],
+      "selected_by": {}
+    },
+    {
+      "test_id": "FaultInjectionTests::Microsoft.Azure.Cosmos.FaultInjection.Tests.FaultInjectionProxyTests.FIOnlyGateway",
+      "file": "Microsoft.Azure.Cosmos/FaultInjection/tests/FaultInjectionProxyTests.cs",
+      "line": 867,
+      "statuses": [
+        "NoPrJobSelects"
+      ],
+      "categories": [],
+      "selected_by": {}
+    },
+    {
+      "test_id": "Microsoft.Azure.Cosmos.EmulatorTests::Microsoft.Azure.Cosmos.SDK.EmulatorTests.BatchSinglePartitionKeyTests.BatchRateLimitingAsync",
+      "file": "Microsoft.Azure.Cosmos/tests/Microsoft.Azure.Cosmos.EmulatorTests/Batch/BatchSinglePartitionKeyTests.cs",
+      "line": 827,
+      "statuses": [
+        "IgnoreAttribute"
+      ],
+      "categories": [
+        "Batch"
+      ],
+      "selected_by": {}
+    },
+    {
+      "test_id": "Microsoft.Azure.Cosmos.EmulatorTests::Microsoft.Azure.Cosmos.SDK.EmulatorTests.CFP.AllVersionsAndDeletes.BuilderTests.WhenADocumentIsCreatedWithTtlSetThenTheDocumentIsDeletedTestsAsync",
+      "file": "Microsoft.Azure.Cosmos/tests/Microsoft.Azure.Cosmos.EmulatorTests/CFP/AllVersionsAndDeletes/BuilderTests.cs",
+      "line": 37,
+      "statuses": [
+        "LongRunning",
+        "NoPrJobSelects"
+      ],
+      "categories": [
+        "ChangeFeedProcessor",
+        "LongRunning"
+      ],
+      "selected_by": {}
+    },
+    {
+      "test_id": "Microsoft.Azure.Cosmos.EmulatorTests::Microsoft.Azure.Cosmos.SDK.EmulatorTests.CFP.AllVersionsAndDeletes.BuilderWithCustomSerializerTests.WhenADocumentIsCreatedWithTtlSetThenTheDocumentIsDeletedTestsAsync",
+      "file": "Microsoft.Azure.Cosmos/tests/Microsoft.Azure.Cosmos.EmulatorTests/CFP/AllVersionsAndDeletes/BuilderWithCustomSerializerTests.cs",
+      "line": 651,
+      "statuses": [
+        "LongRunning",
+        "NoPrJobSelects"
+      ],
+      "categories": [
+        "ChangeFeedProcessor",
+        "LongRunning"
+      ],
+      "selected_by": {}
+    },
+    {
+      "test_id": "Microsoft.Azure.Cosmos.EmulatorTests::Microsoft.Azure.Cosmos.ChangeFeed.ChangeFeedAsyncEnumerableTests.TestCustomRequestOptionsAsync",
+      "file": "Microsoft.Azure.Cosmos/tests/Microsoft.Azure.Cosmos.EmulatorTests/ChangeFeed/ChangeFeedAsyncEnumerableTests.cs",
+      "line": 325,
+      "statuses": [
+        "IgnoreAttribute"
+      ],
+      "categories": [
+        "ChangeFeed"
+      ],
+      "selected_by": {}
+    },
+    {
+      "test_id": "Microsoft.Azure.Cosmos.EmulatorTests::Microsoft.Azure.Cosmos.SDK.EmulatorTests.ChangeFeed.LongRunning.ChangeFeedEstimatorTests.GivenADormantCFPWhenASplitOccursThenFeedEstimatorThrowsAnExceptionAsync",
+      "file": "Microsoft.Azure.Cosmos/tests/Microsoft.Azure.Cosmos.EmulatorTests/ChangeFeed/LongRunning/ChangeFeedEstimatorTests.cs",
+      "line": 118,
+      "statuses": [
+        "LongRunning",
+        "NoPrJobSelects"
+      ],
+      "categories": [
+        "LongRunning"
+      ],
+      "selected_by": {}
+    },
+    {
+      "test_id": "Microsoft.Azure.Cosmos.EmulatorTests::Microsoft.Azure.Cosmos.SDK.EmulatorTests.ClientTelemetryReleaseTests.PointSuccessOperationsTest",
+      "file": "Microsoft.Azure.Cosmos/tests/Microsoft.Azure.Cosmos.EmulatorTests/ClientTelemetryReleaseTests.cs",
+      "line": 61,
+      "statuses": [
+        "Quarantine",
+        "NoPrJobSelects"
+      ],
+      "categories": [
+        "ClientTelemetryRelease",
+        "Quarantine"
+      ],
+      "selected_by": {}
+    },
+    {
+      "test_id": "Microsoft.Azure.Cosmos.EmulatorTests::Microsoft.Azure.Cosmos.SDK.EmulatorTests.ClientTelemetryReleaseTests.PointReadFailureOperationsTest",
+      "file": "Microsoft.Azure.Cosmos/tests/Microsoft.Azure.Cosmos.EmulatorTests/ClientTelemetryReleaseTests.cs",
+      "line": 71,
+      "statuses": [
+        "Quarantine",
+        "NoPrJobSelects"
+      ],
+      "categories": [
+        "ClientTelemetryRelease",
+        "Quarantine"
+      ],
+      "selected_by": {}
+    },
+    {
+      "test_id": "Microsoft.Azure.Cosmos.EmulatorTests::Microsoft.Azure.Cosmos.SDK.EmulatorTests.ClientTelemetryReleaseTests.StreamReadFailureOperationsTest",
+      "file": "Microsoft.Azure.Cosmos/tests/Microsoft.Azure.Cosmos.EmulatorTests/ClientTelemetryReleaseTests.cs",
+      "line": 79,
+      "statuses": [
+        "Quarantine",
+        "NoPrJobSelects"
+      ],
+      "categories": [
+        "ClientTelemetryRelease",
+        "Quarantine"
+      ],
+      "selected_by": {}
+    },
+    {
+      "test_id": "Microsoft.Azure.Cosmos.EmulatorTests::Microsoft.Azure.Cosmos.SDK.EmulatorTests.ClientTelemetryReleaseTests.StreamOperationsTest",
+      "file": "Microsoft.Azure.Cosmos/tests/Microsoft.Azure.Cosmos.EmulatorTests/ClientTelemetryReleaseTests.cs",
+      "line": 87,
+      "statuses": [
+        "Quarantine",
+        "NoPrJobSelects"
+      ],
+      "categories": [
+        "ClientTelemetryRelease",
+        "Quarantine"
+      ],
+      "selected_by": {}
+    },
+    {
+      "test_id": "Microsoft.Azure.Cosmos.EmulatorTests::Microsoft.Azure.Cosmos.SDK.EmulatorTests.ClientTelemetryReleaseTests.BatchOperationsTest",
+      "file": "Microsoft.Azure.Cosmos/tests/Microsoft.Azure.Cosmos.EmulatorTests/ClientTelemetryReleaseTests.cs",
+      "line": 95,
+      "statuses": [
+        "Quarantine",
+        "NoPrJobSelects"
+      ],
+      "categories": [
+        "ClientTelemetryRelease",
+        "Quarantine"
+      ],
+      "selected_by": {}
+    },
+    {
+      "test_id": "Microsoft.Azure.Cosmos.EmulatorTests::Microsoft.Azure.Cosmos.SDK.EmulatorTests.ClientTelemetryReleaseTests.SingleOperationMultipleTimesTest",
+      "file": "Microsoft.Azure.Cosmos/tests/Microsoft.Azure.Cosmos.EmulatorTests/ClientTelemetryReleaseTests.cs",
+      "line": 103,
+      "statuses": [
+        "Quarantine",
+        "NoPrJobSelects"
+      ],
+      "categories": [
+        "ClientTelemetryRelease",
+        "Quarantine"
+      ],
+      "selected_by": {}
+    },
+    {
+      "test_id": "Microsoft.Azure.Cosmos.EmulatorTests::Microsoft.Azure.Cosmos.SDK.EmulatorTests.ClientTelemetryReleaseTests.QueryOperationSinglePartitionTest",
+      "file": "Microsoft.Azure.Cosmos/tests/Microsoft.Azure.Cosmos.EmulatorTests/ClientTelemetryReleaseTests.cs",
+      "line": 111,
+      "statuses": [
+        "Quarantine",
+        "NoPrJobSelects"
+      ],
+      "categories": [
+        "ClientTelemetryRelease",
+        "Quarantine"
+      ],
+      "selected_by": {}
+    },
+    {
+      "test_id": "Microsoft.Azure.Cosmos.EmulatorTests::Microsoft.Azure.Cosmos.SDK.EmulatorTests.ClientTelemetryReleaseTests.QueryMultiPageSinglePartitionOperationTest",
+      "file": "Microsoft.Azure.Cosmos/tests/Microsoft.Azure.Cosmos.EmulatorTests/ClientTelemetryReleaseTests.cs",
+      "line": 119,
+      "statuses": [
+        "Quarantine",
+        "NoPrJobSelects"
+      ],
+      "categories": [
+        "ClientTelemetryRelease",
+        "Quarantine"
+      ],
+      "selected_by": {}
+    },
+    {
+      "test_id": "Microsoft.Azure.Cosmos.EmulatorTests::Microsoft.Azure.Cosmos.SDK.EmulatorTests.ClientTelemetryReleaseTests.QueryOperationCrossPartitionTest",
+      "file": "Microsoft.Azure.Cosmos/tests/Microsoft.Azure.Cosmos.EmulatorTests/ClientTelemetryReleaseTests.cs",
+      "line": 127,
+      "statuses": [
+        "Quarantine",
+        "NoPrJobSelects"
+      ],
+      "categories": [
+        "ClientTelemetryRelease",
+        "Quarantine"
+      ],
+      "selected_by": {}
+    },
+    {
+      "test_id": "Microsoft.Azure.Cosmos.EmulatorTests::Microsoft.Azure.Cosmos.SDK.EmulatorTests.ClientTelemetryReleaseTests.QueryOperationMutiplePageCrossPartitionTest",
+      "file": "Microsoft.Azure.Cosmos/tests/Microsoft.Azure.Cosmos.EmulatorTests/ClientTelemetryReleaseTests.cs",
+      "line": 135,
+      "statuses": [
+        "Quarantine",
+        "NoPrJobSelects"
+      ],
+      "categories": [
+        "ClientTelemetryRelease",
+        "Quarantine"
+      ],
+      "selected_by": {}
+    },
+    {
+      "test_id": "Microsoft.Azure.Cosmos.EmulatorTests::Microsoft.Azure.Cosmos.SDK.EmulatorTests.ClientTelemetryReleaseTests.QueryOperationInvalidContinuationTokenTest",
+      "file": "Microsoft.Azure.Cosmos/tests/Microsoft.Azure.Cosmos.EmulatorTests/ClientTelemetryReleaseTests.cs",
+      "line": 143,
+      "statuses": [
+        "Quarantine",
+        "NoPrJobSelects"
+      ],
+      "categories": [
+        "ClientTelemetryRelease",
+        "Quarantine"
+      ],
+      "selected_by": {}
+    },
+    {
+      "test_id": "Microsoft.Azure.Cosmos.EmulatorTests::Microsoft.Azure.Cosmos.SDK.EmulatorTests.ClientTelemetryReleaseTests.CreateItemWithSubStatusCodeTest",
+      "file": "Microsoft.Azure.Cosmos/tests/Microsoft.Azure.Cosmos.EmulatorTests/ClientTelemetryReleaseTests.cs",
+      "line": 151,
+      "statuses": [
+        "Quarantine",
+        "NoPrJobSelects"
+      ],
+      "categories": [
+        "ClientTelemetryRelease",
+        "Quarantine"
+      ],
+      "selected_by": {}
+    },
+    {
+      "test_id": "Microsoft.Azure.Cosmos.EmulatorTests::Microsoft.Azure.Cosmos.SDK.EmulatorTests.ClientTests.InitTaskThreadSafe",
+      "file": "Microsoft.Azure.Cosmos/tests/Microsoft.Azure.Cosmos.EmulatorTests/ClientTests.cs",
+      "line": 84,
+      "statuses": [
+        "IgnoreAttribute"
+      ],
+      "categories": [],
+      "selected_by": {}
+    },
+    {
+      "test_id": "Microsoft.Azure.Cosmos.EmulatorTests::Microsoft.Azure.Cosmos.SDK.EmulatorTests.ClientTests.ReadItemAsync_ThrowsObjectDisposedException_WhenClientDisposed",
+      "file": "Microsoft.Azure.Cosmos/tests/Microsoft.Azure.Cosmos.EmulatorTests/ClientTests.cs",
+      "line": 1338,
+      "statuses": [
+        "Quarantine",
+        "NoPrJobSelects"
+      ],
+      "categories": [
+        "Quarantine"
+      ],
+      "selected_by": {}
+    },
+    {
+      "test_id": "Microsoft.Azure.Cosmos.EmulatorTests::Microsoft.Azure.Cosmos.SDK.EmulatorTests.ComputedPropertyTests.TestComputedProperties",
+      "file": "Microsoft.Azure.Cosmos/tests/Microsoft.Azure.Cosmos.EmulatorTests/ComputedPropertyTests.cs",
+      "line": 105,
+      "statuses": [
+        "IgnoreAttribute"
+      ],
+      "categories": [],
+      "selected_by": {}
+    },
+    {
+      "test_id": "Microsoft.Azure.Cosmos.EmulatorTests::Microsoft.Azure.Cosmos.SDK.EmulatorTests.CosmosBasicQueryTests.TesOdeTokenCompatibilityWithNonOdePipeline",
+      "file": "Microsoft.Azure.Cosmos/tests/Microsoft.Azure.Cosmos.EmulatorTests/CosmosBasicQueryTests.cs",
+      "line": 792,
+      "statuses": [
+        "IgnoreAttribute"
+      ],
+      "categories": [],
+      "selected_by": {}
+    },
+    {
+      "test_id": "Microsoft.Azure.Cosmos.EmulatorTests::Microsoft.Azure.Cosmos.SDK.EmulatorTests.CosmosContainerTests.AnalyticalContainerCustomTest",
+      "file": "Microsoft.Azure.Cosmos/tests/Microsoft.Azure.Cosmos.EmulatorTests/CosmosContainerTests.cs",
+      "line": 456,
+      "statuses": [
+        "IgnoreAttribute"
+      ],
+      "categories": [],
+      "selected_by": {}
+    },
+    {
+      "test_id": "Microsoft.Azure.Cosmos.EmulatorTests::Microsoft.Azure.Cosmos.SDK.EmulatorTests.CosmosItemIntegrationTests.ReadItemAsync_WithThinClientCircuitBreakerEnabledAndSingleMasterAccountAndServiceUnavailableReceived_ShouldApplyPartitionLevelOverride",
+      "file": "Microsoft.Azure.Cosmos/tests/Microsoft.Azure.Cosmos.EmulatorTests/CosmosItemIntegrationTests.cs",
+      "line": 1928,
+      "statuses": [
+        "IgnoreAttribute"
+      ],
+      "categories": [
+        "MultiRegion"
+      ],
+      "selected_by": {}
+    },
+    {
+      "test_id": "Microsoft.Azure.Cosmos.EmulatorTests::Microsoft.Azure.Cosmos.SDK.EmulatorTests.CosmosItemIntegrationTests.CreateItemAsync_WithThinClientEnabledAndCircuitBreakerEnabledAndMultiMasterAccountAndServiceUnavailableReceived_ShouldApplyPartitionLevelOverride",
+      "file": "Microsoft.Azure.Cosmos/tests/Microsoft.Azure.Cosmos.EmulatorTests/CosmosItemIntegrationTests.cs",
+      "line": 2055,
+      "statuses": [
+        "IgnoreAttribute"
+      ],
+      "categories": [
+        "MultiMaster"
+      ],
+      "selected_by": {}
+    },
+    {
+      "test_id": "Microsoft.Azure.Cosmos.EmulatorTests::Microsoft.Azure.Cosmos.SDK.EmulatorTests.CosmosItemTests.VerifyToManyRequestTest",
+      "file": "Microsoft.Azure.Cosmos/tests/Microsoft.Azure.Cosmos.EmulatorTests/CosmosItemTests.cs",
+      "line": 3319,
+      "statuses": [
+        "Quarantine",
+        "NoPrJobSelects"
+      ],
+      "categories": [
+        "Quarantine"
+      ],
+      "selected_by": {}
+    },
+    {
+      "test_id": "Microsoft.Azure.Cosmos.EmulatorTests::Microsoft.Azure.Cosmos.SDK.EmulatorTests.CustomSerializationTests.TestDateParseHandlingOnDocumentQuery",
+      "file": "Microsoft.Azure.Cosmos/tests/Microsoft.Azure.Cosmos.EmulatorTests/CustomSerializationTests.cs",
+      "line": 157,
+      "statuses": [
+        "IgnoreAttribute"
+      ],
+      "categories": [],
+      "selected_by": {}
+    },
+    {
+      "test_id": "Microsoft.Azure.Cosmos.EmulatorTests::Microsoft.Azure.Cosmos.SDK.EmulatorTests.DistributedReadTransactionE2ETests.ReadTransaction_SingleItem_Succeeds",
+      "file": "Microsoft.Azure.Cosmos/tests/Microsoft.Azure.Cosmos.EmulatorTests/DistributedTransaction/DistributedReadTransactionE2ETests.cs",
+      "line": 92,
+      "statuses": [
+        "IgnoreAttribute"
+      ],
+      "categories": [],
+      "selected_by": {}
+    },
+    {
+      "test_id": "Microsoft.Azure.Cosmos.EmulatorTests::Microsoft.Azure.Cosmos.SDK.EmulatorTests.DistributedReadTransactionE2ETests.ReadTransaction_MultiPartition_MultiItem_Succeeds",
+      "file": "Microsoft.Azure.Cosmos/tests/Microsoft.Azure.Cosmos.EmulatorTests/DistributedTransaction/DistributedReadTransactionE2ETests.cs",
+      "line": 113,
+      "statuses": [
+        "IgnoreAttribute"
+      ],
+      "categories": [],
+      "selected_by": {}
+    },
+    {
+      "test_id": "Microsoft.Azure.Cosmos.EmulatorTests::Microsoft.Azure.Cosmos.SDK.EmulatorTests.DistributedReadTransactionE2ETests.ReadTransaction_CrossContainer_Succeeds",
+      "file": "Microsoft.Azure.Cosmos/tests/Microsoft.Azure.Cosmos.EmulatorTests/DistributedTransaction/DistributedReadTransactionE2ETests.cs",
+      "line": 137,
+      "statuses": [
+        "IgnoreAttribute"
+      ],
+      "categories": [],
+      "selected_by": {}
+    },
+    {
+      "test_id": "Microsoft.Azure.Cosmos.EmulatorTests::Microsoft.Azure.Cosmos.SDK.EmulatorTests.DistributedReadTransactionE2ETests.ReadTransaction_AllItemsExist_AllReturn200WithBody",
+      "file": "Microsoft.Azure.Cosmos/tests/Microsoft.Azure.Cosmos.EmulatorTests/DistributedTransaction/DistributedReadTransactionE2ETests.cs",
+      "line": 162,
+      "statuses": [
+        "IgnoreAttribute"
+      ],
+      "categories": [],
+      "selected_by": {}
+    },
+    {
+      "test_id": "Microsoft.Azure.Cosmos.EmulatorTests::Microsoft.Azure.Cosmos.SDK.EmulatorTests.DistributedReadTransactionE2ETests.ReadTransaction_AllItemsMissing_AllReturnNotFound",
+      "file": "Microsoft.Azure.Cosmos/tests/Microsoft.Azure.Cosmos.EmulatorTests/DistributedTransaction/DistributedReadTransactionE2ETests.cs",
+      "line": 185,
+      "statuses": [
+        "IgnoreAttribute"
+      ],
+      "categories": [],
+      "selected_by": {}
+    },
+    {
+      "test_id": "Microsoft.Azure.Cosmos.EmulatorTests::Microsoft.Azure.Cosmos.SDK.EmulatorTests.DistributedReadTransactionE2ETests.ReadTransaction_OneExistsOneMissing_ReturnsMixedResults",
+      "file": "Microsoft.Azure.Cosmos/tests/Microsoft.Azure.Cosmos.EmulatorTests/DistributedTransaction/DistributedReadTransactionE2ETests.cs",
+      "line": 208,
+      "statuses": [
+        "IgnoreAttribute"
+      ],
+      "categories": [],
+      "selected_by": {}
+    },
+    {
+      "test_id": "Microsoft.Azure.Cosmos.EmulatorTests::Microsoft.Azure.Cosmos.SDK.EmulatorTests.DistributedReadTransactionE2ETests.ReadTransaction_ReturnsBodyForAllOps",
+      "file": "Microsoft.Azure.Cosmos/tests/Microsoft.Azure.Cosmos.EmulatorTests/DistributedTransaction/DistributedReadTransactionE2ETests.cs",
+      "line": 229,
+      "statuses": [
+        "IgnoreAttribute"
+      ],
+      "categories": [],
+      "selected_by": {}
+    },
+    {
+      "test_id": "Microsoft.Azure.Cosmos.EmulatorTests::Microsoft.Azure.Cosmos.SDK.EmulatorTests.DistributedReadTransactionE2ETests.ReadTransaction_NoOps_Throws",
+      "file": "Microsoft.Azure.Cosmos/tests/Microsoft.Azure.Cosmos.EmulatorTests/DistributedTransaction/DistributedReadTransactionE2ETests.cs",
+      "line": 254,
+      "statuses": [
+        "IgnoreAttribute"
+      ],
+      "categories": [],
+      "selected_by": {}
+    },
+    {
+      "test_id": "Microsoft.Azure.Cosmos.EmulatorTests::Microsoft.Azure.Cosmos.SDK.EmulatorTests.DistributedReadTransactionE2ETests.ReadTransaction_InvalidContainer_ThrowsNotFound",
+      "file": "Microsoft.Azure.Cosmos/tests/Microsoft.Azure.Cosmos.EmulatorTests/DistributedTransaction/DistributedReadTransactionE2ETests.cs",
+      "line": 267,
+      "statuses": [
+        "IgnoreAttribute"
+      ],
+      "categories": [],
+      "selected_by": {}
+    },
+    {
+      "test_id": "Microsoft.Azure.Cosmos.EmulatorTests::Microsoft.Azure.Cosmos.SDK.EmulatorTests.DistributedReadTransactionE2ETests.ReadTransaction_CrossContainer_DifferentIndexingPolicies_Succeeds",
+      "file": "Microsoft.Azure.Cosmos/tests/Microsoft.Azure.Cosmos.EmulatorTests/DistributedTransaction/DistributedReadTransactionE2ETests.cs",
+      "line": 286,
+      "statuses": [
+        "IgnoreAttribute"
+      ],
+      "categories": [],
+      "selected_by": {}
+    },
+    {
+      "test_id": "Microsoft.Azure.Cosmos.EmulatorTests::Microsoft.Azure.Cosmos.SDK.EmulatorTests.DistributedReadTransactionE2ETests.ReadTransaction_ReadOnlyResourceToken_Succeeds",
+      "file": "Microsoft.Azure.Cosmos/tests/Microsoft.Azure.Cosmos.EmulatorTests/DistributedTransaction/DistributedReadTransactionE2ETests.cs",
+      "line": 322,
+      "statuses": [
+        "IgnoreAttribute"
+      ],
+      "categories": [],
+      "selected_by": {}
+    },
+    {
+      "test_id": "Microsoft.Azure.Cosmos.EmulatorTests::Microsoft.Azure.Cosmos.SDK.EmulatorTests.DistributedReadTransactionE2ETests.ReadTransaction_ReadWriteResourceToken_Succeeds",
+      "file": "Microsoft.Azure.Cosmos/tests/Microsoft.Azure.Cosmos.EmulatorTests/DistributedTransaction/DistributedReadTransactionE2ETests.cs",
+      "line": 347,
+      "statuses": [
+        "IgnoreAttribute"
+      ],
+      "categories": [],
+      "selected_by": {}
+    },
+    {
+      "test_id": "Microsoft.Azure.Cosmos.EmulatorTests::Microsoft.Azure.Cosmos.SDK.EmulatorTests.DistributedReadTransactionE2ETests.ReadTransaction_MasterKey_Succeeds",
+      "file": "Microsoft.Azure.Cosmos/tests/Microsoft.Azure.Cosmos.EmulatorTests/DistributedTransaction/DistributedReadTransactionE2ETests.cs",
+      "line": 371,
+      "statuses": [
+        "IgnoreAttribute"
+      ],
+      "categories": [],
+      "selected_by": {}
+    },
+    {
+      "test_id": "Microsoft.Azure.Cosmos.EmulatorTests::Microsoft.Azure.Cosmos.SDK.EmulatorTests.DistributedTransactionConditionalE2ETests.ReadDtx_AllItemsExist_NoConditional_Returns200",
+      "file": "Microsoft.Azure.Cosmos/tests/Microsoft.Azure.Cosmos.EmulatorTests/DistributedTransaction/DistributedTransactionConditionalE2ETests.cs",
+      "line": 86,
+      "statuses": [
+        "IgnoreAttribute"
+      ],
+      "categories": [],
+      "selected_by": {}
+    },
+    {
+      "test_id": "Microsoft.Azure.Cosmos.EmulatorTests::Microsoft.Azure.Cosmos.SDK.EmulatorTests.DistributedTransactionConditionalE2ETests.ReadDtx_MultiOp_OneMatchingIfNoneMatch_Returns207",
+      "file": "Microsoft.Azure.Cosmos/tests/Microsoft.Azure.Cosmos.EmulatorTests/DistributedTransaction/DistributedTransactionConditionalE2ETests.cs",
+      "line": 127,
+      "statuses": [
+        "IgnoreAttribute"
+      ],
+      "categories": [],
+      "selected_by": {}
+    },
+    {
+      "test_id": "Microsoft.Azure.Cosmos.EmulatorTests::Microsoft.Azure.Cosmos.SDK.EmulatorTests.DistributedTransactionConditionalE2ETests.ReadDtx_WithStaleIfNoneMatch_Returns200WithUpdatedResource",
+      "file": "Microsoft.Azure.Cosmos/tests/Microsoft.Azure.Cosmos.EmulatorTests/DistributedTransaction/DistributedTransactionConditionalE2ETests.cs",
+      "line": 172,
+      "statuses": [
+        "IgnoreAttribute"
+      ],
+      "categories": [],
+      "selected_by": {}
+    },
+    {
+      "test_id": "Microsoft.Azure.Cosmos.EmulatorTests::Microsoft.Azure.Cosmos.SDK.EmulatorTests.DistributedTransactionConditionalE2ETests.ReadDtx_AllOpsMatchingIfNoneMatch_AllReturn304",
+      "file": "Microsoft.Azure.Cosmos/tests/Microsoft.Azure.Cosmos.EmulatorTests/DistributedTransaction/DistributedTransactionConditionalE2ETests.cs",
+      "line": 215,
+      "statuses": [
+        "IgnoreAttribute"
+      ],
+      "categories": [],
+      "selected_by": {}
+    },
+    {
+      "test_id": "Microsoft.Azure.Cosmos.EmulatorTests::Microsoft.Azure.Cosmos.SDK.EmulatorTests.DistributedTransactionConditionalE2ETests.ReadDtx_NonExistentItem_Returns404WithFailedDependency",
+      "file": "Microsoft.Azure.Cosmos/tests/Microsoft.Azure.Cosmos.EmulatorTests/DistributedTransaction/DistributedTransactionConditionalE2ETests.cs",
+      "line": 255,
+      "statuses": [
+        "IgnoreAttribute"
+      ],
+      "categories": [],
+      "selected_by": {}
+    },
+    {
+      "test_id": "Microsoft.Azure.Cosmos.EmulatorTests::Microsoft.Azure.Cosmos.SDK.EmulatorTests.DistributedTransactionConditionalE2ETests.WriteDtx_WithStaleIfMatch_Returns412",
+      "file": "Microsoft.Azure.Cosmos/tests/Microsoft.Azure.Cosmos.EmulatorTests/DistributedTransaction/DistributedTransactionConditionalE2ETests.cs",
+      "line": 298,
+      "statuses": [
+        "IgnoreAttribute"
+      ],
+      "categories": [],
+      "selected_by": {}
+    },
+    {
+      "test_id": "Microsoft.Azure.Cosmos.EmulatorTests::Microsoft.Azure.Cosmos.SDK.EmulatorTests.DistributedTransactionConditionalE2ETests.WriteDtx_WithCurrentIfMatch_Succeeds",
+      "file": "Microsoft.Azure.Cosmos/tests/Microsoft.Azure.Cosmos.EmulatorTests/DistributedTransaction/DistributedTransactionConditionalE2ETests.cs",
+      "line": 337,
+      "statuses": [
+        "IgnoreAttribute"
+      ],
+      "categories": [],
+      "selected_by": {}
+    },
+    {
+      "test_id": "Microsoft.Azure.Cosmos.EmulatorTests::Microsoft.Azure.Cosmos.SDK.EmulatorTests.DistributedTransactionConditionalE2ETests.ReadDtx_304IsUserInspectable",
+      "file": "Microsoft.Azure.Cosmos/tests/Microsoft.Azure.Cosmos.EmulatorTests/DistributedTransaction/DistributedTransactionConditionalE2ETests.cs",
+      "line": 369,
+      "statuses": [
+        "IgnoreAttribute"
+      ],
+      "categories": [],
+      "selected_by": {}
+    },
+    {
+      "test_id": "Microsoft.Azure.Cosmos.EmulatorTests::Microsoft.Azure.Cosmos.SDK.EmulatorTests.DistributedTransactionConditionalE2ETests.ReadDtx_BothConditionalsSet_OnlyIfNoneMatchHonoured",
+      "file": "Microsoft.Azure.Cosmos/tests/Microsoft.Azure.Cosmos.EmulatorTests/DistributedTransaction/DistributedTransactionConditionalE2ETests.cs",
+      "line": 420,
+      "statuses": [
+        "IgnoreAttribute"
+      ],
+      "categories": [],
+      "selected_by": {}
+    },
+    {
+      "test_id": "Microsoft.Azure.Cosmos.EmulatorTests::Microsoft.Azure.Cosmos.SDK.EmulatorTests.DistributedTransactionConditionalE2ETests.WriteDtx_BothConditionalsSet_OnlyIfMatchHonoured",
+      "file": "Microsoft.Azure.Cosmos/tests/Microsoft.Azure.Cosmos.EmulatorTests/DistributedTransaction/DistributedTransactionConditionalE2ETests.cs",
+      "line": 457,
+      "statuses": [
+        "IgnoreAttribute"
+      ],
+      "categories": [],
+      "selected_by": {}
+    },
+    {
+      "test_id": "Microsoft.Azure.Cosmos.EmulatorTests::Microsoft.Azure.Cosmos.SDK.EmulatorTests.DistributedTransactionConditionalE2ETests.WriteDtx_BothConditionalsSet_StaleIfMatch_Fails",
+      "file": "Microsoft.Azure.Cosmos/tests/Microsoft.Azure.Cosmos.EmulatorTests/DistributedTransaction/DistributedTransactionConditionalE2ETests.cs",
+      "line": 496,
+      "statuses": [
+        "IgnoreAttribute"
+      ],
+      "categories": [],
+      "selected_by": {}
+    },
+    {
+      "test_id": "Microsoft.Azure.Cosmos.EmulatorTests::Microsoft.Azure.Cosmos.SDK.EmulatorTests.DistributedTransactionConditionalE2ETests.WriteDtx_PatchWithSatisfiedFilterPredicate_Succeeds",
+      "file": "Microsoft.Azure.Cosmos/tests/Microsoft.Azure.Cosmos.EmulatorTests/DistributedTransaction/DistributedTransactionConditionalE2ETests.cs",
+      "line": 536,
+      "statuses": [
+        "IgnoreAttribute"
+      ],
+      "categories": [],
+      "selected_by": {}
+    },
+    {
+      "test_id": "Microsoft.Azure.Cosmos.EmulatorTests::Microsoft.Azure.Cosmos.SDK.EmulatorTests.DistributedTransactionConditionalE2ETests.WriteDtx_PatchWithUnsatisfiedFilterPredicate_Returns412",
+      "file": "Microsoft.Azure.Cosmos/tests/Microsoft.Azure.Cosmos.EmulatorTests/DistributedTransaction/DistributedTransactionConditionalE2ETests.cs",
+      "line": 568,
+      "statuses": [
+        "IgnoreAttribute"
+      ],
+      "categories": [],
+      "selected_by": {}
+    },
+    {
+      "test_id": "Microsoft.Azure.Cosmos.EmulatorTests::Microsoft.Azure.Cosmos.SDK.EmulatorTests.DistributedTransactionConditionalE2ETests.WriteDtx_UnsatisfiedFilterPredicate_RollsBackSiblingWrite_Returns412",
+      "file": "Microsoft.Azure.Cosmos/tests/Microsoft.Azure.Cosmos.EmulatorTests/DistributedTransaction/DistributedTransactionConditionalE2ETests.cs",
+      "line": 611,
+      "statuses": [
+        "IgnoreAttribute"
+      ],
+      "categories": [],
+      "selected_by": {}
+    },
+    {
+      "test_id": "Microsoft.Azure.Cosmos.EmulatorTests::Microsoft.Azure.Cosmos.SDK.EmulatorTests.FeedRangeCreateFromPartitionKeyAsyncEmulatorTests.GetItemQueryIteratorWithPrefixPartitionKeyReturnsFeedIterator",
+      "file": "Microsoft.Azure.Cosmos/tests/Microsoft.Azure.Cosmos.EmulatorTests/FeedRangeCreateFromPartitionKeyAsyncEmulatorTests.cs",
+      "line": 155,
+      "statuses": [
+        "IgnoreAttribute"
+      ],
+      "categories": [],
+      "selected_by": {}
+    },
+    {
+      "test_id": "Microsoft.Azure.Cosmos.EmulatorTests::Microsoft.Azure.Cosmos.EmulatorTests.FeedRanges.ReadFeedRangeTests.ReadFeedIteratorCore_AllowsParallelProcessing",
+      "file": "Microsoft.Azure.Cosmos/tests/Microsoft.Azure.Cosmos.EmulatorTests/FeedToken/ReadFeedTokenTests.cs",
+      "line": 53,
+      "statuses": [
+        "IgnoreAttribute"
+      ],
+      "categories": [
+        "ReadFeed"
+      ],
+      "selected_by": {}
+    },
+    {
+      "test_id": "Microsoft.Azure.Cosmos.EmulatorTests::Microsoft.Azure.Cosmos.EmulatorTests.FeedRanges.ReadFeedRangeTests.ReadFeedIteratorCore_OfT_WithFeedRange_ReadAll_StopResume",
+      "file": "Microsoft.Azure.Cosmos/tests/Microsoft.Azure.Cosmos.EmulatorTests/FeedToken/ReadFeedTokenTests.cs",
+      "line": 195,
+      "statuses": [
+        "IgnoreAttribute"
+      ],
+      "categories": [
+        "ReadFeed"
+      ],
+      "selected_by": {}
+    },
+    {
+      "test_id": "Microsoft.Azure.Cosmos.EmulatorTests::Microsoft.Azure.Cosmos.SDK.EmulatorTests.ContainerSettingsTests.TestVectorEmbeddingPolicy",
+      "file": "Microsoft.Azure.Cosmos/tests/Microsoft.Azure.Cosmos.EmulatorTests/Fluent/ContainerSettingsTests.cs",
+      "line": 543,
+      "statuses": [
+        "IgnoreAttribute"
+      ],
+      "categories": [],
+      "selected_by": {}
+    },
+    {
+      "test_id": "Microsoft.Azure.Cosmos.EmulatorTests::Microsoft.Azure.Cosmos.SDK.EmulatorTests.ContainerSettingsTests.TestVectorEmbeddingPolicyWithEmbeddingSource",
+      "file": "Microsoft.Azure.Cosmos/tests/Microsoft.Azure.Cosmos.EmulatorTests/Fluent/ContainerSettingsTests.cs",
+      "line": 635,
+      "statuses": [
+        "IgnoreAttribute"
+      ],
+      "categories": [],
+      "selected_by": {}
+    },
+    {
+      "test_id": "Microsoft.Azure.Cosmos.EmulatorTests::Microsoft.Azure.Cosmos.SDK.EmulatorTests.ContainerSettingsTests.TestFullTextSearchPolicyStandardPackageWithQueryExecution",
+      "file": "Microsoft.Azure.Cosmos/tests/Microsoft.Azure.Cosmos.EmulatorTests/Fluent/ContainerSettingsTests.cs",
+      "line": 965,
+      "statuses": [
+        "NoPrJobSelects"
+      ],
+      "categories": [],
+      "selected_by": {}
+    },
+    {
+      "test_id": "Microsoft.Azure.Cosmos.EmulatorTests::Microsoft.Azure.Cosmos.SDK.EmulatorTests.ContainerSettingsTests.TestFullTextSearchPolicyStandardPackageWithStopWords",
+      "file": "Microsoft.Azure.Cosmos/tests/Microsoft.Azure.Cosmos.EmulatorTests/Fluent/ContainerSettingsTests.cs",
+      "line": 1053,
+      "statuses": [
+        "NoPrJobSelects"
+      ],
+      "categories": [],
+      "selected_by": {}
+    },
+    {
+      "test_id": "Microsoft.Azure.Cosmos.EmulatorTests::Microsoft.Azure.Cosmos.SDK.EmulatorTests.ContainerSettingsTests.TestFullTextSearchPolicyStandardPackageUpdateContainer",
+      "file": "Microsoft.Azure.Cosmos/tests/Microsoft.Azure.Cosmos.EmulatorTests/Fluent/ContainerSettingsTests.cs",
+      "line": 1126,
+      "statuses": [
+        "NoPrJobSelects"
+      ],
+      "categories": [],
+      "selected_by": {}
+    },
+    {
+      "test_id": "Microsoft.Azure.Cosmos.EmulatorTests::Microsoft.Azure.Cosmos.SDK.EmulatorTests.ContainerSettingsTests.TestFullTextSearchPolicyStandardPackagePerPathOverrides",
+      "file": "Microsoft.Azure.Cosmos/tests/Microsoft.Azure.Cosmos.EmulatorTests/Fluent/ContainerSettingsTests.cs",
+      "line": 1186,
+      "statuses": [
+        "NoPrJobSelects"
+      ],
+      "categories": [],
+      "selected_by": {}
+    },
+    {
+      "test_id": "Microsoft.Azure.Cosmos.EmulatorTests::Microsoft.Azure.Cosmos.SDK.EmulatorTests.ContainerSettingsTests.TestFullTextSearchPolicyInvalidPackageReturnsError",
+      "file": "Microsoft.Azure.Cosmos/tests/Microsoft.Azure.Cosmos.EmulatorTests/Fluent/ContainerSettingsTests.cs",
+      "line": 1260,
+      "statuses": [
+        "NoPrJobSelects"
+      ],
+      "categories": [],
+      "selected_by": {}
+    },
+    {
+      "test_id": "Microsoft.Azure.Cosmos.EmulatorTests::Microsoft.Azure.Cosmos.SDK.EmulatorTests.ContainerSettingsTests.TestFullTextSearchPolicyAllValidFilterTypes",
+      "file": "Microsoft.Azure.Cosmos/tests/Microsoft.Azure.Cosmos.EmulatorTests/Fluent/ContainerSettingsTests.cs",
+      "line": 1306,
+      "statuses": [
+        "NoPrJobSelects"
+      ],
+      "categories": [],
+      "selected_by": {}
+    },
+    {
+      "test_id": "Microsoft.Azure.Cosmos.EmulatorTests::Microsoft.Azure.Cosmos.SDK.EmulatorTests.ContainerSettingsTests.TestFullTextSearchPolicyInvalidFilterReturnsError",
+      "file": "Microsoft.Azure.Cosmos/tests/Microsoft.Azure.Cosmos.EmulatorTests/Fluent/ContainerSettingsTests.cs",
+      "line": 1353,
+      "statuses": [
+        "NoPrJobSelects"
+      ],
+      "categories": [],
+      "selected_by": {}
+    },
+    {
+      "test_id": "Microsoft.Azure.Cosmos.EmulatorTests::Microsoft.Azure.Cosmos.SDK.EmulatorTests.ContainerSettingsTests.TestFullTextSearchPolicyInvalidTokenizerReturnsError",
+      "file": "Microsoft.Azure.Cosmos/tests/Microsoft.Azure.Cosmos.EmulatorTests/Fluent/ContainerSettingsTests.cs",
+      "line": 1400,
+      "statuses": [
+        "NoPrJobSelects"
+      ],
+      "categories": [],
+      "selected_by": {}
+    },
+    {
+      "test_id": "Microsoft.Azure.Cosmos.EmulatorTests::Microsoft.Azure.Cosmos.SDK.EmulatorTests.ContainerSettingsTests.TestFullTextSearchPolicyFiltersWithLegacyPackageReturnsError",
+      "file": "Microsoft.Azure.Cosmos/tests/Microsoft.Azure.Cosmos.EmulatorTests/Fluent/ContainerSettingsTests.cs",
+      "line": 1445,
+      "statuses": [
+        "NoPrJobSelects"
+      ],
+      "categories": [],
+      "selected_by": {}
+    },
+    {
+      "test_id": "Microsoft.Azure.Cosmos.EmulatorTests::Microsoft.Azure.Cosmos.SDK.EmulatorTests.ContainerSettingsTests.TestFullTextSearchPolicyAllStopWordListKinds",
+      "file": "Microsoft.Azure.Cosmos/tests/Microsoft.Azure.Cosmos.EmulatorTests/Fluent/ContainerSettingsTests.cs",
+      "line": 1491,
+      "statuses": [
+        "NoPrJobSelects"
+      ],
+      "categories": [],
+      "selected_by": {}
+    },
+    {
+      "test_id": "Microsoft.Azure.Cosmos.EmulatorTests::Microsoft.Azure.Cosmos.SDK.EmulatorTests.ContainerSettingsTests.TestFullTextSearchPolicyBothPackageTypesValid",
+      "file": "Microsoft.Azure.Cosmos/tests/Microsoft.Azure.Cosmos.EmulatorTests/Fluent/ContainerSettingsTests.cs",
+      "line": 1541,
+      "statuses": [
+        "NoPrJobSelects"
+      ],
+      "categories": [],
+      "selected_by": {}
+    },
+    {
+      "test_id": "Microsoft.Azure.Cosmos.EmulatorTests::Microsoft.Azure.Cosmos.SDK.EmulatorTests.GatewayClientSideRequestStatsTests.GatewayRetryRequestStatsTest",
+      "file": "Microsoft.Azure.Cosmos/tests/Microsoft.Azure.Cosmos.EmulatorTests/GatewayClientSideRequestStatsTests.cs",
+      "line": 51,
+      "statuses": [
+        "IgnoreAttribute"
+      ],
+      "categories": [],
+      "selected_by": {}
+    },
+    {
+      "test_id": "Microsoft.Azure.Cosmos.EmulatorTests::Microsoft.Azure.Cosmos.SDK.EmulatorTests.GlobalDatabaseAccountTests.TestClientWithNoFailover",
+      "file": "Microsoft.Azure.Cosmos/tests/Microsoft.Azure.Cosmos.EmulatorTests/GlobalDatabaseAccountTests.cs",
+      "line": 457,
+      "statuses": [
+        "Quarantine",
+        "NoPrJobSelects"
+      ],
+      "categories": [
+        "Quarantine"
+      ],
+      "selected_by": {}
+    },
+    {
+      "test_id": "Microsoft.Azure.Cosmos.EmulatorTests::Microsoft.Azure.Cosmos.SDK.EmulatorTests.GlobalDatabaseAccountTests.TestClientWithPreferredRegion",
+      "file": "Microsoft.Azure.Cosmos/tests/Microsoft.Azure.Cosmos.EmulatorTests/GlobalDatabaseAccountTests.cs",
+      "line": 515,
+      "statuses": [
+        "Quarantine",
+        "NoPrJobSelects"
+      ],
+      "categories": [
+        "Quarantine"
+      ],
+      "selected_by": {}
+    },
+    {
+      "test_id": "Microsoft.Azure.Cosmos.EmulatorTests::Microsoft.Azure.Cosmos.SDK.EmulatorTests.GlobalDatabaseAccountTests.TestDocumentClientMemoryLeakDirectTCP",
+      "file": "Microsoft.Azure.Cosmos/tests/Microsoft.Azure.Cosmos.EmulatorTests/GlobalDatabaseAccountTests.cs",
+      "line": 650,
+      "statuses": [
+        "Quarantine",
+        "NoPrJobSelects"
+      ],
+      "categories": [
+        "Quarantine"
+      ],
+      "selected_by": {}
+    },
+    {
+      "test_id": "Microsoft.Azure.Cosmos.EmulatorTests::Microsoft.Azure.Cosmos.SDK.EmulatorTests.GlobalDatabaseAccountTests.TestDocumentClientMemoryLeakDirectHttps",
+      "file": "Microsoft.Azure.Cosmos/tests/Microsoft.Azure.Cosmos.EmulatorTests/GlobalDatabaseAccountTests.cs",
+      "line": 664,
+      "statuses": [
+        "Quarantine",
+        "NoPrJobSelects"
+      ],
+      "categories": [
+        "Quarantine"
+      ],
+      "selected_by": {}
+    },
+    {
+      "test_id": "Microsoft.Azure.Cosmos.EmulatorTests::Microsoft.Azure.Cosmos.SDK.EmulatorTests.GlobalDatabaseAccountTests.TestDocumentClientMemoryLeakGatewayHttps",
+      "file": "Microsoft.Azure.Cosmos/tests/Microsoft.Azure.Cosmos.EmulatorTests/GlobalDatabaseAccountTests.cs",
+      "line": 678,
+      "statuses": [
+        "Quarantine",
+        "NoPrJobSelects"
+      ],
+      "categories": [
+        "Quarantine"
+      ],
+      "selected_by": {}
+    },
+    {
+      "test_id": "Microsoft.Azure.Cosmos.EmulatorTests::Microsoft.Azure.Cosmos.SDK.EmulatorTests.GlobalDatabaseAccountTests.TestDatabaseAccountRegionList",
+      "file": "Microsoft.Azure.Cosmos/tests/Microsoft.Azure.Cosmos.EmulatorTests/GlobalDatabaseAccountTests.cs",
+      "line": 733,
+      "statuses": [
+        "Quarantine",
+        "NoPrJobSelects"
+      ],
+      "categories": [
+        "Quarantine"
+      ],
+      "selected_by": {}
+    },
+    {
+      "test_id": "Microsoft.Azure.Cosmos.EmulatorTests::Microsoft.Azure.Cosmos.SDK.EmulatorTests.GlobalDatabaseAccountTests.TestFailoverAPIs",
+      "file": "Microsoft.Azure.Cosmos/tests/Microsoft.Azure.Cosmos.EmulatorTests/GlobalDatabaseAccountTests.cs",
+      "line": 833,
+      "statuses": [
+        "Quarantine",
+        "NoPrJobSelects"
+      ],
+      "categories": [
+        "Quarantine"
+      ],
+      "selected_by": {}
+    },
+    {
+      "test_id": "Microsoft.Azure.Cosmos.EmulatorTests::Microsoft.Azure.Cosmos.SDK.EmulatorTests.GlobalDatabaseAccountTests.TestGeoCollectionCRUD",
+      "file": "Microsoft.Azure.Cosmos/tests/Microsoft.Azure.Cosmos.EmulatorTests/GlobalDatabaseAccountTests.cs",
+      "line": 840,
+      "statuses": [
+        "Quarantine",
+        "NoPrJobSelects"
+      ],
+      "categories": [
+        "Quarantine"
+      ],
+      "selected_by": {}
+    },
+    {
+      "test_id": "Microsoft.Azure.Cosmos.EmulatorTests::Microsoft.Azure.Cosmos.SDK.EmulatorTests.GlobalDatabaseAccountTests.TestGeoPartitionedCollectionCRUD",
+      "file": "Microsoft.Azure.Cosmos/tests/Microsoft.Azure.Cosmos.EmulatorTests/GlobalDatabaseAccountTests.cs",
+      "line": 847,
+      "statuses": [
+        "Quarantine",
+        "NoPrJobSelects"
+      ],
+      "categories": [
+        "Quarantine"
+      ],
+      "selected_by": {}
+    },
+    {
+      "test_id": "Microsoft.Azure.Cosmos.EmulatorTests::Microsoft.Azure.Cosmos.SDK.EmulatorTests.HeadersValidationTests.ValidateGlobalCompltedLSNAndNumberOfReadRegionsHeader",
+      "file": "Microsoft.Azure.Cosmos/tests/Microsoft.Azure.Cosmos.EmulatorTests/HeadersValidationTests.cs",
+      "line": 779,
+      "statuses": [
+        "Ignore",
+        "IgnoreAttribute"
+      ],
+      "categories": [
+        "Ignore"
+      ],
+      "selected_by": {}
+    },
+    {
+      "test_id": "Microsoft.Azure.Cosmos.EmulatorTests::Microsoft.Azure.Cosmos.Services.Management.Tests.LinqProviderTests.LinqCleanupTests.CleanupLinqTestDatabases",
+      "file": "Microsoft.Azure.Cosmos/tests/Microsoft.Azure.Cosmos.EmulatorTests/Linq/LinqCleanupTests.cs",
+      "line": 23,
+      "statuses": [
+        "IgnoreAttribute"
+      ],
+      "categories": [],
+      "selected_by": {}
+    },
+    {
+      "test_id": "Microsoft.Azure.Cosmos.EmulatorTests::Microsoft.Azure.Cosmos.Services.Management.Tests.LinqProviderTests.LinqGeneralBaselineTests.DebuggingTest",
+      "file": "Microsoft.Azure.Cosmos/tests/Microsoft.Azure.Cosmos.EmulatorTests/Linq/LinqGeneralBaselineTests.cs",
+      "line": 1441,
+      "statuses": [
+        "IgnoreAttribute"
+      ],
+      "categories": [],
+      "selected_by": {}
+    },
+    {
+      "test_id": "Microsoft.Azure.Cosmos.EmulatorTests::Microsoft.Azure.Cosmos.Services.Management.Tests.LinqProviderTests.LinqGeneralBaselineTests.TestSkipTake",
+      "file": "Microsoft.Azure.Cosmos/tests/Microsoft.Azure.Cosmos.EmulatorTests/Linq/LinqGeneralBaselineTests.cs",
+      "line": 1448,
+      "statuses": [
+        "IgnoreAttribute"
+      ],
+      "categories": [],
+      "selected_by": {}
+    },
+    {
+      "test_id": "Microsoft.Azure.Cosmos.EmulatorTests::Microsoft.Azure.Cosmos.Services.Management.Tests.LinqProviderTests.LinqGeneralBaselineTests.TestUnsupportedScenarios",
+      "file": "Microsoft.Azure.Cosmos/tests/Microsoft.Azure.Cosmos.EmulatorTests/Linq/LinqGeneralBaselineTests.cs",
+      "line": 1942,
+      "statuses": [
+        "IgnoreAttribute"
+      ],
+      "categories": [],
+      "selected_by": {}
+    },
+    {
+      "test_id": "Microsoft.Azure.Cosmos.EmulatorTests::Microsoft.Azure.Cosmos.Services.Management.Tests.LinqProviderTests.LinqGeneralBaselineTests.TestDistinctSelectManyIssues",
+      "file": "Microsoft.Azure.Cosmos/tests/Microsoft.Azure.Cosmos.EmulatorTests/Linq/LinqGeneralBaselineTests.cs",
+      "line": 2339,
+      "statuses": [
+        "IgnoreAttribute"
+      ],
+      "categories": [],
+      "selected_by": {}
+    },
+    {
+      "test_id": "Microsoft.Azure.Cosmos.EmulatorTests::Microsoft.Azure.Cosmos.Services.Management.Tests.LinqProviderTests.LinqTranslationBaselineTests.TestMathFunctionsIssues",
+      "file": "Microsoft.Azure.Cosmos/tests/Microsoft.Azure.Cosmos.EmulatorTests/Linq/LinqTranslationBaselineTests.cs",
+      "line": 1033,
+      "statuses": [
+        "IgnoreAttribute"
+      ],
+      "categories": [],
+      "selected_by": {}
+    },
+    {
+      "test_id": "Microsoft.Azure.Cosmos.EmulatorTests::Microsoft.Azure.Cosmos.Services.Management.Tests.LinqProviderTests.LinqTranslationBaselineTests.TestStringFunctionsIssues",
+      "file": "Microsoft.Azure.Cosmos/tests/Microsoft.Azure.Cosmos.EmulatorTests/Linq/LinqTranslationBaselineTests.cs",
+      "line": 1275,
+      "statuses": [
+        "IgnoreAttribute"
+      ],
+      "categories": [],
+      "selected_by": {}
+    },
+    {
+      "test_id": "Microsoft.Azure.Cosmos.EmulatorTests::Microsoft.Azure.Cosmos.Services.Management.Tests.LinqProviderTests.LinqTranslationBaselineTests.TestStringCompareTo",
+      "file": "Microsoft.Azure.Cosmos/tests/Microsoft.Azure.Cosmos.EmulatorTests/Linq/LinqTranslationBaselineTests.cs",
+      "line": 1871,
+      "statuses": [
+        "Ignore",
+        "NoPrJobSelects"
+      ],
+      "categories": [
+        "Ignore"
+      ],
+      "selected_by": {}
+    },
+    {
+      "test_id": "Microsoft.Azure.Cosmos.EmulatorTests::Microsoft.Azure.Cosmos.SDK.EmulatorTests.NameRoutingTests.NameRoutingSmokeDirectTcpTest",
+      "file": "Microsoft.Azure.Cosmos/tests/Microsoft.Azure.Cosmos.EmulatorTests/NameRoutingTests.cs",
+      "line": 43,
+      "statuses": [
+        "NoPrJobSelects"
+      ],
+      "categories": [],
+      "selected_by": {}
+    },
+    {
+      "test_id": "Microsoft.Azure.Cosmos.EmulatorTests::Microsoft.Azure.Cosmos.SDK.EmulatorTests.NameRoutingTests.VerifyGatewayNameIdCacheRefreshDirectTcp",
+      "file": "Microsoft.Azure.Cosmos/tests/Microsoft.Azure.Cosmos.EmulatorTests/NameRoutingTests.cs",
+      "line": 593,
+      "statuses": [
+        "NoPrJobSelects"
+      ],
+      "categories": [],
+      "selected_by": {}
+    },
+    {
+      "test_id": "Microsoft.Azure.Cosmos.EmulatorTests::Microsoft.Azure.Cosmos.SDK.EmulatorTests.NameRoutingTests.VerifyInvalidNameTest",
+      "file": "Microsoft.Azure.Cosmos/tests/Microsoft.Azure.Cosmos.EmulatorTests/NameRoutingTests.cs",
+      "line": 1061,
+      "statuses": [
+        "IgnoreAttribute"
+      ],
+      "categories": [],
+      "selected_by": {}
+    },
+    {
+      "test_id": "Microsoft.Azure.Cosmos.EmulatorTests::Microsoft.Azure.Cosmos.SDK.EmulatorTests.NameRoutingTests.VerifyMasterNodeThrottlingDirectTcp",
+      "file": "Microsoft.Azure.Cosmos/tests/Microsoft.Azure.Cosmos.EmulatorTests/NameRoutingTests.cs",
+      "line": 1210,
+      "statuses": [
+        "NoPrJobSelects"
+      ],
+      "categories": [],
+      "selected_by": {}
+    },
+    {
+      "test_id": "Microsoft.Azure.Cosmos.EmulatorTests::Microsoft.Azure.Cosmos.SDK.EmulatorTests.NameRoutingTests.TestPartitionKeyDefinitionOnCollectionRecreateFromNonPartitionedToPartitionedForQuery",
+      "file": "Microsoft.Azure.Cosmos/tests/Microsoft.Azure.Cosmos.EmulatorTests/NameRoutingTests.cs",
+      "line": 1366,
+      "statuses": [
+        "IgnoreAttribute"
+      ],
+      "categories": [],
+      "selected_by": {}
+    },
+    {
+      "test_id": "Microsoft.Azure.Cosmos.EmulatorTests::Microsoft.Azure.Cosmos.SDK.EmulatorTests.NameRoutingTests.TestPartitionKeyDefinitionOnCollectionRecreateFromNonPartitionedToPartitionedForParallelQuery",
+      "file": "Microsoft.Azure.Cosmos/tests/Microsoft.Azure.Cosmos.EmulatorTests/NameRoutingTests.cs",
+      "line": 1424,
+      "statuses": [
+        "IgnoreAttribute"
+      ],
+      "categories": [],
+      "selected_by": {}
+    },
+    {
+      "test_id": "Microsoft.Azure.Cosmos.EmulatorTests::Microsoft.Azure.Cosmos.SDK.EmulatorTests.NameRoutingTests.TestCollectionRecreateFromMultipartitionToSinglePartitionedForQuery",
+      "file": "Microsoft.Azure.Cosmos/tests/Microsoft.Azure.Cosmos.EmulatorTests/NameRoutingTests.cs",
+      "line": 1479,
+      "statuses": [
+        "IgnoreAttribute"
+      ],
+      "categories": [],
+      "selected_by": {}
+    },
+    {
+      "test_id": "Microsoft.Azure.Cosmos.EmulatorTests::Microsoft.Azure.Cosmos.SDK.EmulatorTests.NameRoutingTests.TestPartitionKeyDefinitionOnCollectionRecreateFromPartitionedToNonPartitionedForQuery",
+      "file": "Microsoft.Azure.Cosmos/tests/Microsoft.Azure.Cosmos.EmulatorTests/NameRoutingTests.cs",
+      "line": 1677,
+      "statuses": [
+        "IgnoreAttribute"
+      ],
+      "categories": [],
+      "selected_by": {}
+    },
+    {
+      "test_id": "Microsoft.Azure.Cosmos.EmulatorTests::Microsoft.Azure.Cosmos.SDK.EmulatorTests.OfferTests.ValidateOfferCreateNegative_1",
+      "file": "Microsoft.Azure.Cosmos/tests/Microsoft.Azure.Cosmos.EmulatorTests/OfferTests.cs",
+      "line": 99,
+      "statuses": [
+        "IgnoreAttribute"
+      ],
+      "categories": [],
+      "selected_by": {}
+    },
+    {
+      "test_id": "Microsoft.Azure.Cosmos.EmulatorTests::Microsoft.Azure.Cosmos.EmulatorTests.Query.ConflictsE2ETest.TestConflicts",
+      "file": "Microsoft.Azure.Cosmos/tests/Microsoft.Azure.Cosmos.EmulatorTests/Query/ConflictsE2ETest.cs",
+      "line": 52,
+      "statuses": [
+        "IgnoreAttribute"
+      ],
+      "categories": [],
+      "selected_by": {}
+    },
+    {
+      "test_id": "Microsoft.Azure.Cosmos.EmulatorTests::Microsoft.Azure.Cosmos.EmulatorTests.Query.NonStreamingOrderByQueryTests.VectorDistanceTestsAsync",
+      "file": "Microsoft.Azure.Cosmos/tests/Microsoft.Azure.Cosmos.EmulatorTests/Query/NonStreamingOrderByQueryTests.cs",
+      "line": 72,
+      "statuses": [
+        "IgnoreAttribute"
+      ],
+      "categories": [
+        "Query"
+      ],
+      "selected_by": {}
+    },
+    {
+      "test_id": "Microsoft.Azure.Cosmos.EmulatorTests::Microsoft.Azure.Cosmos.EmulatorTests.Query.OptimisticDirectExecutionQueryTests.TestClientDisableOdeDefaultValue",
+      "file": "Microsoft.Azure.Cosmos/tests/Microsoft.Azure.Cosmos.EmulatorTests/Query/OptimisticDirectExecutionQueryTests.cs",
+      "line": 664,
+      "statuses": [
+        "IgnoreAttribute"
+      ],
+      "categories": [
+        "Query"
+      ],
+      "selected_by": {}
+    },
+    {
+      "test_id": "Microsoft.Azure.Cosmos.EmulatorTests::Microsoft.Azure.Cosmos.EmulatorTests.Query.PartitioningQueryTests.TestQueryWithSpecialPartitionKeysAsync",
+      "file": "Microsoft.Azure.Cosmos/tests/Microsoft.Azure.Cosmos.EmulatorTests/Query/PartitioningQueryTests.cs",
+      "line": 162,
+      "statuses": [
+        "IgnoreAttribute"
+      ],
+      "categories": [
+        "Query"
+      ],
+      "selected_by": {}
+    },
+    {
+      "test_id": "Microsoft.Azure.Cosmos.EmulatorTests::Microsoft.Azure.Cosmos.EmulatorTests.Query.QueryAdvisorBaselineTest.QueryAdviceParse",
+      "file": "Microsoft.Azure.Cosmos/tests/Microsoft.Azure.Cosmos.EmulatorTests/Query/QueryAdvisorBaselineTests.cs",
+      "line": 55,
+      "statuses": [
+        "IgnoreAttribute"
+      ],
+      "categories": [],
+      "selected_by": {}
+    },
+    {
+      "test_id": "Microsoft.Azure.Cosmos.EmulatorTests::Microsoft.Azure.Cosmos.EmulatorTests.Query.QueryAdvisorTest.TestQueryAdvisorExistence",
+      "file": "Microsoft.Azure.Cosmos/tests/Microsoft.Azure.Cosmos.EmulatorTests/Query/QueryAdvisorTest.cs",
+      "line": 18,
+      "statuses": [
+        "IgnoreAttribute"
+      ],
+      "categories": [
+        "Query"
+      ],
+      "selected_by": {}
+    },
+    {
+      "test_id": "Microsoft.Azure.Cosmos.EmulatorTests::Microsoft.Azure.Cosmos.SDK.EmulatorTests.ContentSerializationPerformanceTests.SetupBenchmark",
+      "file": "Microsoft.Azure.Cosmos/tests/Microsoft.Azure.Cosmos.EmulatorTests/QueryPerfTest/ContentSerializationPerformanceTests.cs",
+      "line": 57,
+      "statuses": [
+        "IgnoreAttribute"
+      ],
+      "categories": [],
+      "selected_by": {}
+    },
+    {
+      "test_id": "Microsoft.Azure.Cosmos.EmulatorTests::Microsoft.Azure.Cosmos.SDK.EmulatorTests.ContentSerializationPerformanceTests.RunBenchmark",
+      "file": "Microsoft.Azure.Cosmos/tests/Microsoft.Azure.Cosmos.EmulatorTests/QueryPerfTest/ContentSerializationPerformanceTests.cs",
+      "line": 98,
+      "statuses": [
+        "IgnoreAttribute"
+      ],
+      "categories": [],
+      "selected_by": {}
+    },
+    {
+      "test_id": "Microsoft.Azure.Cosmos.EmulatorTests::Microsoft.Azure.Cosmos.SDK.EmulatorTests.OptimisticDirectExecutionPerformanceTests.RunAsync",
+      "file": "Microsoft.Azure.Cosmos/tests/Microsoft.Azure.Cosmos.EmulatorTests/QueryPerfTest/OptimisticDirectExecutionPerformanceTests.cs",
+      "line": 102,
+      "statuses": [
+        "IgnoreAttribute"
+      ],
+      "categories": [],
+      "selected_by": {}
+    },
+    {
+      "test_id": "Microsoft.Azure.Cosmos.EmulatorTests::Microsoft.Azure.Cosmos.SDK.EmulatorTests.QueryTests.TestLazyIndexAllTerms",
+      "file": "Microsoft.Azure.Cosmos/tests/Microsoft.Azure.Cosmos.EmulatorTests/QueryTests.cs",
+      "line": 882,
+      "statuses": [
+        "IgnoreAttribute"
+      ],
+      "categories": [
+        "Query"
+      ],
+      "selected_by": {}
+    },
+    {
+      "test_id": "Microsoft.Azure.Cosmos.EmulatorTests::Microsoft.Azure.Cosmos.SDK.EmulatorTests.QueryTests.TestQueryMultiplePartitions",
+      "file": "Microsoft.Azure.Cosmos/tests/Microsoft.Azure.Cosmos.EmulatorTests/QueryTests.cs",
+      "line": 974,
+      "statuses": [
+        "IgnoreAttribute"
+      ],
+      "categories": [
+        "Query"
+      ],
+      "selected_by": {}
+    },
+    {
+      "test_id": "Microsoft.Azure.Cosmos.EmulatorTests::Microsoft.Azure.Cosmos.SDK.EmulatorTests.QueryTests.TestQueryParallelExecution",
+      "file": "Microsoft.Azure.Cosmos/tests/Microsoft.Azure.Cosmos.EmulatorTests/QueryTests.cs",
+      "line": 1218,
+      "statuses": [
+        "IgnoreAttribute"
+      ],
+      "categories": [
+        "Query"
+      ],
+      "selected_by": {}
+    },
+    {
+      "test_id": "Microsoft.Azure.Cosmos.EmulatorTests::Microsoft.Azure.Cosmos.SDK.EmulatorTests.QueryTests.TestQueryNonExistentRangeInContinuationToken",
+      "file": "Microsoft.Azure.Cosmos/tests/Microsoft.Azure.Cosmos.EmulatorTests/QueryTests.cs",
+      "line": 1603,
+      "statuses": [
+        "IgnoreAttribute"
+      ],
+      "categories": [
+        "Query"
+      ],
+      "selected_by": {}
+    },
+    {
+      "test_id": "Microsoft.Azure.Cosmos.EmulatorTests::Microsoft.Azure.Cosmos.SDK.EmulatorTests.QueryTests.TestQueryMetricsHeaders",
+      "file": "Microsoft.Azure.Cosmos/tests/Microsoft.Azure.Cosmos.EmulatorTests/QueryTests.cs",
+      "line": 1825,
+      "statuses": [
+        "IgnoreAttribute"
+      ],
+      "categories": [
+        "Query"
+      ],
+      "selected_by": {}
+    },
+    {
+      "test_id": "Microsoft.Azure.Cosmos.EmulatorTests::Microsoft.Azure.Cosmos.SDK.EmulatorTests.QueryTests.TestForceQueryScanHeaders",
+      "file": "Microsoft.Azure.Cosmos/tests/Microsoft.Azure.Cosmos.EmulatorTests/QueryTests.cs",
+      "line": 1894,
+      "statuses": [
+        "IgnoreAttribute"
+      ],
+      "categories": [
+        "Query"
+      ],
+      "selected_by": {}
+    },
+    {
+      "test_id": "Microsoft.Azure.Cosmos.EmulatorTests::Microsoft.Azure.Cosmos.SDK.EmulatorTests.SemanticRerankingIntegrationTests.SemanticRerankTest",
+      "file": "Microsoft.Azure.Cosmos/tests/Microsoft.Azure.Cosmos.EmulatorTests/SemanticRerankingIntegrationTests.cs",
+      "line": 62,
+      "statuses": [
+        "Ignore",
+        "NoPrJobSelects"
+      ],
+      "categories": [
+        "Ignore"
+      ],
+      "selected_by": {}
+    },
+    {
+      "test_id": "Microsoft.Azure.Cosmos.EmulatorTests::Microsoft.Azure.Cosmos.SDK.EmulatorTests.SmokeTests.AssembliesExist",
+      "file": "Microsoft.Azure.Cosmos/tests/Microsoft.Azure.Cosmos.EmulatorTests/SmokeTests.cs",
+      "line": 46,
+      "statuses": [
+        "IgnoreAttribute"
+      ],
+      "categories": [
+        "Emulator"
+      ],
+      "selected_by": {}
+    },
+    {
+      "test_id": "Microsoft.Azure.Cosmos.EmulatorTests::Microsoft.Azure.Cosmos.SDK.EmulatorTests.SmokeTests.ByPassQueryParsing",
+      "file": "Microsoft.Azure.Cosmos/tests/Microsoft.Azure.Cosmos.EmulatorTests/SmokeTests.cs",
+      "line": 56,
+      "statuses": [
+        "IgnoreAttribute"
+      ],
+      "categories": [
+        "Emulator"
+      ],
+      "selected_by": {}
+    },
+    {
+      "test_id": "Microsoft.Azure.Cosmos.EmulatorTests::Microsoft.Azure.Cosmos.EmulatorTests.Tracing.EndToEndTraceWriterBaselineTests.QueryAsync",
+      "file": "Microsoft.Azure.Cosmos/tests/Microsoft.Azure.Cosmos.EmulatorTests/Tracing/EndToEndTraceWriterBaselineTests.cs",
+      "line": 495,
+      "statuses": [
+        "Flaky"
+      ],
+      "categories": [
+        "Flaky",
+        "UpdateContract"
+      ],
+      "selected_by": {
+        "pr.emulator.flaky": "selected"
+      }
+    },
+    {
+      "test_id": "Microsoft.Azure.Cosmos.EmulatorTests::Microsoft.Azure.Cosmos.EmulatorTests.Tracing.EndToEndTraceWriterBaselineTests.TypedPointOperationsAsync",
+      "file": "Microsoft.Azure.Cosmos/tests/Microsoft.Azure.Cosmos.EmulatorTests/Tracing/EndToEndTraceWriterBaselineTests.cs",
+      "line": 820,
+      "statuses": [
+        "Flaky"
+      ],
+      "categories": [
+        "Flaky",
+        "UpdateContract"
+      ],
+      "selected_by": {
+        "pr.emulator.flaky": "selected"
+      }
+    },
+    {
+      "test_id": "Microsoft.Azure.Cosmos.Tests::Microsoft.Azure.Cosmos.Tests.BinaryEncodingOverTheWireTests.CheckThatAllTestsAreRunning",
+      "file": "Microsoft.Azure.Cosmos/tests/Microsoft.Azure.Cosmos.Tests/BinaryEncodingOverTheWireTests.cs",
+      "line": 102,
+      "statuses": [
+        "Quarantine",
+        "NoPrJobSelects"
+      ],
+      "categories": [
+        "Quarantine"
+      ],
+      "selected_by": {}
+    },
+    {
+      "test_id": "Microsoft.Azure.Cosmos.Tests::Microsoft.Azure.Cosmos.Tests.BinaryEncodingOverTheWireTests.CombinedScriptsDataTest",
+      "file": "Microsoft.Azure.Cosmos/tests/Microsoft.Azure.Cosmos.Tests/BinaryEncodingOverTheWireTests.cs",
+      "line": 117,
+      "statuses": [
+        "Quarantine",
+        "NoPrJobSelects"
+      ],
+      "categories": [
+        "Quarantine"
+      ],
+      "selected_by": {}
+    },
+    {
+      "test_id": "Microsoft.Azure.Cosmos.Tests::Microsoft.Azure.Cosmos.Tests.BinaryEncodingOverTheWireTests.CountriesTest",
+      "file": "Microsoft.Azure.Cosmos/tests/Microsoft.Azure.Cosmos.Tests/BinaryEncodingOverTheWireTests.cs",
+      "line": 125,
+      "statuses": [
+        "Quarantine",
+        "NoPrJobSelects"
+      ],
+      "categories": [
+        "Quarantine"
+      ],
+      "selected_by": {}
+    },
+    {
+      "test_id": "Microsoft.Azure.Cosmos.Tests::Microsoft.Azure.Cosmos.Tests.BinaryEncodingOverTheWireTests.DevTestCollTest",
+      "file": "Microsoft.Azure.Cosmos/tests/Microsoft.Azure.Cosmos.Tests/BinaryEncodingOverTheWireTests.cs",
+      "line": 132,
+      "statuses": [
+        "Quarantine",
+        "NoPrJobSelects"
+      ],
+      "categories": [
+        "Quarantine"
+      ],
+      "selected_by": {}
+    },
+    {
+      "test_id": "Microsoft.Azure.Cosmos.Tests::Microsoft.Azure.Cosmos.Tests.BinaryEncodingOverTheWireTests.LastFMTest",
+      "file": "Microsoft.Azure.Cosmos/tests/Microsoft.Azure.Cosmos.Tests/BinaryEncodingOverTheWireTests.cs",
+      "line": 138,
+      "statuses": [
+        "Quarantine",
+        "NoPrJobSelects"
+      ],
+      "categories": [
+        "Quarantine"
+      ],
+      "selected_by": {}
+    },
+    {
+      "test_id": "Microsoft.Azure.Cosmos.Tests::Microsoft.Azure.Cosmos.Tests.BinaryEncodingOverTheWireTests.LogDataTest",
+      "file": "Microsoft.Azure.Cosmos/tests/Microsoft.Azure.Cosmos.Tests/BinaryEncodingOverTheWireTests.cs",
+      "line": 144,
+      "statuses": [
+        "Quarantine",
+        "NoPrJobSelects"
+      ],
+      "categories": [
+        "Quarantine"
+      ],
+      "selected_by": {}
+    },
+    {
+      "test_id": "Microsoft.Azure.Cosmos.Tests::Microsoft.Azure.Cosmos.Tests.BinaryEncodingOverTheWireTests.MillionSong1KDocumentsTest",
+      "file": "Microsoft.Azure.Cosmos/tests/Microsoft.Azure.Cosmos.Tests/BinaryEncodingOverTheWireTests.cs",
+      "line": 150,
+      "statuses": [
+        "Quarantine",
+        "NoPrJobSelects"
+      ],
+      "categories": [
+        "Quarantine"
+      ],
+      "selected_by": {}
+    },
+    {
+      "test_id": "Microsoft.Azure.Cosmos.Tests::Microsoft.Azure.Cosmos.Tests.BinaryEncodingOverTheWireTests.MsnCollectionTest",
+      "file": "Microsoft.Azure.Cosmos/tests/Microsoft.Azure.Cosmos.Tests/BinaryEncodingOverTheWireTests.cs",
+      "line": 156,
+      "statuses": [
+        "Quarantine",
+        "NoPrJobSelects"
+      ],
+      "categories": [
+        "Quarantine"
+      ],
+      "selected_by": {}
+    },
+    {
+      "test_id": "Microsoft.Azure.Cosmos.Tests::Microsoft.Azure.Cosmos.Tests.BinaryEncodingOverTheWireTests.NutritionDataTest",
+      "file": "Microsoft.Azure.Cosmos/tests/Microsoft.Azure.Cosmos.Tests/BinaryEncodingOverTheWireTests.cs",
+      "line": 162,
+      "statuses": [
+        "Quarantine",
+        "NoPrJobSelects"
+      ],
+      "categories": [
+        "Quarantine"
+      ],
+      "selected_by": {}
+    },
+    {
+      "test_id": "Microsoft.Azure.Cosmos.Tests::Microsoft.Azure.Cosmos.Tests.BinaryEncodingOverTheWireTests.RunsCollectionTest",
+      "file": "Microsoft.Azure.Cosmos/tests/Microsoft.Azure.Cosmos.Tests/BinaryEncodingOverTheWireTests.cs",
+      "line": 168,
+      "statuses": [
+        "Quarantine",
+        "NoPrJobSelects"
+      ],
+      "categories": [
+        "Quarantine"
+      ],
+      "selected_by": {}
+    },
+    {
+      "test_id": "Microsoft.Azure.Cosmos.Tests::Microsoft.Azure.Cosmos.Tests.BinaryEncodingOverTheWireTests.StatesCommitteesTest",
+      "file": "Microsoft.Azure.Cosmos/tests/Microsoft.Azure.Cosmos.Tests/BinaryEncodingOverTheWireTests.cs",
+      "line": 174,
+      "statuses": [
+        "Quarantine",
+        "NoPrJobSelects"
+      ],
+      "categories": [
+        "Quarantine"
+      ],
+      "selected_by": {}
+    },
+    {
+      "test_id": "Microsoft.Azure.Cosmos.Tests::Microsoft.Azure.Cosmos.Tests.BinaryEncodingOverTheWireTests.StatesLegislatorsTest",
+      "file": "Microsoft.Azure.Cosmos/tests/Microsoft.Azure.Cosmos.Tests/BinaryEncodingOverTheWireTests.cs",
+      "line": 180,
+      "statuses": [
+        "Quarantine",
+        "NoPrJobSelects"
+      ],
+      "categories": [
+        "Quarantine"
+      ],
+      "selected_by": {}
+    },
+    {
+      "test_id": "Microsoft.Azure.Cosmos.Tests::Microsoft.Azure.Cosmos.Tests.BinaryEncodingOverTheWireTests.Store01Test",
+      "file": "Microsoft.Azure.Cosmos/tests/Microsoft.Azure.Cosmos.Tests/BinaryEncodingOverTheWireTests.cs",
+      "line": 186,
+      "statuses": [
+        "Quarantine",
+        "NoPrJobSelects"
+      ],
+      "categories": [
+        "Quarantine"
+      ],
+      "selected_by": {}
+    },
+    {
+      "test_id": "Microsoft.Azure.Cosmos.Tests::Microsoft.Azure.Cosmos.Tests.BinaryEncodingOverTheWireTests.TicinoErrorBucketsTest",
+      "file": "Microsoft.Azure.Cosmos/tests/Microsoft.Azure.Cosmos.Tests/BinaryEncodingOverTheWireTests.cs",
+      "line": 192,
+      "statuses": [
+        "Quarantine",
+        "NoPrJobSelects"
+      ],
+      "categories": [
+        "Quarantine"
+      ],
+      "selected_by": {}
+    },
+    {
+      "test_id": "Microsoft.Azure.Cosmos.Tests::Microsoft.Azure.Cosmos.Tests.BinaryEncodingOverTheWireTests.TwitterDataTest",
+      "file": "Microsoft.Azure.Cosmos/tests/Microsoft.Azure.Cosmos.Tests/BinaryEncodingOverTheWireTests.cs",
+      "line": 198,
+      "statuses": [
+        "Quarantine",
+        "NoPrJobSelects"
+      ],
+      "categories": [
+        "Quarantine"
+      ],
+      "selected_by": {}
+    },
+    {
+      "test_id": "Microsoft.Azure.Cosmos.Tests::Microsoft.Azure.Cosmos.Tests.BinaryEncodingOverTheWireTests.Ups1Test",
+      "file": "Microsoft.Azure.Cosmos/tests/Microsoft.Azure.Cosmos.Tests/BinaryEncodingOverTheWireTests.cs",
+      "line": 204,
+      "statuses": [
+        "Quarantine",
+        "NoPrJobSelects"
+      ],
+      "categories": [
+        "Quarantine"
+      ],
+      "selected_by": {}
+    },
+    {
+      "test_id": "Microsoft.Azure.Cosmos.Tests::Microsoft.Azure.Cosmos.Tests.BinaryEncodingOverTheWireTests.XpertEventsTest",
+      "file": "Microsoft.Azure.Cosmos/tests/Microsoft.Azure.Cosmos.Tests/BinaryEncodingOverTheWireTests.cs",
+      "line": 210,
+      "statuses": [
+        "Quarantine",
+        "NoPrJobSelects"
+      ],
+      "categories": [
+        "Quarantine"
+      ],
+      "selected_by": {}
+    },
+    {
+      "test_id": "Microsoft.Azure.Cosmos.Tests::Microsoft.Azure.Cosmos.Tests.Contracts.CosmosVirtualUnitTest.VerifyAllPublicMembersAreVirtualUnitTesting",
+      "file": "Microsoft.Azure.Cosmos/tests/Microsoft.Azure.Cosmos.Tests/Contracts/CosmosVirtualUnitTest.cs",
+      "line": 19,
+      "statuses": [
+        "IgnoreAttribute"
+      ],
+      "categories": [],
+      "selected_by": {}
+    },
+    {
+      "test_id": "Microsoft.Azure.Cosmos.Tests::Microsoft.Azure.Cosmos.Tests.CosmosAuthorizationTests.TestTokenCredentialBackgroundRefreshAsync",
+      "file": "Microsoft.Azure.Cosmos/tests/Microsoft.Azure.Cosmos.Tests/CosmosAuthorizationTests.cs",
+      "line": 367,
+      "statuses": [
+        "Flaky"
+      ],
+      "categories": [
+        "Flaky"
+      ],
+      "selected_by": {
+        "pr.unit": "selected",
+        "pr.unit.flaky": "selected",
+        "pr.unit.coverage": "selected",
+        "pr.preview.unit": "selected",
+        "pr.preview.unit.flaky": "selected"
+      }
+    },
+    {
+      "test_id": "Microsoft.Azure.Cosmos.Tests::Microsoft.Azure.Cosmos.Tests.CosmosBadReplicaTests.TestGoneFromServiceScenarioAsync",
+      "file": "Microsoft.Azure.Cosmos/tests/Microsoft.Azure.Cosmos.Tests/CosmosBadReplicaTests.cs",
+      "line": 22,
+      "statuses": [
+        "Flaky"
+      ],
+      "categories": [
+        "Flaky"
+      ],
+      "selected_by": {
+        "pr.unit": "selected",
+        "pr.unit.flaky": "selected",
+        "pr.unit.coverage": "selected",
+        "pr.preview.unit": "selected",
+        "pr.preview.unit.flaky": "selected"
+      }
+    },
+    {
+      "test_id": "Microsoft.Azure.Cosmos.Tests::Microsoft.Azure.Cosmos.Tests.CosmosHttpClientCoreTests.RetryTransientIssuesTestAsync",
+      "file": "Microsoft.Azure.Cosmos/tests/Microsoft.Azure.Cosmos.Tests/CosmosHttpClientCoreTests.cs",
+      "line": 202,
+      "statuses": [
+        "Flaky"
+      ],
+      "categories": [
+        "Flaky"
+      ],
+      "selected_by": {
+        "pr.unit": "selected",
+        "pr.unit.flaky": "selected",
+        "pr.unit.coverage": "selected",
+        "pr.preview.unit": "selected",
+        "pr.preview.unit.flaky": "selected"
+      }
+    },
+    {
+      "test_id": "Microsoft.Azure.Cosmos.Tests::Microsoft.Azure.Cosmos.Tests.CosmosHttpClientCoreTests.RetryTransientIssuesForQueryPlanTestAsync",
+      "file": "Microsoft.Azure.Cosmos/tests/Microsoft.Azure.Cosmos.Tests/CosmosHttpClientCoreTests.cs",
+      "line": 534,
+      "statuses": [
+        "Flaky"
+      ],
+      "categories": [
+        "Flaky"
+      ],
+      "selected_by": {
+        "pr.unit": "selected",
+        "pr.unit.flaky": "selected",
+        "pr.unit.coverage": "selected",
+        "pr.preview.unit": "selected",
+        "pr.preview.unit.flaky": "selected"
+      }
+    },
+    {
+      "test_id": "Microsoft.Azure.Cosmos.Tests::Microsoft.Azure.Cosmos.Test.ConsistencyWriterTests.ConsistencyWriter_BarrierRequest_PropagatesExceptionlessFlagsAsync",
+      "file": "Microsoft.Azure.Cosmos/tests/Microsoft.Azure.Cosmos.Tests/Direct/Store/ConsistencyWriterTests.cs",
+      "line": 1241,
+      "statuses": [
+        "IgnoreAttribute"
+      ],
+      "categories": [],
+      "selected_by": {}
+    },
+    {
+      "test_id": "Microsoft.Azure.Cosmos.Tests::Microsoft.Azure.Cosmos.Test.ConsistencyWriterTests.ConsistencyWriter_BarrierRequest_PropagatesAllExceptionlessFlagsAsync",
+      "file": "Microsoft.Azure.Cosmos/tests/Microsoft.Azure.Cosmos.Tests/Direct/Store/ConsistencyWriterTests.cs",
+      "line": 1299,
+      "statuses": [
+        "IgnoreAttribute"
+      ],
+      "categories": [],
+      "selected_by": {}
+    },
+    {
+      "test_id": "Microsoft.Azure.Cosmos.Tests::Microsoft.Azure.Cosmos.Direct.Test.TransportSerializationTests.SerializeResponseTest",
+      "file": "Microsoft.Azure.Cosmos/tests/Microsoft.Azure.Cosmos.Tests/Direct/Transport/TransportSerializationTests.cs",
+      "line": 762,
+      "statuses": [
+        "IgnoreAttribute"
+      ],
+      "categories": [],
+      "selected_by": {}
+    },
+    {
+      "test_id": "Microsoft.Azure.Cosmos.Tests::Microsoft.Azure.Cosmos.GlobalEndpointManagerTest.EndpointFailureMockTest",
+      "file": "Microsoft.Azure.Cosmos/tests/Microsoft.Azure.Cosmos.Tests/GlobalEndpointManagerTest.cs",
+      "line": 30,
+      "statuses": [
+        "Flaky"
+      ],
+      "categories": [
+        "Flaky"
+      ],
+      "selected_by": {
+        "pr.unit": "selected",
+        "pr.unit.flaky": "selected",
+        "pr.unit.coverage": "selected",
+        "pr.preview.unit": "selected",
+        "pr.preview.unit.flaky": "selected"
+      }
+    },
+    {
+      "test_id": "Microsoft.Azure.Cosmos.Tests::Microsoft.Azure.Cosmos.Tests.Json.JsonNavigatorTests.CuratedDocumentCountriesTest",
+      "file": "Microsoft.Azure.Cosmos/tests/Microsoft.Azure.Cosmos.Tests/Json/JsonNavigatorTests.cs",
+      "line": 375,
+      "statuses": [
+        "IgnoreAttribute"
+      ],
+      "categories": [],
+      "selected_by": {}
+    },
+    {
+      "test_id": "Microsoft.Azure.Cosmos.Tests::Microsoft.Azure.Cosmos.Tests.Json.JsonRoundTripsTests.CountriesTest",
+      "file": "Microsoft.Azure.Cosmos/tests/Microsoft.Azure.Cosmos.Tests/Json/JsonRoundtripTests.cs",
+      "line": 459,
+      "statuses": [
+        "IgnoreAttribute"
+      ],
+      "categories": [],
+      "selected_by": {}
+    },
+    {
+      "test_id": "Microsoft.Azure.Cosmos.Tests::Microsoft.Azure.Cosmos.Tests.MSBuild.CosmosTargetsInteropPublishTests.Publish_WithNonWindowsRuntimeIdentifier_DoesNotCopyWindowsDlls",
+      "file": "Microsoft.Azure.Cosmos/tests/Microsoft.Azure.Cosmos.Tests/MSBuild/CosmosTargetsInteropPublishTests.cs",
+      "line": 77,
+      "statuses": [
+        "LongRunning"
+      ],
+      "categories": [
+        "LongRunning"
+      ],
+      "selected_by": {
+        "pr.unit": "selected",
+        "pr.unit.coverage": "selected",
+        "pr.qpi.linux": "selected",
+        "pr.preview.unit": "selected"
+      }
+    },
+    {
+      "test_id": "Microsoft.Azure.Cosmos.Tests::Microsoft.Azure.Cosmos.Tests.MSBuild.CosmosTargetsInteropPublishTests.Publish_WithWindowsRuntimeIdentifier_CopiesWindowsDlls",
+      "file": "Microsoft.Azure.Cosmos/tests/Microsoft.Azure.Cosmos.Tests/MSBuild/CosmosTargetsInteropPublishTests.cs",
+      "line": 106,
+      "statuses": [
+        "LongRunning"
+      ],
+      "categories": [
+        "LongRunning"
+      ],
+      "selected_by": {
+        "pr.unit": "selected",
+        "pr.unit.coverage": "selected",
+        "pr.qpi.linux": "selected",
+        "pr.preview.unit": "selected"
+      }
+    },
+    {
+      "test_id": "Microsoft.Azure.Cosmos.Tests::Microsoft.Azure.Cosmos.Tests.MSBuild.CosmosTargetsInteropPublishTests.Publish_WithoutRuntimeIdentifier_CopiesWindowsDlls",
+      "file": "Microsoft.Azure.Cosmos/tests/Microsoft.Azure.Cosmos.Tests/MSBuild/CosmosTargetsInteropPublishTests.cs",
+      "line": 122,
+      "statuses": [
+        "LongRunning"
+      ],
+      "categories": [
+        "LongRunning"
+      ],
+      "selected_by": {
+        "pr.unit": "selected",
+        "pr.unit.coverage": "selected",
+        "pr.qpi.linux": "selected",
+        "pr.preview.unit": "selected"
+      }
+    },
+    {
+      "test_id": "Microsoft.Azure.Cosmos.Tests::Microsoft.Azure.Cosmos.Tests.MSBuild.CosmosTargetsInteropPublishTests.Publish_WithSourceProjectReference_SelectsNativePayload",
+      "file": "Microsoft.Azure.Cosmos/tests/Microsoft.Azure.Cosmos.Tests/MSBuild/CosmosTargetsInteropPublishTests.cs",
+      "line": 133,
+      "statuses": [
+        "LongRunning"
+      ],
+      "categories": [
+        "LongRunning"
+      ],
+      "selected_by": {
+        "pr.unit": "selected",
+        "pr.unit.coverage": "selected",
+        "pr.qpi.linux": "selected",
+        "pr.preview.unit": "selected"
+      }
+    },
+    {
+      "test_id": "Microsoft.Azure.Cosmos.Tests::Microsoft.Azure.Cosmos.Tests.MSBuild.CosmosTargetsInteropPublishTests.Direct_MetadataMatchesAssemblyVersion",
+      "file": "Microsoft.Azure.Cosmos/tests/Microsoft.Azure.Cosmos.Tests/MSBuild/CosmosTargetsInteropPublishTests.cs",
+      "line": 162,
+      "statuses": [
+        "LongRunning"
+      ],
+      "categories": [
+        "LongRunning"
+      ],
+      "selected_by": {
+        "pr.unit": "selected",
+        "pr.unit.coverage": "selected",
+        "pr.qpi.linux": "selected",
+        "pr.preview.unit": "selected"
+      }
+    },
+    {
+      "test_id": "Microsoft.Azure.Cosmos.Tests::Microsoft.Azure.Cosmos.Tests.MSBuild.CosmosTargetsInteropPublishTests.Direct_WithGlobalSdkConstants_PreservesProjectConstants",
+      "file": "Microsoft.Azure.Cosmos/tests/Microsoft.Azure.Cosmos.Tests/MSBuild/CosmosTargetsInteropPublishTests.cs",
+      "line": 181,
+      "statuses": [
+        "LongRunning"
+      ],
+      "categories": [
+        "LongRunning"
+      ],
+      "selected_by": {
+        "pr.unit": "selected",
+        "pr.unit.coverage": "selected",
+        "pr.qpi.linux": "selected",
+        "pr.preview.unit": "selected"
+      }
+    },
+    {
+      "test_id": "Microsoft.Azure.Cosmos.Tests::Microsoft.Azure.Cosmos.Tests.MSBuild.CosmosTargetsInteropPublishTests.CommandTimeoutPreservesCapturedOutput",
+      "file": "Microsoft.Azure.Cosmos/tests/Microsoft.Azure.Cosmos.Tests/MSBuild/CosmosTargetsInteropPublishTests.cs",
+      "line": 204,
+      "statuses": [
+        "LongRunning"
+      ],
+      "categories": [
+        "LongRunning"
+      ],
+      "selected_by": {
+        "pr.unit": "selected",
+        "pr.unit.coverage": "selected",
+        "pr.qpi.linux": "selected",
+        "pr.preview.unit": "selected"
+      }
+    },
+    {
+      "test_id": "Microsoft.Azure.Cosmos.Tests::Microsoft.Azure.Cosmos.Tests.MSBuild.CosmosTargetsInteropPublishTests.Package_UniqueVersionPreservesAssemblyIdentity",
+      "file": "Microsoft.Azure.Cosmos/tests/Microsoft.Azure.Cosmos.Tests/MSBuild/CosmosTargetsInteropPublishTests.cs",
+      "line": 264,
+      "statuses": [
+        "LongRunning"
+      ],
+      "categories": [
+        "LongRunning"
+      ],
+      "selected_by": {
+        "pr.unit": "selected",
+        "pr.unit.coverage": "selected",
+        "pr.qpi.linux": "selected",
+        "pr.preview.unit": "selected"
+      }
+    },
+    {
+      "test_id": "Microsoft.Azure.Cosmos.Tests::Microsoft.Azure.Cosmos.Tests.MSBuild.CosmosTargetsInteropPublishTests.Package_NativePayloadsMatchRestoredPackages",
+      "file": "Microsoft.Azure.Cosmos/tests/Microsoft.Azure.Cosmos.Tests/MSBuild/CosmosTargetsInteropPublishTests.cs",
+      "line": 297,
+      "statuses": [
+        "LongRunning"
+      ],
+      "categories": [
+        "LongRunning"
+      ],
+      "selected_by": {
+        "pr.unit": "selected",
+        "pr.unit.coverage": "selected",
+        "pr.qpi.linux": "selected",
+        "pr.preview.unit": "selected"
+      }
+    },
+    {
+      "test_id": "Microsoft.Azure.Cosmos.Tests::Microsoft.Azure.Cosmos.Tests.MSBuild.CosmosTargetsInteropPublishTests.Publish_WindowsX64_ExecutesNativeQueryPlanning",
+      "file": "Microsoft.Azure.Cosmos/tests/Microsoft.Azure.Cosmos.Tests/MSBuild/CosmosTargetsInteropPublishTests.cs",
+      "line": 334,
+      "statuses": [
+        "LongRunning"
+      ],
+      "categories": [
+        "LongRunning",
+        "Windows"
+      ],
+      "selected_by": {
+        "pr.unit": "selected",
+        "pr.unit.coverage": "selected",
+        "pr.qpi.linux": "selected",
+        "pr.preview.unit": "selected"
+      }
+    },
+    {
+      "test_id": "Microsoft.Azure.Cosmos.Tests::Microsoft.Azure.Cosmos.Tests.Query.OfflineEngineTests.BuiltinFunctionEvaluatorTests.UPPER",
+      "file": "Microsoft.Azure.Cosmos/tests/Microsoft.Azure.Cosmos.Tests/Query/OfflineEngineTests/BuiltinFunctionEvaluatorTests.cs",
+      "line": 412,
+      "statuses": [
+        "IgnoreAttribute"
+      ],
+      "categories": [],
+      "selected_by": {}
+    },
+    {
+      "test_id": "Microsoft.Azure.Cosmos.Tests::Microsoft.Azure.Cosmos.Tests.Query.Pipeline.FullPipelineTests.OrderByWithJoins",
+      "file": "Microsoft.Azure.Cosmos/tests/Microsoft.Azure.Cosmos.Tests/Query/Pipeline/FullPipelineTests.cs",
+      "line": 119,
+      "statuses": [
+        "IgnoreAttribute"
+      ],
+      "categories": [],
+      "selected_by": {}
+    },
+    {
+      "test_id": "Microsoft.Azure.Cosmos.Tests::Microsoft.Azure.Cosmos.Tests.Query.Pipeline.FullPipelineTests.GroupBy",
+      "file": "Microsoft.Azure.Cosmos/tests/Microsoft.Azure.Cosmos.Tests/Query/Pipeline/FullPipelineTests.cs",
+      "line": 215,
+      "statuses": [
+        "IgnoreAttribute"
+      ],
+      "categories": [],
+      "selected_by": {}
+    },
+    {
+      "test_id": "Microsoft.Azure.Cosmos.Tests::Microsoft.Azure.Cosmos.Tests.Routing.PartitionRoutingHelperTest.TestExtractPartitionKeyRangeFromHeaders",
+      "file": "Microsoft.Azure.Cosmos/tests/Microsoft.Azure.Cosmos.Tests/Routing/PartitionRoutingHelperTest.cs",
+      "line": 36,
+      "statuses": [
+        "Quarantine",
+        "IgnoreAttribute"
+      ],
+      "categories": [
+        "Quarantine"
+      ],
+      "selected_by": {}
+    },
+    {
+      "test_id": "Microsoft.Azure.Cosmos.Tests::Microsoft.Azure.Cosmos.Tests.Routing.PartitionRoutingHelperTest.TestAddFormattedContinuationToHeader",
+      "file": "Microsoft.Azure.Cosmos/tests/Microsoft.Azure.Cosmos.Tests/Routing/PartitionRoutingHelperTest.cs",
+      "line": 92,
+      "statuses": [
+        "Quarantine",
+        "IgnoreAttribute"
+      ],
+      "categories": [
+        "Quarantine"
+      ],
+      "selected_by": {}
+    }
+  ]
+}

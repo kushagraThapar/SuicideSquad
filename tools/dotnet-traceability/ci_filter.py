@@ -126,3 +126,120 @@ def matches(expr, test):
     if not expr or not expr.strip():
         return True
     return evaluate(parse(expr), test)
+
+
+# ---------------------------------------------------------------------------
+# Job selection = project match AND declared filter match AND compiled in the
+# job's build. Preprocessor guards use three-valued logic (None = unknown).
+
+_GUARD_TOKEN = re.compile(r'\s*(\(|\)|&&|\|\||!|[A-Za-z_][A-Za-z0-9_]*)')
+_NET_OR_GREATER = re.compile(r'NET(\d+)_(\d+)_OR_GREATER\Z')
+_NET_EXACT = re.compile(r'NET(\d+)_(\d+)\Z')
+
+
+def _tfm_version(tfm):
+    m = re.match(r'net(\d+)\.(\d+)', tfm)
+    return (int(m.group(1)), int(m.group(2))) if m else None
+
+
+def _symbol(name, job, tfm, known_absent):
+    if name in job.get('known_defines', []):
+        return True
+    ver = _tfm_version(tfm)
+    m = _NET_OR_GREATER.match(name)
+    if m and ver:
+        return ver >= (int(m.group(1)), int(m.group(2)))
+    m = _NET_EXACT.match(name)
+    if m and ver:
+        return ver == (int(m.group(1)), int(m.group(2)))
+    if name in known_absent or name in job.get('known_undefined', []):
+        return False
+    return None
+
+
+def _guard_value(expr, job, tfm, known_absent):
+    expr = expr.split('//', 1)[0]
+    toks = [t for t in _GUARD_TOKEN.findall(expr) if t.strip()]
+    pos = 0
+
+    def peek():
+        return toks[pos] if pos < len(toks) else None
+
+    def take():
+        nonlocal pos
+        pos += 1
+        return toks[pos - 1]
+
+    def p_or():
+        v = p_and()
+        while peek() == '||':
+            take()
+            w = p_and()
+            v = True if (v is True or w is True) else (None if (v is None or w is None) else False)
+        return v
+
+    def p_and():
+        v = p_not()
+        while peek() == '&&':
+            take()
+            w = p_not()
+            v = False if (v is False or w is False) else (None if (v is None or w is None) else True)
+        return v
+
+    def p_not():
+        if peek() == '!':
+            take()
+            v = p_not()
+            return None if v is None else not v
+        if peek() == '(':
+            take()
+            v = p_or()
+            if peek() == ')':
+                take()
+            return v
+        tok = take() if peek() else None
+        return _symbol(tok, job, tfm, known_absent) if tok else None
+
+    try:
+        return p_or()
+    except IndexError:
+        return None
+
+
+def compiled_in(test, job, known_absent=()):
+    """True/False/None: is the test compiled in at least one of the job's TFMs?"""
+    guards = test.get('preprocessor_guards') or []
+    if not guards:
+        return True
+    results = []
+    for tfm in job.get('target_frameworks', ['net6.0']):
+        vals = [_guard_value(g, job, tfm, known_absent) for g in guards]
+        if any(v is False for v in vals):
+            results.append(False)
+        elif all(v is True for v in vals):
+            results.append(True)
+        else:
+            results.append(None)
+    if any(r is True for r in results):
+        return True
+    if all(r is False for r in results):
+        return False
+    return None
+
+
+def job_selection(test, job, known_absent=()):
+    """'selected' | 'not-selected' | 'unknown' for one test and one job model.
+
+    This is a declared-filter match only: it does not prove the job ran,
+    passed, or is required for merge.
+    """
+    if test.get('project') != job.get('test_project'):
+        return 'not-selected'
+    if test.get('ignored'):
+        return 'not-selected'
+    if not matches(job.get('filter'), test):
+        return 'not-selected'
+    compiled = compiled_in(test, job, known_absent)
+    if compiled is False:
+        return 'not-selected'
+    return 'selected' if compiled else 'unknown'

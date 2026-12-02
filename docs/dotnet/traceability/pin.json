@@ -1,0 +1,30 @@
+{
+  "schema_version": "0.1.0",
+  "kind": "dotnet-traceability-pin",
+  "sdk": {
+    "repository": "Azure/azure-cosmos-dotnet-v3",
+    "branch": "main",
+    "commit": "5e78c41197e04597945276e40c49db7559146068",
+    "commit_date": "2026-12-01T15:49:28-05:00"
+  },
+  "previous_pins": [
+    {
+      "commit": "52ff1383",
+      "source": "docs/dotnet/design-baseline.md (A-01 historical pin)",
+      "note": "Earlier design evidence was recorded at this commit; claims carried forward from it were re-read at the current pin before reuse."
+    }
+  ],
+  "concept_reference": {
+    "repository": "tvaron3/cosmosdb-design-docs",
+    "commit": "224841039b00500f72c19f1339fcd5f78b3fec0e",
+    "path_prefix": "src/content/docs/"
+  },
+  "drift_policy": "Every behavior, test location and CI job is valid only at sdk.commit. A reviewer comparing a PR whose base differs must treat line numbers as approximate and report pin drift; re-pinning requires re-running validate.py --sdk and re-reading the assertions of every V-level mapping in changed test files.",
+  "repin_procedure": [
+    "git -C SDK checkout NEW_COMMIT",
+    "python3 tools/dotnet-traceability/inventory.py --sdk SDK --out /tmp/inventory.json --summary",
+    "python3 tools/dotnet-traceability/validate.py --sdk SDK --inventory /tmp/inventory.json --write-owners",
+    "python3 tools/dotnet-traceability/generate.py test-status --inventory /tmp/inventory.json",
+    "Fix every ERROR (moved tests, changed jobs, unmapped files), re-read changed assertions, then update this file and every sdk_commit field."
+  ]
+}

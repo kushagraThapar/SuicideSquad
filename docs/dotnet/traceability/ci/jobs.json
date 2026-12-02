@@ -21,7 +21,8 @@
     "required and execution are unknown for every job until a CI receipt or branch-policy evidence is recorded.",
     "Retries (retry_count_on_task_failure) rerun the whole task; a pass after retry can hide intermittent failure.",
     "continue_on_error jobs are advisory: their failures do not fail the pipeline.",
-    "Tests inside #if blocks are only compiled when the symbol is defined. known_defines lists symbols this job is known to define from Directory.Build.props/csproj conditions; NETx_OR_GREATER follows target_frameworks. Other symbols are unknown, so such tests get compiled: unknown."
+    "Tests inside #if blocks are only compiled when the symbol is defined. known_defines lists symbols this job is known to define from Directory.Build.props/csproj conditions; NETx_OR_GREATER follows target_frameworks. Other symbols are unknown, so such tests get compiled: unknown.",
+    "known_undefined lists symbols a job is known not to define: Directory.Build.props:17 defines PREVIEW;ENCRYPTIONPREVIEW only when IsNightly or IsPreview is true, the PR pipeline and templates never set IsNightly, and ENCRYPTIONTESTPREVIEW (Encryption EmulatorTests csproj:72-73) requires IsPreview."
   ],
   "not_modelled": [
     "official/release, nightly, rolling, cron, functional and fault-injection integration pipelines",
@@ -48,7 +49,12 @@
       "target_frameworks": [
         "net6.0"
       ],
-      "known_defines": []
+      "known_defines": [],
+      "known_undefined": [
+        "PREVIEW",
+        "ENCRYPTIONPREVIEW",
+        "ENCRYPTIONTESTPREVIEW"
+      ]
     },
     {
       "job_id": "pr.unit.encryption",
@@ -72,7 +78,12 @@
       "target_frameworks": [
         "net6.0"
       ],
-      "known_defines": []
+      "known_defines": [],
+      "known_undefined": [
+        "PREVIEW",
+        "ENCRYPTIONPREVIEW",
+        "ENCRYPTIONTESTPREVIEW"
+      ]
     },
     {
       "job_id": "pr.unit.encryption-custom",
@@ -97,7 +108,12 @@
         "net6.0",
         "net8.0"
       ],
-      "known_defines": []
+      "known_defines": [],
+      "known_undefined": [
+        "PREVIEW",
+        "ENCRYPTIONPREVIEW",
+        "ENCRYPTIONTESTPREVIEW"
+      ]
     },
     {
       "job_id": "pr.unit.flaky",
@@ -116,7 +132,12 @@
       "target_frameworks": [
         "net6.0"
       ],
-      "known_defines": []
+      "known_defines": [],
+      "known_undefined": [
+        "PREVIEW",
+        "ENCRYPTIONPREVIEW",
+        "ENCRYPTIONTESTPREVIEW"
+      ]
     },
     {
       "job_id": "pr.unit.coverage",
@@ -137,7 +158,12 @@
       "target_frameworks": [
         "net6.0"
       ],
-      "known_defines": []
+      "known_defines": [],
+      "known_undefined": [
+        "PREVIEW",
+        "ENCRYPTIONPREVIEW",
+        "ENCRYPTIONTESTPREVIEW"
+      ]
     },
     {
       "job_id": "pr.perf",
@@ -158,7 +184,12 @@
       "target_frameworks": [
         "net6.0"
       ],
-      "known_defines": []
+      "known_defines": [],
+      "known_undefined": [
+        "PREVIEW",
+        "ENCRYPTIONPREVIEW",
+        "ENCRYPTIONTESTPREVIEW"
+      ]
     },
     {
       "job_id": "pr.emulator.1",
@@ -177,7 +208,12 @@
       "target_frameworks": [
         "net6.0"
       ],
-      "known_defines": []
+      "known_defines": [],
+      "known_undefined": [
+        "PREVIEW",
+        "ENCRYPTIONPREVIEW",
+        "ENCRYPTIONTESTPREVIEW"
+      ]
     },
     {
       "job_id": "pr.emulator.2",
@@ -196,7 +232,12 @@
       "target_frameworks": [
         "net6.0"
       ],
-      "known_defines": []
+      "known_defines": [],
+      "known_undefined": [
+        "PREVIEW",
+        "ENCRYPTIONPREVIEW",
+        "ENCRYPTIONTESTPREVIEW"
+      ]
     },
     {
       "job_id": "pr.emulator.flaky",
@@ -215,7 +256,12 @@
       "target_frameworks": [
         "net6.0"
       ],
-      "known_defines": []
+      "known_defines": [],
+      "known_undefined": [
+        "PREVIEW",
+        "ENCRYPTIONPREVIEW",
+        "ENCRYPTIONTESTPREVIEW"
+      ]
     },
     {
       "job_id": "pr.encryption.emulator",
@@ -234,7 +280,12 @@
       "target_frameworks": [
         "net6.0"
       ],
-      "known_defines": []
+      "known_defines": [],
+      "known_undefined": [
+        "PREVIEW",
+        "ENCRYPTIONPREVIEW",
+        "ENCRYPTIONTESTPREVIEW"
+      ]
     },
     {
       "job_id": "pr.encryption-custom.emulator",
@@ -254,7 +305,12 @@
         "net6.0",
         "net8.0"
       ],
-      "known_defines": []
+      "known_defines": [],
+      "known_undefined": [
+        "PREVIEW",
+        "ENCRYPTIONPREVIEW",
+        "ENCRYPTIONTESTPREVIEW"
+      ]
     },
     {
       "job_id": "pr.emulator.multiregion",
@@ -274,7 +330,12 @@
       "target_frameworks": [
         "net6.0"
       ],
-      "known_defines": []
+      "known_defines": [],
+      "known_undefined": [
+        "PREVIEW",
+        "ENCRYPTIONPREVIEW",
+        "ENCRYPTIONTESTPREVIEW"
+      ]
     },
     {
       "job_id": "pr.emulator.multimaster",
@@ -293,7 +354,12 @@
       "target_frameworks": [
         "net6.0"
       ],
-      "known_defines": []
+      "known_defines": [],
+      "known_undefined": [
+        "PREVIEW",
+        "ENCRYPTIONPREVIEW",
+        "ENCRYPTIONTESTPREVIEW"
+      ]
     },
     {
       "job_id": "pr.thinclient",
@@ -314,7 +380,12 @@
       "target_frameworks": [
         "net6.0"
       ],
-      "known_defines": []
+      "known_defines": [],
+      "known_undefined": [
+        "PREVIEW",
+        "ENCRYPTIONPREVIEW",
+        "ENCRYPTIONTESTPREVIEW"
+      ]
     },
     {
       "job_id": "pr.aad",
@@ -334,7 +405,12 @@
       "target_frameworks": [
         "net6.0"
       ],
-      "known_defines": []
+      "known_defines": [],
+      "known_undefined": [
+        "PREVIEW",
+        "ENCRYPTIONPREVIEW",
+        "ENCRYPTIONTESTPREVIEW"
+      ]
     },
     {
       "job_id": "pr.faultinjection.unit",
@@ -354,7 +430,12 @@
       "target_frameworks": [
         "net6.0"
       ],
-      "known_defines": []
+      "known_defines": [],
+      "known_undefined": [
+        "PREVIEW",
+        "ENCRYPTIONPREVIEW",
+        "ENCRYPTIONTESTPREVIEW"
+      ]
     },
     {
       "job_id": "pr.inmemory",
@@ -374,7 +455,12 @@
       "target_frameworks": [
         "net6.0"
       ],
-      "known_defines": []
+      "known_defines": [],
+      "known_undefined": [
+        "PREVIEW",
+        "ENCRYPTIONPREVIEW",
+        "ENCRYPTIONTESTPREVIEW"
+      ]
     },
     {
       "job_id": "pr.qpi.linux",
@@ -394,7 +480,12 @@
       "target_frameworks": [
         "net6.0"
       ],
-      "known_defines": []
+      "known_defines": [],
+      "known_undefined": [
+        "PREVIEW",
+        "ENCRYPTIONPREVIEW",
+        "ENCRYPTIONTESTPREVIEW"
+      ]
     },
     {
       "job_id": "pr.qpi.linux.live",
@@ -414,7 +505,12 @@
       "target_frameworks": [
         "net6.0"
       ],
-      "known_defines": []
+      "known_defines": [],
+      "known_undefined": [
+        "PREVIEW",
+        "ENCRYPTIONPREVIEW",
+        "ENCRYPTIONTESTPREVIEW"
+      ]
     },
     {
       "job_id": "pr.preview.unit",
@@ -440,7 +536,8 @@
       "known_defines": [
         "PREVIEW",
         "ENCRYPTIONPREVIEW"
-      ]
+      ],
+      "known_undefined": []
     },
     {
       "job_id": "pr.preview.unit.flaky",
@@ -465,7 +562,8 @@
       "known_defines": [
         "PREVIEW",
         "ENCRYPTIONPREVIEW"
-      ]
+      ],
+      "known_undefined": []
     },
     {
       "job_id": "pr.preview.encryption",
@@ -491,7 +589,8 @@
       "known_defines": [
         "PREVIEW",
         "ENCRYPTIONPREVIEW"
-      ]
+      ],
+      "known_undefined": []
     },
     {
       "job_id": "pr.preview.encryption.emulator",
@@ -518,7 +617,8 @@
         "PREVIEW",
         "ENCRYPTIONPREVIEW",
         "ENCRYPTIONTESTPREVIEW"
-      ]
+      ],
+      "known_undefined": []
     },
     {
       "job_id": "pr.preview.encryption-custom",
@@ -545,9 +645,9 @@
       ],
       "known_defines": [
         "PREVIEW",
-        "ENCRYPTIONPREVIEW",
-        "SDKPROJECTREF"
-      ]
+        "ENCRYPTIONPREVIEW"
+      ],
+      "known_undefined": []
     }
   ],
   "build_only_jobs": [
@@ -593,5 +693,13 @@
       "template": "templates/build-fault-injection.yml",
       "what": "Builds FaultInjection against Direct internals and validates pack."
     }
-  ]
+  ],
+  "symbols_known_absent_in_test_jobs": {
+    "symbols": [
+      "INTERNAL",
+      "DIRECT_MODE",
+      "TEST_COUNTRY"
+    ],
+    "evidence": "At the pin, DefineConstants in Directory.Build.props, test csproj files and templates/*.yml define INTERNAL only in templates/build-internal.yml (a build-only job, not a test job); DIRECT_MODE and TEST_COUNTRY are defined nowhere."
+  }
 }
