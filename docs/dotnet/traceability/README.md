@@ -207,7 +207,7 @@ assert. Each open gap gets the cheapest closure class that can fully close it:
 | Class | Meaning | Open gaps |
 |---|---|---|
 | (a) `inmemory` | Test in `Microsoft.Azure.Cosmos.InMemoryEmulatorTests` using only host capabilities at the pin (Gateway mode, split/merge, multi-region, replication pause/resume, throttling, consistency) | 0 |
-| (b) `unit` | Unit test with mocks or fakes in `Microsoft.Azure.Cosmos.Tests` | 42 (32 partially covered) |
+| (b) `unit` | Unit test with mocks or fakes in `Microsoft.Azure.Cosmos.Tests` | 46 (34 partially covered) |
 | (c) `real-emulator-or-live` | Windows emulator, Direct mode, live or multi-region account; also gaps the in-memory host cannot reach yet | 9 (6 partially covered) |
 | (d) `product-decision` | Expected behavior undecided, or a suspected product bug | 5 (1 suspected bug) |
 
@@ -216,7 +216,7 @@ GAP-REGION-001-a (`LocationCacheTests.VerifyRegionExcludedTest`, single-master
 write rows) and G-CF-007E-1
 (`ChangeFeedIteratorCore_OnRetriableCosmosException_HasMoreResults`).
 
-Six more gaps are `closed-on-branch` (see below), so 2 + 6 + 42 + 9 + 5 = 64.
+Two more gaps are `closed-on-branch` (see below), so 2 + 2 + 46 + 9 + 5 = 64.
 
 `inmemory` and `unit` gaps that still need work carry `rank_in_class` (risk
 score, then severity, then id). The original 10 `inmemory` gaps were routed to
@@ -236,18 +236,11 @@ describes the pin. Run evidence is E1 as reported by that session (10 Debug and
 10 Release local runs); this map did not rerun them. Assertions were re-read at
 the branch commit:
 
-- Status `closed-on-branch`, as reported by that session: G-B003-01
-  (`ReadConsistencyStrategyWireTests`), GAP-AVAIL-002-a
-  (`RegionalWriteRoutingTests`), GAP-RETRY-001-a (`ThrottlingRetryTests`),
-  B-SESSION-008-G1, B-SESSION-008-G2 (Session-account rows) and
-  G-OPTIONS-006-02 (`ConsistencyOverrideTests`).
-- For the four closures where the re-read saw extra rows the tests do not
-  exercise, `branch_evidence.residual_observations` lists them as non-blocking
-  hardening candidates: GAP-AVAIL-002-a (multi-write with the hedge flag off;
-  non-Document resources), GAP-RETRY-001-a (N+1 sends for N>0 under sustained
-  429; non-zero wait-time cutoff), B-SESSION-008-G1 (client BoundedStaleness;
-  the local-quorum upgrade exception) and B-SESSION-008-G2 (non-Session
-  account rows). G-OPTIONS-006-02's message check does not assert "Session".
+- Full coverage, status `closed-on-branch`: G-B003-01
+  (`ReadConsistencyStrategyWireTests`) and G-OPTIONS-006-02
+  (`ConsistencyOverrideTests`; the message check does not assert "Session").
+- Partial coverage, risk lowered and `remaining` recorded: GAP-AVAIL-002-a,
+  GAP-RETRY-001-a, B-SESSION-008-G1, B-SESSION-008-G2.
 - Corroborating only: GAP-REGION-001-a was already closed at the pin.
 
 When the branch merges, re-pin, move these tests into `behaviors/*.json`, and

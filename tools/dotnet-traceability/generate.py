@@ -182,11 +182,11 @@ def gap_summary(gcls: dict, limitations: list | None = None) -> list[str]:
     if branch:
         out += ["", "### Evidence on unmerged SDK branches", "",
                 "Not coverage at the pin. Run evidence is as reported; re-read the assertions when the branch merges and re-pin.", "",
-                "| Gap | Status at pin | Coverage | Branch tests | Remaining or residual (non-blocking) |", "|---|---|---|---|---|"]
+                "| Gap | Status at pin | Coverage | Branch tests | Remaining |", "|---|---|---|---|---|"]
         for g in sorted(branch, key=lambda g: g["gap_id"]):
             be = g["branch_evidence"]
             tests = "<br>".join(f"`{t['test_id'].split('.')[-2]}.{t['test_id'].split('.')[-1]}` ({t['evidence_level']})" for t in be["tests"])
-            out.append(f"| {g['gap_id']} | {g['status']} | {be['coverage']} | {tests} | {be.get('remaining') or be.get('residual_observations') or '-'} |")
+            out.append(f"| {g['gap_id']} | {g['status']} | {be['coverage']} | {tests} | {be.get('remaining') or '-'} |")
     if limitations:
         out += ["", "### In-memory emulator limitations", "",
                 "| Id | Host | Kind | Limitation | Gaps |", "|---|---|---|---|---|"]

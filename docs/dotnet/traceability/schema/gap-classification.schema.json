@@ -100,8 +100,6 @@
               "run_evidence": {"type": "string", "description": "E1 when only local runs are reported; E2 needs a CI run receipt."},
               "reported_by": {"type": "string"},
               "remaining": {"type": "string", "description": "Required when coverage is partial."},
-              "closure_basis": {"type": "string", "description": "Who reported full coverage and on what basis, when the closure comes from another session's report."},
-              "residual_observations": {"type": "string", "description": "Non-blocking rows noticed on re-read that are not required to close the gap; candidates for hardening, not open gap work."},
               "tests": {"type": "array", "description": "Same shape as existing_tests; file and lines are at branch_evidence.commit.", "items": {"type": "object", "required": ["test_id", "file", "line", "evidence_level", "assertion_summary"], "properties": {"test_id": {"type": "string"}, "file": {"type": "string"}, "line": {"type": "integer"}, "end_line": {"type": "integer"}, "kind": {"type": "string"}, "categories": {"type": "array", "items": {"type": "string"}}, "evidence_level": {"enum": ["I1", "V1", "V2"]}, "assertion_lines": {"type": "array", "items": {"type": "integer"}}, "assertion_summary": {"type": "string"}}}}
             }
           },
