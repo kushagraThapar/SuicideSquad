@@ -1,0 +1,597 @@
+{
+  "schema_version": "0.1.0",
+  "kind": "dotnet-ci-jobs",
+  "sdk_repository": "Azure/azure-cosmos-dotnet-v3",
+  "sdk_commit": "5e78c41197e04597945276e40c49db7559146068",
+  "pipeline": "azure-pipelines.yml",
+  "trigger": {
+    "pr_branches": [
+      "main",
+      "releases/*"
+    ],
+    "path_exclude": [
+      "*.md",
+      "docs/**/*",
+      "Microsoft.Azure.Cosmos/contracts/**/*"
+    ],
+    "note": "A PR touching only excluded paths does not trigger this pipeline, so none of these jobs supply evidence for it."
+  },
+  "evidence_rules": [
+    "A filter match means the job is declared to select the test (selection: declared-filter-match). It does not show that the job ran, that the test executed or passed, or that the job is a required check.",
+    "required and execution are unknown for every job until a CI receipt or branch-policy evidence is recorded.",
+    "Retries (retry_count_on_task_failure) rerun the whole task; a pass after retry can hide intermittent failure.",
+    "continue_on_error jobs are advisory: their failures do not fail the pipeline.",
+    "Tests inside #if blocks are only compiled when the symbol is defined. known_defines lists symbols this job is known to define from Directory.Build.props/csproj conditions; NETx_OR_GREATER follows target_frameworks. Other symbols are unknown, so such tests get compiled: unknown."
+  ],
+  "not_modelled": [
+    "official/release, nightly, rolling, cron, functional and fault-injection integration pipelines",
+    "msdata-* pipelines",
+    "branch protection or required-check configuration"
+  ],
+  "test_jobs": [
+    {
+      "job_id": "pr.unit",
+      "alias": "J-U",
+      "template": "templates/build-test.yml",
+      "template_line": 46,
+      "display_name": "Microsoft.Azure.Cosmos.Tests",
+      "test_project": "Microsoft.Azure.Cosmos.Tests",
+      "filter": "TestCategory!=Quarantine & TestCategory!=Ignore",
+      "environment": "hosted-windows, no emulator",
+      "retry_count_on_task_failure": 2,
+      "continue_on_error": false,
+      "condition": "succeeded()",
+      "required": "unknown",
+      "execution": "unknown",
+      "configuration": "Release",
+      "notes": "ReleaseArguments do not exclude Flaky or Functional, so Flaky unit tests are also selected here.",
+      "target_frameworks": [
+        "net6.0"
+      ],
+      "known_defines": []
+    },
+    {
+      "job_id": "pr.unit.encryption",
+      "alias": "J-U",
+      "template": "templates/build-test.yml",
+      "template_line": 58,
+      "display_name": "Microsoft.Azure.Cosmos.Encryption.Tests (task in unit job)",
+      "test_project": "Microsoft.Azure.Cosmos.Encryption.Tests",
+      "filter": "TestCategory!=Quarantine & TestCategory!=Ignore",
+      "environment": "hosted-windows, no emulator",
+      "retry_count_on_task_failure": 0,
+      "continue_on_error": false,
+      "condition": "and(succeeded(), eq(IncludeEncryption, true))",
+      "required": "unknown",
+      "execution": "unknown",
+      "configuration": "Release",
+      "msbuild_properties": [
+        "SdkProjectRef=false"
+      ],
+      "notes": "SdkProjectRef=false builds against the published SDK package, not the PR SDK source.",
+      "target_frameworks": [
+        "net6.0"
+      ],
+      "known_defines": []
+    },
+    {
+      "job_id": "pr.unit.encryption-custom",
+      "alias": "J-U",
+      "template": "templates/build-test.yml",
+      "template_line": 69,
+      "display_name": "Microsoft.Azure.Cosmos.Encryption.Custom.Tests (task in unit job)",
+      "test_project": "Microsoft.Azure.Cosmos.Encryption.Custom.Tests",
+      "filter": "TestCategory!=Quarantine & TestCategory!=Ignore",
+      "environment": "hosted-windows, no emulator",
+      "retry_count_on_task_failure": 0,
+      "continue_on_error": false,
+      "condition": "and(succeeded(), eq(IncludeEncryption, true))",
+      "required": "unknown",
+      "execution": "unknown",
+      "configuration": "Release",
+      "msbuild_properties": [
+        "SdkProjectRef=false"
+      ],
+      "notes": "SdkProjectRef=false builds against the published SDK package, not the PR SDK source.",
+      "target_frameworks": [
+        "net6.0",
+        "net8.0"
+      ],
+      "known_defines": []
+    },
+    {
+      "job_id": "pr.unit.flaky",
+      "alias": "J-UF",
+      "template": "templates/build-test.yml",
+      "template_line": 102,
+      "display_name": "Microsoft.Azure.Cosmos.Tests Flaky",
+      "test_project": "Microsoft.Azure.Cosmos.Tests",
+      "filter": "TestCategory=Flaky",
+      "environment": "hosted-windows, no emulator",
+      "retry_count_on_task_failure": 4,
+      "continue_on_error": false,
+      "condition": "succeeded()",
+      "required": "unknown",
+      "execution": "unknown",
+      "target_frameworks": [
+        "net6.0"
+      ],
+      "known_defines": []
+    },
+    {
+      "job_id": "pr.unit.coverage",
+      "alias": "J-C",
+      "template": "templates/build-test.yml",
+      "template_line": 137,
+      "display_name": "Microsoft.Azure.Cosmos.Tests Coverage",
+      "test_project": "Microsoft.Azure.Cosmos.Tests",
+      "filter": "TestCategory!=Quarantine & TestCategory!=Ignore",
+      "environment": "hosted-windows, no emulator",
+      "retry_count_on_task_failure": 0,
+      "continue_on_error": false,
+      "condition": "and(succeeded(), eq(IncludeCoverage, true))",
+      "required": "unknown",
+      "execution": "unknown",
+      "configuration": "Debug",
+      "notes": "Coverage collection only; no coverage threshold gate observed in the template.",
+      "target_frameworks": [
+        "net6.0"
+      ],
+      "known_defines": []
+    },
+    {
+      "job_id": "pr.perf",
+      "alias": "J-P",
+      "template": "templates/build-test.yml",
+      "template_line": 190,
+      "display_name": "PerformanceTests Release",
+      "test_project": "Microsoft.Azure.Cosmos.Performance.Tests",
+      "filter": "--allCategories=GateBenchmark (BenchmarkDotNet, not a VSTest filter)",
+      "environment": "hosted-windows",
+      "retry_count_on_task_failure": 0,
+      "continue_on_error": false,
+      "condition": "and(succeeded(), eq(IncludePerformance, true))",
+      "required": "unknown",
+      "execution": "unknown",
+      "filter_kind": "benchmarkdotnet",
+      "notes": "BaselineValidation gate over benchmarks; not MSTest.",
+      "target_frameworks": [
+        "net6.0"
+      ],
+      "known_defines": []
+    },
+    {
+      "job_id": "pr.emulator.1",
+      "alias": "J-E1",
+      "template": "templates/build-test.yml",
+      "template_line": 226,
+      "display_name": "EmulatorTests Release - Client Telemetry, Query, ChangeFeed, ReadFeed, Batch",
+      "test_project": "Microsoft.Azure.Cosmos.EmulatorTests",
+      "filter": "TestCategory!=Flaky & TestCategory!=Quarantine & TestCategory!=Functional & TestCategory!=ClientTelemetryRelease & TestCategory !=ThinClient & TestCategory!=LongRunning & TestCategory!=MultiRegion & TestCategory!=MultiRegionAad & TestCategory!=MultiMaster & (TestCategory=ClientTelemetryEmulator|TestCategory=Query|TestCategory=ReadFeed|TestCategory=Batch|TestCategory=ChangeFeed) & TestCategory!=Ignore",
+      "environment": "Windows + Cosmos emulator",
+      "retry_count_on_task_failure": 2,
+      "continue_on_error": false,
+      "condition": "and(succeeded(), eq(OS, 'Windows'))",
+      "required": "unknown",
+      "execution": "unknown",
+      "target_frameworks": [
+        "net6.0"
+      ],
+      "known_defines": []
+    },
+    {
+      "job_id": "pr.emulator.2",
+      "alias": "J-E2",
+      "template": "templates/build-test.yml",
+      "template_line": 266,
+      "display_name": "EmulatorTests Release - Others",
+      "test_project": "Microsoft.Azure.Cosmos.EmulatorTests",
+      "filter": "TestCategory!=Flaky & TestCategory!=Quarantine & TestCategory!=Functional & TestCategory!=ClientTelemetryRelease & TestCategory !=ThinClient & TestCategory!=ClientTelemetryEmulator & TestCategory!=Query & TestCategory!=ReadFeed & TestCategory!=Batch & TestCategory!=ChangeFeed & TestCategory!=LongRunning & TestCategory!=MultiRegion & TestCategory!=MultiRegionAad & TestCategory!=MultiMaster & TestCategory!=Ignore",
+      "environment": "Windows + Cosmos emulator",
+      "retry_count_on_task_failure": 2,
+      "continue_on_error": false,
+      "condition": "and(succeeded(), eq(OS, 'Windows'))",
+      "required": "unknown",
+      "execution": "unknown",
+      "target_frameworks": [
+        "net6.0"
+      ],
+      "known_defines": []
+    },
+    {
+      "job_id": "pr.emulator.flaky",
+      "alias": "J-EF",
+      "template": "templates/build-test.yml",
+      "template_line": 307,
+      "display_name": "EmulatorTests Release Flaky",
+      "test_project": "Microsoft.Azure.Cosmos.EmulatorTests",
+      "filter": "TestCategory=Flaky",
+      "environment": "Windows + Cosmos emulator",
+      "retry_count_on_task_failure": 4,
+      "continue_on_error": false,
+      "condition": "and(succeeded(), eq(OS, 'Windows'))",
+      "required": "unknown",
+      "execution": "unknown",
+      "target_frameworks": [
+        "net6.0"
+      ],
+      "known_defines": []
+    },
+    {
+      "job_id": "pr.encryption.emulator",
+      "alias": "J-CE",
+      "template": "templates/build-test.yml",
+      "template_line": 347,
+      "display_name": "Encryption EmulatorTests Release",
+      "test_project": "Microsoft.Azure.Cosmos.Encryption.EmulatorTests",
+      "filter": "TestCategory!=Quarantine & TestCategory!=Ignore",
+      "environment": "Windows + Cosmos emulator",
+      "retry_count_on_task_failure": 2,
+      "continue_on_error": false,
+      "condition": "and(eq(IncludeEncryption, true), and(succeeded(), eq(OS, 'Windows')))",
+      "required": "unknown",
+      "execution": "unknown",
+      "target_frameworks": [
+        "net6.0"
+      ],
+      "known_defines": []
+    },
+    {
+      "job_id": "pr.encryption-custom.emulator",
+      "alias": "J-CE",
+      "template": "templates/build-test.yml",
+      "template_line": 387,
+      "display_name": "Encryption.Custom EmulatorTests Release",
+      "test_project": "Microsoft.Azure.Cosmos.Encryption.Custom.EmulatorTests",
+      "filter": "TestCategory!=Quarantine & TestCategory!=Ignore",
+      "environment": "Windows + Cosmos emulator",
+      "retry_count_on_task_failure": 2,
+      "continue_on_error": false,
+      "condition": "and(eq(IncludeEncryption, true), and(succeeded(), eq(OS, 'Windows')))",
+      "required": "unknown",
+      "execution": "unknown",
+      "target_frameworks": [
+        "net6.0",
+        "net8.0"
+      ],
+      "known_defines": []
+    },
+    {
+      "job_id": "pr.emulator.multiregion",
+      "alias": "J-LR",
+      "template": "templates/build-test.yml",
+      "template_line": 425,
+      "display_name": "EmulatorTests Release - MultiRegion",
+      "test_project": "Microsoft.Azure.Cosmos.EmulatorTests",
+      "filter": "TestCategory=MultiRegion",
+      "environment": "live multi-region account (COSMOSDB_MULTI_REGION secret)",
+      "retry_count_on_task_failure": 2,
+      "continue_on_error": false,
+      "condition": "and(succeeded(), eq(OS, 'Windows'))",
+      "required": "unknown",
+      "execution": "unknown",
+      "notes": "Live account; secrets unavailable to forks may change behaviour. Unknown here.",
+      "target_frameworks": [
+        "net6.0"
+      ],
+      "known_defines": []
+    },
+    {
+      "job_id": "pr.emulator.multimaster",
+      "alias": "J-LW",
+      "template": "templates/build-test.yml",
+      "template_line": 464,
+      "display_name": "EmulatorTests Release - MultiMaster",
+      "test_project": "Microsoft.Azure.Cosmos.EmulatorTests",
+      "filter": "TestCategory=MultiMaster",
+      "environment": "live multi-master account (COSMOSDB_MULTIMASTER secret)",
+      "retry_count_on_task_failure": 2,
+      "continue_on_error": false,
+      "condition": "and(succeeded(), eq(OS, 'Windows'))",
+      "required": "unknown",
+      "execution": "unknown",
+      "target_frameworks": [
+        "net6.0"
+      ],
+      "known_defines": []
+    },
+    {
+      "job_id": "pr.thinclient",
+      "alias": "J-T",
+      "template": "templates/build-thinclient.yml",
+      "template_line": 45,
+      "display_name": "EmulatorTests Release - ThinClient",
+      "test_project": "Microsoft.Azure.Cosmos.EmulatorTests",
+      "filter": "TestCategory=ThinClient",
+      "environment": "live thin-client accounts",
+      "retry_count_on_task_failure": 0,
+      "continue_on_error": true,
+      "condition": "always()",
+      "required": "unknown",
+      "execution": "unknown",
+      "advisory": true,
+      "notes": "Job and task continueOnError: true. A failure does not fail the pipeline; treat as advisory evidence only.",
+      "target_frameworks": [
+        "net6.0"
+      ],
+      "known_defines": []
+    },
+    {
+      "job_id": "pr.aad",
+      "alias": "J-A",
+      "template": "templates/build-test-aad.yml",
+      "template_line": 85,
+      "display_name": "EmulatorTests Release - MultiRegionAad",
+      "test_project": "Microsoft.Azure.Cosmos.EmulatorTests",
+      "filter": "TestCategory=MultiRegionAad",
+      "environment": "live account via AAD service connection dotnet-v3-aad-ci",
+      "retry_count_on_task_failure": 2,
+      "continue_on_error": false,
+      "condition": "and(succeeded(), eq(OS, 'Windows'), ne(AadServiceConnection, ''))",
+      "required": "unknown",
+      "execution": "unknown",
+      "notes": "Skipped (green) when the service connection is cleared; a StrictMode step requires all passed and zero skipped when it runs.",
+      "target_frameworks": [
+        "net6.0"
+      ],
+      "known_defines": []
+    },
+    {
+      "job_id": "pr.faultinjection.unit",
+      "alias": "J-F",
+      "template": "templates/build-fault-injection.yml",
+      "template_line": 73,
+      "display_name": "Microsoft.Azure.Cosmos.FaultInjection.Tests - Unit Tests",
+      "test_project": "FaultInjectionTests",
+      "filter": "FullyQualifiedName~FaultInjectionUnitTests|FullyQualifiedName~FaultInjectionBuilderValidationTests",
+      "environment": "hosted-windows, no emulator",
+      "retry_count_on_task_failure": 0,
+      "continue_on_error": false,
+      "condition": "succeeded()",
+      "required": "unknown",
+      "execution": "unknown",
+      "notes": "Integration job is IncludeIntegration=false on PR; live fault-injection tests run only in the release pipeline (not modelled).",
+      "target_frameworks": [
+        "net6.0"
+      ],
+      "known_defines": []
+    },
+    {
+      "job_id": "pr.inmemory",
+      "alias": "J-I",
+      "template": "templates/build-inmemory-emulator.yml",
+      "template_line": 78,
+      "display_name": "SDK in-memory emulator tests",
+      "test_project": "Microsoft.Azure.Cosmos.InMemoryEmulatorTests",
+      "filter": "",
+      "environment": "ubuntu + Rust in-memory emulator built from Azure Artifacts feed",
+      "retry_count_on_task_failure": 0,
+      "continue_on_error": false,
+      "condition": "succeeded()",
+      "required": "unknown",
+      "execution": "unknown",
+      "notes": "No filter; TRX check requires every result Passed and all process-backed ItemTests executed.",
+      "target_frameworks": [
+        "net6.0"
+      ],
+      "known_defines": []
+    },
+    {
+      "job_id": "pr.qpi.linux",
+      "alias": "J-Q",
+      "template": "templates/build-linux-queryplaninterop.yml",
+      "template_line": 141,
+      "display_name": "Linux native query planning",
+      "test_project": "Microsoft.Azure.Cosmos.Tests",
+      "filter": "FullyQualifiedName~QueryPlanInteropTests|FullyQualifiedName~QueryPartitionProviderTests|FullyQualifiedName~CosmosTargetsInteropPublishTests|FullyQualifiedName~QueryPlanBaselineTests|FullyQualifiedName~OptimisticDirectExecutionQueryBaselineTests|FullyQualifiedName~FullPipelineTests|FullyQualifiedName~PageSizeFactorForTopTests|FullyQualifiedName~QueryPlanRetrieverTests|FullyQualifiedName~PartitionRoutingHelperTest|FullyQualifiedName~SubpartitionTests|FullyQualifiedName~ClientDistributionPlanBaselineTests",
+      "environment": "ubuntu x64/arm64, native QueryPlanInterop",
+      "retry_count_on_task_failure": 0,
+      "continue_on_error": false,
+      "condition": "succeeded()",
+      "required": "unknown",
+      "execution": "unknown",
+      "notes": "Runs selected unit classes with AZURE_COSMOS_USE_QUERY_PLAN_INTEROP_LINUX=true.",
+      "target_frameworks": [
+        "net6.0"
+      ],
+      "known_defines": []
+    },
+    {
+      "job_id": "pr.qpi.linux.live",
+      "alias": "J-QL",
+      "template": "templates/build-linux-queryplaninterop.yml",
+      "template_line": 388,
+      "display_name": "Linux native query planning - live account",
+      "test_project": "Microsoft.Azure.Cosmos.EmulatorTests",
+      "filter": "TestCategory=LinuxQueryPlanInteropLive",
+      "environment": "live account",
+      "retry_count_on_task_failure": 0,
+      "continue_on_error": false,
+      "condition": "and(succeeded(), ne(System.PullRequest.IsFork, 'True'))",
+      "required": "unknown",
+      "execution": "unknown",
+      "notes": "Not run for fork PRs.",
+      "target_frameworks": [
+        "net6.0"
+      ],
+      "known_defines": []
+    },
+    {
+      "job_id": "pr.preview.unit",
+      "alias": "J-PV",
+      "template": "templates/build-preview.yml",
+      "template_line": 283,
+      "display_name": "Preview Tests Release (PREVIEW Microsoft.Azure.Cosmos.Tests)",
+      "test_project": "Microsoft.Azure.Cosmos.Tests",
+      "filter": "TestCategory!=Quarantine & TestCategory!=Ignore",
+      "environment": "hosted-windows, no emulator",
+      "retry_count_on_task_failure": 0,
+      "continue_on_error": false,
+      "condition": "succeeded()",
+      "required": "unknown",
+      "execution": "unknown",
+      "msbuild_properties": [
+        "IsPreview=true"
+      ],
+      "notes": "Same unit project compiled with IsPreview=true; preview-only code paths are only exercised here.",
+      "target_frameworks": [
+        "net6.0"
+      ],
+      "known_defines": [
+        "PREVIEW",
+        "ENCRYPTIONPREVIEW"
+      ]
+    },
+    {
+      "job_id": "pr.preview.unit.flaky",
+      "alias": "J-PVF",
+      "template": "templates/build-preview.yml",
+      "template_line": 316,
+      "display_name": "Preview Tests Release Flaky",
+      "test_project": "Microsoft.Azure.Cosmos.Tests",
+      "filter": "TestCategory=Flaky",
+      "environment": "hosted-windows, no emulator",
+      "retry_count_on_task_failure": 4,
+      "continue_on_error": false,
+      "condition": "succeeded()",
+      "required": "unknown",
+      "execution": "unknown",
+      "msbuild_properties": [
+        "IsPreview=true"
+      ],
+      "target_frameworks": [
+        "net6.0"
+      ],
+      "known_defines": [
+        "PREVIEW",
+        "ENCRYPTIONPREVIEW"
+      ]
+    },
+    {
+      "job_id": "pr.preview.encryption",
+      "alias": "J-PV",
+      "template": "templates/build-preview.yml",
+      "template_line": 127,
+      "display_name": "PREVIEW Microsoft.Azure.Cosmos.Encryption.Tests",
+      "test_project": "Microsoft.Azure.Cosmos.Encryption.Tests",
+      "filter": "TestCategory!=Quarantine & TestCategory!=Ignore",
+      "environment": "hosted-windows",
+      "retry_count_on_task_failure": 0,
+      "continue_on_error": false,
+      "condition": "succeeded()",
+      "required": "unknown",
+      "execution": "unknown",
+      "msbuild_properties": [
+        "IsPreview=true",
+        "SdkProjectRef=false"
+      ],
+      "target_frameworks": [
+        "net6.0"
+      ],
+      "known_defines": [
+        "PREVIEW",
+        "ENCRYPTIONPREVIEW"
+      ]
+    },
+    {
+      "job_id": "pr.preview.encryption.emulator",
+      "alias": "J-PV",
+      "template": "templates/build-preview.yml",
+      "template_line": 169,
+      "display_name": "Preview Encryption EmulatorTests Release",
+      "test_project": "Microsoft.Azure.Cosmos.Encryption.EmulatorTests",
+      "filter": "TestCategory!=Quarantine & TestCategory!=Ignore",
+      "environment": "Windows + Cosmos emulator",
+      "retry_count_on_task_failure": 0,
+      "continue_on_error": false,
+      "condition": "and(eq(IncludeEmulatorTests, true), and(succeeded(), eq(OS, 'Windows')))",
+      "required": "unknown",
+      "execution": "unknown",
+      "msbuild_properties": [
+        "IsPreview=true",
+        "SdkProjectRef=false"
+      ],
+      "target_frameworks": [
+        "net6.0"
+      ],
+      "known_defines": [
+        "PREVIEW",
+        "ENCRYPTIONPREVIEW",
+        "ENCRYPTIONTESTPREVIEW"
+      ]
+    },
+    {
+      "job_id": "pr.preview.encryption-custom",
+      "alias": "J-PV",
+      "template": "templates/build-preview.yml",
+      "template_line": 214,
+      "display_name": "PREVIEW Microsoft.Azure.Cosmos.Encryption.Custom.Tests (project-ref)",
+      "test_project": "Microsoft.Azure.Cosmos.Encryption.Custom.Tests",
+      "filter": "TestCategory!=Quarantine & TestCategory!=Ignore",
+      "environment": "hosted-windows",
+      "retry_count_on_task_failure": 0,
+      "continue_on_error": false,
+      "condition": "succeeded()",
+      "required": "unknown",
+      "execution": "unknown",
+      "msbuild_properties": [
+        "IsPreview=true",
+        "SdkProjectRef=true"
+      ],
+      "notes": "One of the few jobs that compiles Encryption.Custom tests against PR SDK source (SdkProjectRef=true).",
+      "target_frameworks": [
+        "net6.0",
+        "net8.0"
+      ],
+      "known_defines": [
+        "PREVIEW",
+        "ENCRYPTIONPREVIEW",
+        "SDKPROJECTREF"
+      ]
+    }
+  ],
+  "build_only_jobs": [
+    {
+      "job_id": "pr.build.preview",
+      "template": "templates/build-preview.yml",
+      "what": "Builds the solution and Encryption/Encryption.Custom with IsPreview=true and SdkProjectRef parity builds (compile gates only)."
+    },
+    {
+      "job_id": "pr.build.internal",
+      "template": "templates/build-internal.yml",
+      "what": "Internal build, compile only."
+    },
+    {
+      "job_id": "pr.build.ctl",
+      "template": "templates/build-ctl.yml",
+      "what": "Builds CosmosCTL, compile only."
+    },
+    {
+      "job_id": "pr.build.samples",
+      "template": "templates/build-samples.yml",
+      "what": "Builds usage samples, compile only."
+    },
+    {
+      "job_id": "pr.pack",
+      "alias": "J-PACK",
+      "template": "templates/nuget-pack.yml",
+      "what": "NuGet pack without release."
+    },
+    {
+      "job_id": "pr.static",
+      "template": "templates/static-tools.yml",
+      "what": "Static analysis tools."
+    },
+    {
+      "job_id": "pr.benchmark",
+      "alias": "J-B",
+      "template": "templates/build-benchmark.yml",
+      "what": "Benchmark build."
+    },
+    {
+      "job_id": "pr.faultinjection.build",
+      "template": "templates/build-fault-injection.yml",
+      "what": "Builds FaultInjection against Direct internals and validates pack."
+    }
+  ]
+}
