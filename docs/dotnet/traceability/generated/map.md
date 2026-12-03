@@ -537,7 +537,7 @@ Components: `core.diagnostics-telemetry`. Best evidence: **V2**. Concepts: none
 | `Microsoft.Azure.Cosmos.SDK.EmulatorTests.SummaryDiagnosticsTest.PointOperationSummaryTest` (SummaryDiagnosticsTests.cs:38) | V1 | Asserts trace.Summary.RegionsContacted.Count == 1 on Direct emulator point ops (plus status summary). Count only. | EmulatorTests Release - Others |
 
 Gaps:
-- **G-DIAG-002-1** (medium; inmemory; risk 4; full on unmerged SDK branch `kushagrathapar-in-memory-emulator-gap-tests` @4d00631e): No PR-selected test asserts contacted regions grow to two entries after a real cross-region retry (e.g. session 404/1002 retry to the write region) and that gateway-mode requests populate contacted regions.
+- **G-DIAG-002-1** (medium; inmemory; risk 4; full on unmerged SDK branch `kushagrathapar-in-memory-emulator-gap-tests` @ed3f1ba6): No PR-selected test asserts contacted regions grow to two entries after a real cross-region retry (e.g. session 404/1002 retry to the write region) and that gateway-mode requests populate contacted regions.
 - **G-DIAG-002-2** (medium; product-decision; risk 4; suspected product bug): Suspected bug: with a single-write account and a regional default endpoint, a Gateway cross-region retry keeps the previous attempt's RegionName (LocationCache.TryGetLocationForGatewayDiagnostics returns no region for the default-endpoint host; GatewayStoreModel sets RegionName only on success), so the East authority is reported as West US.
 
 ### B-DIAG-003: GetClientElapsedTime is the root trace duration and GetStartTimeUtc is the root start time
@@ -2262,4 +2262,4 @@ Not coverage at the pin. Run evidence is as reported; re-read the assertions whe
 | EMU-CF-304-NO-ITEM-COUNT | 13b9707 | missing-capability | Change-feed (and pkranges) 304 Not Modified responses omit x-ms-item-count. | 74ce3c84 (unmerged) | - |
 | EMU-EMPTY-QUERY-ENGINE-CONFIG | 13b9707 | missing-capability | The account read returns queryEngineConfiguration: "{}", including at 8be02171 and 74ce3c84 (system_properties.rs); fixed on fork a7b9c266. | a7b9c266 (unmerged) | G-DIAG-011-1, G-QUERY-011-1 |
 | EMU-SPLIT-1007-SURFACED | 74ce3c84 | fidelity | During a manual split the host returns 410/1007 (CompletingSplit) to Gateway-mode clients. | - | G-CF-002-2 |
-| EMU-REGIONAL-DIAGNOSTICS-LOOPBACK-HOST | a7b9c26637e06b41fd16c22aead7ce646e8c489a | fidelity | Default and regional endpoints share 127.0.0.1, with different ports. LocationCache.TryGetLocationForGatewayDiagnostics compares only Host with the default endpoint and returns no region for a matching single-write endpoint. | cb19f96d (unmerged) | - |
+| EMU-REGIONAL-DIAGNOSTICS-LOOPBACK-HOST | a7b9c26637e06b41fd16c22aead7ce646e8c489a | fidelity | Default and regional endpoints share 127.0.0.1, with different ports. LocationCache.TryGetLocationForGatewayDiagnostics compares only Host with the default endpoint and returns no region for a matching single-write endpoint. | 1c4f7fa5 (unmerged) | - |

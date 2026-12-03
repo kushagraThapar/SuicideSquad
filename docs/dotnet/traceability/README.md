@@ -387,8 +387,9 @@ closure claim never overrides that re-read):
   G-DIAG-002-1 then moved to (c) for the loopback-host fidelity blocker
   below, and is now closed-on-branch at `4d00631e` (next bullet). No currently ranked in-memory gaps remain; this is not full SDK
   coverage or proof that all remaining gaps are impossible on a future host.
-- Emulator branch at `4d00631e772e4efa7116ad741dda5b65380ea649` (fork
-  `cb19f96d`, part of unmerged SDK PR Azure/azure-cosmos-dotnet-v3#6241):
+- Emulator branch at `ed3f1ba6633a4a8d8f6070b65f9a3151e3caa7c3` (fork
+  `1c4f7fa5`; first verified at `4d00631e` with fork `cb19f96d`; the test file
+  is unchanged between them), part of unmerged SDK PR Azure/azure-cosmos-dotnet-v3#6241):
   G-DIAG-002-1 is closed-on-branch. `ReplicationRoutingTests.SessionReadRetryRecordsBothContactedRegions`
   reads through the global endpoint with West paused. It asserts exactly two
   item reads (West 404/1002, then East 200) and that `GetContactedRegions()`
@@ -396,9 +397,10 @@ closure claim never overrides that re-read):
   fixture asserts that the regional hosts and the global host are distinct.
   Inspected receipts (E1, no CI): clean head bound to sdkRevision and fork;
   Reads host 16/16, shared 7/7; Items 34/34 and 52/52; full Debug suite
-  50/50; five Debug and five preview Release loops. Two test-side negative
+  50/50; five Debug and five Release loops. Both receipt sets were inspected. Two test-side negative
   controls fail as intended: a regional default endpoint and swapped
-  region/authority pairs. Limits: two regions, Gateway 1.x, global default
+  region/authority pairs. Limits: two regions tested (1c4f7fa5 gives more
+  regions distinct hosts where bindable, untested), Gateway 1.x, global default
   endpoint only, fork-only host. The regional-default-endpoint control
   reproduces a separate mislabel (the East retry reported as West US;
   `LocationCache.cs:213-233` with `GatewayStoreModel.cs:86-90`), recorded as
@@ -525,7 +527,9 @@ later fork-fidelity findings, referenced by id; `validate.py` rejects an
   A distinct-regional-hostname fix is in progress, not verified or assumed
   fixed. This is not a suspected SDK product bug.
   Later fixed on fork `cb19f96d` (distinct `127.0.0.1`/`localhost` regional
-  hosts and an `[::ffff:7f00:1]` global endpoint); see the `4d00631e` bullet.
+  hosts and an `[::ffff:7f00:1]` global endpoint), extended by `1c4f7fa5`
+  (per-region probing of `127.0.0.1`, `localhost`, `[::1]`, `127.0.0.2`+);
+  see the `ed3f1ba6` bullet.
 
 Host fixes on the emulator fork (kushagraThapar/azure-sdk-for-rust, branch
 `kushagrathapar-emulator-rid-metadata`, unmerged, read via `gh` and not run)
@@ -539,8 +543,8 @@ own; gaps close only on passing .NET test evidence.
   `queryEngineConfiguration: "{}"`, so every SQL query failed in the .NET SDK).
   G-CF-011-1 and G-CF-008L-1 are closed on the SDK branch using this fork;
   G-DIAG-011-1 and G-QUERY-011-1 still await test evidence.
-- cb19f96d: EMU-REGIONAL-DIAGNOSTICS-LOOPBACK-HOST; G-DIAG-002-1 is closed on
-  the SDK branch at `4d00631e` using this fork.
+- cb19f96d, extended by 1c4f7fa5: EMU-REGIONAL-DIAGNOSTICS-LOOPBACK-HOST;
+  G-DIAG-002-1 is closed on the SDK branch at `ed3f1ba6` using 1c4f7fa5.
   G-QUERY-011-1 is also blocked by EMU-QUERY-OFFSET-CONTINUATION.
 - Still open: EMU-SPLIT-1007-SURFACED (fidelity, host 74ce3c84). During a
   manual split the host returns 410/1007 to Gateway-mode clients, while the
