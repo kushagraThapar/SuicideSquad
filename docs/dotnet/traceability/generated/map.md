@@ -537,7 +537,8 @@ Components: `core.diagnostics-telemetry`. Best evidence: **V2**. Concepts: none
 | `Microsoft.Azure.Cosmos.SDK.EmulatorTests.SummaryDiagnosticsTest.PointOperationSummaryTest` (SummaryDiagnosticsTests.cs:38) | V1 | Asserts trace.Summary.RegionsContacted.Count == 1 on Direct emulator point ops (plus status summary). Count only. | EmulatorTests Release - Others |
 
 Gaps:
-- **G-DIAG-002-1** (medium; real-emulator-or-live; risk 4; in-memory blocked by EMU-REGIONAL-DIAGNOSTICS-LOOPBACK-HOST): No PR-selected test asserts contacted regions grow to two entries after a real cross-region retry (e.g. session 404/1002 retry to the write region) and that gateway-mode requests populate contacted regions.
+- **G-DIAG-002-1** (medium; inmemory; risk 4; full on unmerged SDK branch `kushagrathapar-in-memory-emulator-gap-tests` @4d00631e): No PR-selected test asserts contacted regions grow to two entries after a real cross-region retry (e.g. session 404/1002 retry to the write region) and that gateway-mode requests populate contacted regions.
+- **G-DIAG-002-2** (medium; product-decision; risk 4; suspected product bug): Suspected bug: with a single-write account and a regional default endpoint, a Gateway cross-region retry keeps the previous attempt's RegionName (LocationCache.TryGetLocationForGatewayDiagnostics returns no region for the default-endpoint host; GatewayStoreModel sets RegionName only on success), so the East authority is reported as West US.
 
 ### B-DIAG-003: GetClientElapsedTime is the root trace duration and GetStartTimeUtc is the root start time
 
@@ -1986,6 +1987,7 @@ Gaps:
 | inmemory | - | G-CF-008L-1 | B-CHANGEFEED-008 | closed-on-branch | 7 | `ChangeFeedProcessorTests.ExpiredLeasesOnBothRangesAreAllTakenOverBySecondInstance` | - |
 | inmemory | - | G-CF-011-1 | B-CHANGEFEED-011 | closed-on-branch | 9 | `ChangeFeedProcessorTests.ProcessorHandlesRealSplitWithChildLeases` | - |
 | inmemory | - | G-DIAG-001-2 | B-DIAG-001 | closed-on-branch | 2 | `DiagnosticsTests.GatewayCreateDiagnosticsJsonContainsGatewayStatistics` | - |
+| inmemory | - | G-DIAG-002-1 | B-DIAG-002 | closed-on-branch | 4 | `ReplicationRoutingTests.SessionReadRetryRecordsBothContactedRegions` | - |
 | inmemory | - | G-DIAG-005-1 | B-DIAG-005 | closed-on-branch | 3 | `ThrottlingRetryTests.RateLimitedExceptionCarriesDiagnosticFields` | - |
 | inmemory | - | G-PART-007-1 | B-PART-007 | closed-on-branch | 6 | `PartitionTopologyTests.IncrementalRefresh_AfterMerge_ProducesMergedRange` | - |
 | unit | - | B-013-G1 | B-013 | closed-on-branch | 5 | `GatewayStoreModelTest.CollectionDelete_ClearsSessionTokensOnlyForDeletedCollection` | - |
@@ -2092,7 +2094,6 @@ Gaps:
 | real-emulator-or-live | - | G-BATCH-012-2 | B-BATCH-012 | open | 3 | `CosmosItemBulkTests.PatchItemWithFilterPredicate_WithBulk` | - |
 | real-emulator-or-live | - | G-BATCH-019-1 | B-019 | partially-covered | 3 | `BatchTests.FailedBatchRollsBack` | - |
 | real-emulator-or-live | - | G-CF-002-2 | B-CHANGEFEED-002 | open | 7 | `ChangeFeedSplitTests.ManualSplitPhasesInterleavedWithPullDrain` | - |
-| real-emulator-or-live | - | G-DIAG-002-1 | B-DIAG-002 | partially-covered | 4 | `ReplicationRoutingTests.SessionReadRetryRecordsBothContactedRegions` | - |
 | real-emulator-or-live | - | G-DIAG-011-1 | B-DIAG-011 | partially-covered | 3 | `MetricsTests.MetricValuesMatchResponseHeaders` | - |
 | real-emulator-or-live | - | G-DIRECT-009-1 | B-DIRECT-009 | partially-covered | 3 | `BarrierRequestReplicaRetryTests.ReadBarrier_QuorumReplicaLeaseNotFound_RetriesOnPrimary` | - |
 | real-emulator-or-live | - | G-DIRECT-010-2 | B-DIRECT-010 | partially-covered | 3 | `BarrierRequestReplicaRetryTests.WriteBarrier_SecondaryReplicaLeaseNotFound_RetriesOnPrimary` | - |
@@ -2109,6 +2110,7 @@ Gaps:
 | product-decision | - | G-CF-001-1 | B-CHANGEFEED-001 | partially-covered | 4 | `Microsoft.Azure.Cosmos.Tests.FeedRange.ChangeFeedIteratorCoreTests.ChangeFeedIteratorCore_MalformedOrUnknownVersionToken_Returns400AndStops` | - |
 | product-decision | - | G-CF-002-3 | B-CHANGEFEED-002 | open | 5 | `ChangeFeedIteratorCoreTests.CompletingSplit1007_IsNotTerminal (after the decision)` | - |
 | product-decision | - | G-CF-006-1 | B-CHANGEFEED-006 | partially-covered | 3 | `ChangeFeedModeTests.AllVersionsAndDeletesFromBeginningSurfacesServiceBadRequest` | - |
+| product-decision | - | G-DIAG-002-2 | B-DIAG-002 | open | 4 | `ReplicationRoutingTests.SessionReadRetryFromRegionalDefaultEndpointLabelsEachRegion` | - |
 | product-decision | - | G-DIAG-004-1 | B-DIAG-004 | partially-covered | 4 | `CosmosDiagnosticsUnitTests.FailedRequestCountGatewayAndExclusions` | - |
 | product-decision | - | G-DIAG-006-2 | B-DIAG-006 | partially-covered | 5 | `ItemTests.RetriedOperationRequestChargeMatchesContract` | - |
 | product-decision | - | G-DIAG-012-1 | B-DIAG-012 | partially-covered | 2 | `ClientTelemetryTests.UploadPayloadContainsAggregatedOperationInfo` | - |
@@ -2167,6 +2169,7 @@ Not coverage at the pin. Run evidence is as reported; re-read the assertions whe
 | G-CF-011-1 | closed-on-branch | full | `ChangeFeedProcessorTests.ProcessorHandlesRealSplitWithChildLeases` (V2) | - |
 | G-CF-023-1 | closed-on-branch | full | `ChangeFeedProcessorCoreTests.StopAsyncAwaitsShutdownBeforePartitionManagerFailure` (V2) | - |
 | G-DIAG-001-2 | closed-on-branch | full | `DiagnosticsTests.GatewayCreateDiagnosticsJsonContainsGatewayStatistics` (V2) | - |
+| G-DIAG-002-1 | closed-on-branch | full | `ReplicationRoutingTests.SessionReadRetryRecordsBothContactedRegions` (V2) | - |
 | G-DIAG-003-1 | partially-covered | partial | `DiagnosticsGapTests.ClientElapsedTimeIncludesRetryDelayAndEqualsRootDuration` (V2) | Not an operation through the client: proposed/behavior is 'an operation' (ReadItemAsync on a MockCosmosUtil client) whose root trace is created and disposed by the SDK (ClientContextCore.OperationHelperWithRootTraceAsync) with diagnostics taken from the ItemResponse. Here the test owns and disposes the root trace, so the equality asserts (lines 90-92) are structural tautologies (CosmosTraceDiagnostics.GetClientElapsedTime returns Value.Duration; ctor walks to root). Only the >=50ms retry-delay inclusion is substantive, and only at handler level. Remaining: client-level ReadItemAsync with 429 then 200 asserting response.Diagnostics elapsed >=50ms and equality to the SDK-owned root trace. |
 | G-DIAG-004-2 | closed-on-branch | full | `DiagnosticsGapTests.FailedRequestCountMatchesDirectFailures` (V2) | - |
 | G-DIAG-005-1 | closed-on-branch | full | `ThrottlingRetryTests.RateLimitedExceptionCarriesDiagnosticFields` (V2) | - |
@@ -2259,4 +2262,4 @@ Not coverage at the pin. Run evidence is as reported; re-read the assertions whe
 | EMU-CF-304-NO-ITEM-COUNT | 13b9707 | missing-capability | Change-feed (and pkranges) 304 Not Modified responses omit x-ms-item-count. | 74ce3c84 (unmerged) | - |
 | EMU-EMPTY-QUERY-ENGINE-CONFIG | 13b9707 | missing-capability | The account read returns queryEngineConfiguration: "{}", including at 8be02171 and 74ce3c84 (system_properties.rs); fixed on fork a7b9c266. | a7b9c266 (unmerged) | G-DIAG-011-1, G-QUERY-011-1 |
 | EMU-SPLIT-1007-SURFACED | 74ce3c84 | fidelity | During a manual split the host returns 410/1007 (CompletingSplit) to Gateway-mode clients. | - | G-CF-002-2 |
-| EMU-REGIONAL-DIAGNOSTICS-LOOPBACK-HOST | a7b9c26637e06b41fd16c22aead7ce646e8c489a | fidelity | Default and regional endpoints share 127.0.0.1, with different ports. LocationCache.TryGetLocationForGatewayDiagnostics compares only Host with the default endpoint and returns no region for a matching single-write endpoint. | - | G-DIAG-002-1 |
+| EMU-REGIONAL-DIAGNOSTICS-LOOPBACK-HOST | a7b9c26637e06b41fd16c22aead7ce646e8c489a | fidelity | Default and regional endpoints share 127.0.0.1, with different ports. LocationCache.TryGetLocationForGatewayDiagnostics compares only Host with the default endpoint and returns no region for a matching single-write endpoint. | cb19f96d (unmerged) | - |

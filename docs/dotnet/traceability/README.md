@@ -202,10 +202,10 @@ They are at the current pin, after the two gap closures below.
 
 ## Gap classification
 
-[gaps/gap-classification.json](gaps/gap-classification.json) records all 145
+[gaps/gap-classification.json](gaps/gap-classification.json) records all 146
 gaps at the pin: 64 from the first slice, 79 from the five-lane extension
 (query 17, batch/bulk 18, Direct 16, partitioning/caches 12, diagnostics 16)
-and 2 later product-decision gaps (G-QUERY-001-3, G-CF-002-3). For each gap, lane agents searched the whole SDK
+and 3 later product-decision gaps (G-QUERY-001-3, G-CF-002-3, G-DIAG-002-2). For each gap, lane agents searched the whole SDK
 test tree, including the in-memory emulator tests, and recorded existing tests
 with the same evidence ladder. Test ids and locations were then normalised to
 the inventory, and 47 off-by-one assertion lines were snapped to the adjacent
@@ -215,16 +215,16 @@ assert. Each open gap gets the cheapest closure class that can fully close it:
 |---|---|---|
 | (a) `inmemory` | Test in `Microsoft.Azure.Cosmos.InMemoryEmulatorTests` using only host capabilities at the pin (Gateway mode, split/merge, multi-region, replication pause/resume, throttling, consistency) | 0 |
 | (b) `unit` | Unit test with mocks or fakes in `Microsoft.Azure.Cosmos.Tests` | 9 (6 partially covered) |
-| (c) `real-emulator-or-live` | Windows emulator, Direct mode, live or multi-region account; also gaps the in-memory host cannot reach yet | 13 (9 partially covered) |
-| (d) `product-decision` | Expected behavior undecided, or a suspected product bug | 19 (8 suspected bugs) |
+| (c) `real-emulator-or-live` | Windows emulator, Direct mode, live or multi-region account; also gaps the in-memory host cannot reach yet | 12 (8 partially covered) |
+| (d) `product-decision` | Expected behavior undecided, or a suspected product bug | 20 (9 suspected bugs) |
 
 Two gaps were closed by existing tests, spot-checked against the source:
 GAP-REGION-001-a (`LocationCacheTests.VerifyRegionExcludedTest`, single-master
 write rows) and G-CF-007E-1
 (`ChangeFeedIteratorCore_OnRetriableCosmosException_HasMoreResults`).
 
-102 more gaps are `closed-on-branch` (see below), so
-2 + 102 + 0 + 9 + 13 + 19 = 145.
+103 more gaps are `closed-on-branch` (see below), so
+2 + 103 + 0 + 9 + 12 + 20 = 146.
 
 `inmemory` and `unit` gaps that still need work carry `rank_in_class` (risk
 score, then severity, then id) across all lanes. The extension re-ranked the
@@ -384,9 +384,25 @@ closure claim never overrides that re-read):
   and copied unchanged. Binding relies on recorded HEAD/manifests/restore
   guards, not an independently hashed retained source snapshot or attested
   emulator build. Evidence remains E1; no CI test receipt inspected.
-  G-DIAG-002-1 instead moves to (c) for the loopback-host fidelity blocker
-  below. No currently ranked in-memory gaps remain; this is not full SDK
+  G-DIAG-002-1 then moved to (c) for the loopback-host fidelity blocker
+  below, and is now closed-on-branch at `4d00631e` (next bullet). No currently ranked in-memory gaps remain; this is not full SDK
   coverage or proof that all remaining gaps are impossible on a future host.
+- Emulator branch at `4d00631e772e4efa7116ad741dda5b65380ea649` (fork
+  `cb19f96d`, part of unmerged SDK PR Azure/azure-cosmos-dotnet-v3#6241):
+  G-DIAG-002-1 is closed-on-branch. `ReplicationRoutingTests.SessionReadRetryRecordsBothContactedRegions`
+  reads through the global endpoint with West paused. It asserts exactly two
+  item reads (West 404/1002, then East 200) and that `GetContactedRegions()`
+  equals {West US=West authority, East US=East authority} as a multiset. The
+  fixture asserts that the regional hosts and the global host are distinct.
+  Inspected receipts (E1, no CI): clean head bound to sdkRevision and fork;
+  Reads host 16/16, shared 7/7; Items 34/34 and 52/52; full Debug suite
+  50/50; five Debug and five preview Release loops. Two test-side negative
+  controls fail as intended: a regional default endpoint and swapped
+  region/authority pairs. Limits: two regions, Gateway 1.x, global default
+  endpoint only, fork-only host. The regional-default-endpoint control
+  reproduces a separate mislabel (the East retry reported as West US;
+  `LocationCache.cs:213-233` with `GatewayStoreModel.cs:86-90`), recorded as
+  suspected bug G-DIAG-002-2 and not covered by this test.
 - Unit branch `kushagrathapar-dotnet-unit-gap-tests` at
   `4540869a9a1b2c4806ab8064ab0baf79a3bc6e2a`: full coverage for 16 gaps
   (G-DIRECT-001-1, G-DIRECT-005-1, G-DIRECT-011-1, G-QUERY-003-1,
@@ -508,6 +524,8 @@ later fork-fidelity findings, referenced by id; `validate.py` rejects an
   Its test is held outside the SDK commit; no passing receipt is recorded.
   A distinct-regional-hostname fix is in progress, not verified or assumed
   fixed. This is not a suspected SDK product bug.
+  Later fixed on fork `cb19f96d` (distinct `127.0.0.1`/`localhost` regional
+  hosts and an `[::ffff:7f00:1]` global endpoint); see the `4d00631e` bullet.
 
 Host fixes on the emulator fork (kushagraThapar/azure-sdk-for-rust, branch
 `kushagrathapar-emulator-rid-metadata`, unmerged, read via `gh` and not run)
@@ -521,6 +539,8 @@ own; gaps close only on passing .NET test evidence.
   `queryEngineConfiguration: "{}"`, so every SQL query failed in the .NET SDK).
   G-CF-011-1 and G-CF-008L-1 are closed on the SDK branch using this fork;
   G-DIAG-011-1 and G-QUERY-011-1 still await test evidence.
+- cb19f96d: EMU-REGIONAL-DIAGNOSTICS-LOOPBACK-HOST; G-DIAG-002-1 is closed on
+  the SDK branch at `4d00631e` using this fork.
   G-QUERY-011-1 is also blocked by EMU-QUERY-OFFSET-CONTINUATION.
 - Still open: EMU-SPLIT-1007-SURFACED (fidelity, host 74ce3c84). During a
   manual split the host returns 410/1007 to Gateway-mode clients, while the

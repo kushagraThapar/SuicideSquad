@@ -386,6 +386,12 @@
           "severity": "medium",
           "summary": "No PR-selected test asserts contacted regions grow to two entries after a real cross-region retry (e.g. session 404/1002 retry to the write region) and that gateway-mode requests populate contacted regions.",
           "suggested_test": "In-memory 2-region account, pause replication to the read region, session read after write from the read region; assert GetContactedRegions has both regions once each."
+        },
+        {
+          "gap_id": "G-DIAG-002-2",
+          "severity": "medium",
+          "summary": "Suspected bug: with a single-write account and a regional default endpoint, a Gateway cross-region retry keeps the previous attempt's RegionName (LocationCache.TryGetLocationForGatewayDiagnostics returns no region for the default-endpoint host; GatewayStoreModel sets RegionName only on success), so the East authority is reported as West US.",
+          "suggested_test": "In-memory 2-region host, reader on the East regional endpoint, West paused: assert GetContactedRegions is {West US=West authority, East US=East authority} (fails at pin; passes after the product fix)."
         }
       ],
       "peer_sdk_refs": []

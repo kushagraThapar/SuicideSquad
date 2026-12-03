@@ -20,7 +20,7 @@
         "Implement the proposed asserts and negative_control so the test fails without the behavior.",
         "Report the SDK PR and test ids back so this map can record V2 evidence; until then the gap stays open here."
       ],
-      "status": "No ranked (a) gaps remain after inspecting SDK 713ec6f0 against fork a7b9c266: G-CF-008L-1, G-BATCH-012-1, G-DIAG-001-2 and G-DIAG-005-1 are closed-on-branch with exact assertions and head-bound local E1 receipts. The two-range lease test completes the earlier b23e8944 single-lease boundary; union delivery is checked, not exclusive delivery by B. G-DIAG-002-1 moves to (c) for EMU-REGIONAL-DIAGNOSTICS-LOOPBACK-HOST, with a fix only reported in progress. Earlier emulator closures at 327a3c7e/b23e8944 remain; G-PART-007-1 is closed-on-branch at 6dd8ba65 through conditional refresh, full EPK bounds and both cached parent IDs observed via gateway session-token fallback. Its full-set-versus-delta boundary remains. G-DIAG-011-1 and G-QUERY-011-1 still await passing test evidence. All SDK/host branch evidence is unmerged. No CI test receipt inspected for 713ec6f0; do not infer E2 from local passes or CI manifest registration.",
+      "status": "No ranked (a) gaps remain after inspecting SDK 713ec6f0 against fork a7b9c266: G-CF-008L-1, G-BATCH-012-1, G-DIAG-001-2 and G-DIAG-005-1 are closed-on-branch with exact assertions and head-bound local E1 receipts. The two-range lease test completes the earlier b23e8944 single-lease boundary; union delivery is checked, not exclusive delivery by B. G-DIAG-002-1 moves to (c) for EMU-REGIONAL-DIAGNOSTICS-LOOPBACK-HOST, with a fix only reported in progress. Earlier emulator closures at 327a3c7e/b23e8944 remain; G-PART-007-1 is closed-on-branch at 6dd8ba65 through conditional refresh, full EPK bounds and both cached parent IDs observed via gateway session-token fallback. Its full-set-versus-delta boundary remains. G-DIAG-011-1 and G-QUERY-011-1 still await passing test evidence. All SDK/host branch evidence is unmerged. No CI test receipt inspected for 713ec6f0; do not infer E2 from local passes or CI manifest registration. At 4d00631e (fork cb19f96d) G-DIAG-002-1 is closed-on-branch for a global default endpoint; the regional-default mislabel is recorded as suspected bug G-DIAG-002-2.",
       "branch": {
         "repository": "Azure/azure-cosmos-dotnet-v3",
         "branch": "kushagrathapar-in-memory-emulator-gap-tests",
@@ -11864,7 +11864,7 @@
       "gap_id": "G-DIAG-002-1",
       "behavior_id": "B-DIAG-002",
       "original_severity": "medium",
-      "status": "partially-covered",
+      "status": "closed-on-branch",
       "existing_tests": [
         {
           "test_id": "Microsoft.Azure.Cosmos.EmulatorTests::Microsoft.Azure.Cosmos.SDK.EmulatorTests.CosmosItemTests.RegionsContactedTest",
@@ -11895,10 +11895,10 @@
           "assertion_summary": "Asserts trace.Summary.RegionsContacted.Count == 1 on Direct emulator point ops (plus status summary). Count only."
         }
       ],
-      "closure_class": "real-emulator-or-live",
-      "class_rationale": "A real cross-region retry is reachable, but fork a7b9c266 advertises default and regional endpoints on the same loopback host. LocationCache compares Host only and drops these endpoints from single-write Gateway region diagnostics. Requires a faithful host topology or real emulator/live account; do not weaken the two-region diagnostic assertion.",
+      "closure_class": "inmemory",
+      "class_rationale": "EMU-REGIONAL-DIAGNOSTICS-LOOPBACK-HOST is fixed on fork cb19f96d: two regions advertise distinct hosts (127.0.0.1, localhost) and a distinct globalEndpoint ([::ffff:7f00:1]). With the reader on the global endpoint, the single-write West-to-East session retry is labelled faithfully. Fork-only, not upstream; exactly two regions (a third reuses 127.0.0.1); Gateway 1.x only.",
       "required_host_capabilities": [
-        "multiple regions",
+        "two regions with distinct hosts and a distinct globalEndpoint (fork cb19f96d)",
         "per-region replication pause/resume",
         "Session consistency 404/1002 on lagging region",
         "Gateway V1"
@@ -11922,12 +11922,42 @@
       "alternatives": "unit: mocked GlobalEndpointManager with forced 404/1002 (already partly covered by ContactedRegionsTests synthetic traces).",
       "risk_score": 4,
       "concept_refs": [],
-      "notes": "The proposed test is held outside SDK 713ec6f0 (receipts-713ec6f0/G-DIAG-002-1-held.diff), not committed or registered. Read receipts contain three different-port http://127.0.0.1 endpoints. Exact SDK LocationCache.cs:213-232 compares UriComponents.Host with the default endpoint and returns null for a matching single-write endpoint, explaining the reported empty contacted-region set despite regional retries. A fork fix is reported in progress; none inspected or assumed fixed. This is an emulator-fidelity blocker, not a suspected SDK product bug.",
+      "notes": "Criterion unchanged. At SDK branch 4d00631e772e4efa7116ad741dda5b65380ea649 ReplicationRoutingTests.SessionReadRetryRecordsBothContactedRegions (lines 78-118) pauses West, writes through East, then reads with the create's session token from a client on the global endpoint with ApplicationPreferredRegions [West, East]. Asserts 200 and the value; exactly two observed item reads: West authority 404/1002, then East authority 200 (lines 104-109); and CollectionAssert.AreEquivalent of GetContactedRegions() as name=authority against {West US=West authority, East US=East authority} (lines 111-116). Multiset equivalence enforces both regions exactly once each with their regional endpoint authorities; the wire assertions make the retry itself the precondition, which replaces the proposed resume-replication negative control. Fixture (EmulatorControlFixture.cs) asserts distinct regional hosts and a global host distinct from both at startup. Fork cb19f96d commit message and file list read via gh (config.rs, main.rs, management.rs); source not built here. Boundary: covers a global default endpoint only. With a regional default endpoint the SDK mislabels the retry (recorded separately as suspected bug G-DIAG-002-2); this test does not cover that configuration. Two regions only, Gateway 1.x, depends on unmerged fork cb19f96d and unmerged SDK PR Azure/azure-cosmos-dotnet-v3#6241; not coverage at pin 417ca338. Former blocker EMU-REGIONAL-DIAGNOSTICS-LOOPBACK-HOST is fixed on fork cb19f96d only.",
       "rank_in_class": null,
-      "emulator_limitations": [
-        "EMU-REGIONAL-DIAGNOSTICS-LOOPBACK-HOST"
-      ],
-      "blocked_by": "Fork a7b9c266 does not give regional endpoints distinct hosts for LocationCache.TryGetLocationForGatewayDiagnostics. Preserve both-region names/endpoints and exact-once membership acceptance criteria; re-pin a corrected host and inspect passing evidence before routing back to in-memory."
+      "branch_evidence": {
+        "repository": "Azure/azure-cosmos-dotnet-v3",
+        "branch": "kushagrathapar-in-memory-emulator-gap-tests",
+        "commit": "4d00631e772e4efa7116ad741dda5b65380ea649",
+        "merged": false,
+        "coverage": "full",
+        "run_evidence": "E1 inspected local receipts, not CI or a rerun here: session 8352f34d files/receipts-4d00631e (copy in mapping session files/diag002/receipts-4d00631e). environment.txt records clean HEAD and origin 4d00631e772e4efa7116ad741dda5b65380ea649, emulator source cb19f96dd7dbb08d7ccf254227c4dd4710d390a2, binary SHA256 bcae40f9dd8453759e53bee81f902343a4ffe50d0912eee85bcbd6d872b5666f, macOS arm64, .NET SDK 9.0.321, runtime 6.0.36. Reads verified-scenarios.json (SHA256 006a03cf856497d469919b3e205dfc9165c4b132a25c9d94fdfe68c7bdb69108) binds sdkRevision 4d00631e772e4efa7116ad741dda5b65380ea649, Release/net6.0 and the fork; Reads host.trx (SHA256 e074d514306bac98f29c5ae9b8abc8e3af0227e6ba33cbb3d13419c759796175) is 16/16 including the test. Items host 34/34, Items shared 52/52, Reads shared 7/7, full Debug suite 50/50, test_run_ci passed. Five Debug and five preview Release (/p:IsPreview=true per script) focused TRXs passed 1/1 each. Negative controls (diffs and failure messages inspected): regional default endpoint fails with actual [West US=localhost, West US=127.0.0.1] (TRX SHA256 a5fdc2731a2878e0ebced6036f3cf90870a4bb3bb23907594df74a0d8214ec22); swapped region/authority expectation fails (TRX SHA256 54dbfcb7aa57852286d63a1cba6daada3a0bbed521175ded5183874f74cbc85a). Both are test-side mutations, not product-code mutations. Summary records restored source and a final clean tree. No CI receipt; no E2 claim.",
+        "reported_by": "SDK emulator-test session, relayed by coordinator; test source, fixture, manifest, pipeline pin, fork commit and retained receipts independently inspected by this map",
+        "tests": [
+          {
+            "test_id": "Microsoft.Azure.Cosmos.InMemoryEmulatorTests::Microsoft.Azure.Cosmos.InMemoryEmulatorTests.ReplicationRoutingTests.SessionReadRetryRecordsBothContactedRegions",
+            "file": "Microsoft.Azure.Cosmos/tests/Microsoft.Azure.Cosmos.InMemoryEmulatorTests/ReplicationRoutingTests.cs",
+            "line": 78,
+            "end_line": 118,
+            "kind": "inmemory-emulator",
+            "categories": [
+              "InMemoryEmulator"
+            ],
+            "evidence_level": "V2",
+            "assertion_lines": [
+              101,
+              102,
+              104,
+              105,
+              106,
+              107,
+              108,
+              109,
+              115
+            ],
+            "assertion_summary": "Global-endpoint reader, West paused: exactly two item reads, West 404/1002 then East 200; GetContactedRegions() equals {West US=West authority, East US=East authority} as a multiset. Listed once in Reads host ci-scenarios.json:107; build-inmemory-emulator.yml:19 pins fork cb19f96d. Manifest registration is not CI execution."
+          }
+        ]
+      }
     },
     {
       "gap_id": "G-DIAG-003-1",
@@ -12922,6 +12952,36 @@
         "cosmosdb-design-docs:src/content/docs/02-gateway-layer.mdx#410-gone-handling-in-the-gateway"
       ],
       "notes": "Source at pin 417ca338: FeedIteratorInternal.IsRetriableException (FeedIteratorInternal.cs:23-28) covers only 429/408/503; CrossPartitionRangePageAsyncEnumerator.IsSplitException (217-222) covers only 410/1002; ChangeFeedIteratorCore (292-312) sets hasMoreResults=false for non-retriable failures and returns the 410. Legacy StandByFeedIteratorCore.cs:163, FeedRangeCompositeContinuation.cs:182 and the CFP ExceptionClassifier.cs:16 treat 1007 like 1002. Design docs call 1007 transient (16-session-tokens.mdx ~193). Mitigation in practice: the service Gateway retries 1007 internally (Gateway mode), and in Direct mode GoneAndRetryWithRequestRetryPolicy (Direct/src/Retry/GoneAndRetryWithRequestRetryPolicy.cs:461) and GoneAndRetryWithRetryPolicy retry PartitionKeyRangeIsSplittingException with a range refresh, so the iterator sees 1007 only after those budgets are exhausted or on a non-faithful host (EMU-SPLIT-1007-SURFACED). Severity medium, not flagged as a confirmed bug: impact needs a long split or a Direct-mode budget exhaustion. Reported by the emulator-test session; source re-read here."
+    },
+    {
+      "gap_id": "G-DIAG-002-2",
+      "behavior_id": "B-DIAG-002",
+      "original_severity": "medium",
+      "status": "open",
+      "closure_class": "product-decision",
+      "class_rationale": "Suspected product bug: for a single-write account whose client default endpoint is a regional endpoint, a cross-region Gateway retry is labelled with the previous attempt's region. Needs a product fix (or an explicit decision) before a regression test can pass.",
+      "required_host_capabilities": [],
+      "suspected_product_bug": true,
+      "behavior_to_assert": "With a single-write account and the client default endpoint set to a regional endpoint, a session read retried from West to East reports GetContactedRegions() as {West US=West authority, East US=East authority}; no attempt carries a stale region name.",
+      "proposed_test": {
+        "project": "Microsoft.Azure.Cosmos.InMemoryEmulatorTests",
+        "class": "ReplicationRoutingTests",
+        "method": "SessionReadRetryFromRegionalDefaultEndpointLabelsEachRegion",
+        "setup": "As SessionReadRetryRecordsBothContactedRegions, but the reader's endpoint is the East regional endpoint.",
+        "steps": "Pause West, create via East, session read with preferred regions [West, East].",
+        "asserts": [
+          "two item reads: West 404/1002 then East 200",
+          "contacted regions equal {West US=West authority, East US=East authority}"
+        ],
+        "negative_control": "At the pin the assertion fails with [West US=West authority, West US=East authority] (reproduced by the 4d00631e regional-default-endpoint mutation).",
+        "ci_manifest_group": "Reads"
+      },
+      "alternatives": "unit: GatewayStoreModel with a LocationCache whose default endpoint host equals one regional endpoint; two attempts on one request; assert RequestContext.RegionName is reset when no region resolves. Candidate fixes: clear RequestContext.RegionName before the lookup, or resolve the default endpoint's own region for single-write.",
+      "risk_score": 4,
+      "rank_in_class": null,
+      "concept_refs": [],
+      "existing_tests": [],
+      "notes": "Source at SDK 4d00631e (src unchanged from pin 417ca338): LocationCache.TryGetLocationForGatewayDiagnostics (LocationCache.cs:213-233) returns null when the endpoint host equals the default endpoint host and the account is single-write; GatewayStoreModel.cs:86-90 assigns RequestContext.RegionName only when the lookup succeeds, so a retry keeps the earlier attempt's value. Reproduced by the regional-default-endpoint negative control in session 8352f34d receipts-4d00631e: actual [West US=localhost:53349, West US=127.0.0.1:53348], East authority labelled West US. Only on the fork emulator; not reproduced on a live account. Recorded separately so G-DIAG-002-1's global-endpoint closure does not claim this configuration. Not fixed by the test-only SDK branch."
     }
   ],
   "emulator_limitations": [
@@ -13105,7 +13165,14 @@
       "description": "Default and regional endpoints share 127.0.0.1, with different ports. LocationCache.TryGetLocationForGatewayDiagnostics compares only Host with the default endpoint and returns no region for a matching single-write endpoint.",
       "impact": "G-DIAG-002-1 cannot faithfully assert both contacted regions for the single-write West-to-East session retry: the reported contacted-region set is empty even though regional wire requests occur. Port differences do not avoid the host-only comparison. This is a host-topology fidelity issue, not a suspected SDK bug.",
       "unblock": "Give regional endpoints distinct resolvable hostnames, re-pin the corrected host and inspect passing two-region diagnostics assertions. A fix is reported in progress; none verified. Keep G-DIAG-002-1 in (c) until then.",
-      "source": "Exact SDK 713ec6f0 LocationCache.cs:213-232 independently read. Session 8352f34d receipts-713ec6f0/run_ci-Reads/host.trx contains three different-port http://127.0.0.1 endpoints. The empty-region result is reported by the test author; G-DIAG-002-1-held.diff is uncommitted at SDK 713ec6f0 and has no passing receipt inspected here."
+      "source": "Exact SDK 713ec6f0 LocationCache.cs:213-232 independently read. Session 8352f34d receipts-713ec6f0/run_ci-Reads/host.trx contains three different-port http://127.0.0.1 endpoints. The empty-region result is reported by the test author; G-DIAG-002-1-held.diff is uncommitted at SDK 713ec6f0 and has no passing receipt inspected here.",
+      "fixed_on_branch": {
+        "repository": "kushagraThapar/azure-sdk-for-rust",
+        "branch": "kushagrathapar-emulator-rid-metadata",
+        "commit": "cb19f96dd7dbb08d7ccf254227c4dd4710d390a2",
+        "merged": false,
+        "note": "Fork-only, not upstream. Regions advertise 127.0.0.1 and localhost and a globalEndpoint on [::ffff:7f00:1]; exactly two distinct regional hosts (a third reuses 127.0.0.1). Commit message and file list read via gh; behavior confirmed by the fixture's startup assertions in passing receipts at SDK 4d00631e. cb19f96d is an ancestor of that branch (head one commit ahead at check time)."
+      }
     }
   ],
   "observations": [
