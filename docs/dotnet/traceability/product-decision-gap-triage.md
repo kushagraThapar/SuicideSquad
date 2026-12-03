@@ -7,7 +7,9 @@ Recommendations are proposals; each needs the named owner's sign-off.
 
 - **Gaps:** the 13 `closure_class: product-decision` gaps in the .NET behavior-to-test map,
   plus G-OPTIONS-009-03 (a `unit` gap added at the coordinator's request after a targeted run
-  contradicted its acceptance criterion),
+  contradicted its acceptance criterion), plus G-QUERY-005-1 and G-QUERY-009-1 (`unit` gaps added
+  at the coordinator's request to settle query-contract questions; they also use the SDK test branch
+  `kushagrathapar-unit-gaps-query-change-feed` at `8c37596b` and a follow-up runtime probe report),
   `docs/dotnet/traceability/gaps/gap-classification.json` on branch
   [`kushagrathapar-dotnet-behavior-test-map`](https://github.com/kushagraThapar/SuicideSquad/tree/kushagrathapar-dotnet-behavior-test-map/docs/dotnet/traceability)
   at `bf871924`. That file is owned by another session and is **not** edited here;
@@ -40,6 +42,8 @@ Recommendations are proposals; each needs the named owner's sign-off.
 | 5 | [G-DIAG-004-1](#g-diag-004-1--getfailedrequestcount-counts-only-direct-store-failures-and-ignores-gateway-http-failures) | Diagnostics | 4 | true | **Bug (medium)** — Gateway failures always count 0 | Count Gateway failures with the same 404/0, 409/0, 412/0 exclusions; update XML doc + changelog | Diagnostics owner (behavior change) |
 | 6 | [G-DIAG-006-2](#g-diag-006-2--after-sdk-retries-responserequestcharge-is-sometimes-cumulative-and-sometimes-only-the-final-attempt) | Diagnostics | 5 | false | **Partial bug** — RU after retries is cumulative for Direct reads, final-attempt for writes/Gateway | Document + pin now; design review for a total-RU diagnostics API | Diagnostics owner; Java team (doc mismatch) |
 | 7 | [G-QUERY-002-2](#g-query-002-2--ode-continuation-resumed-after-split-throws-invalidoperationexception) | Query | 3 | false | **Not a bug; contract inconsistency** — raw `InvalidOperationException` | Resume transparently via existing fallback; else `CosmosException` 400 | Query pipeline owner |
+| 7a | [G-QUERY-005-1](#g-query-005-1--parallel-query-resume-across-splits-exactly-once-or-400-when-the-token-range-cannot-be-resolved) | Query | 5 | false | **Not a bug; contract undocumented** — exactly-once after split and fail-fast 400 both tested at `8c37596b`; peers also fail fast but with different errors | Ratify fail-fast as the contract; document it; flag cross-SDK error-surface mismatch | .NET query owner; criterion owner |
+| 7b | [G-QUERY-009-1](#g-query-009-1--negative-maxitemcount-is-sent-as-intmaxvalue-and-maxbuffereditemcount-is-not-consumed) | Query | 4 | false | **Page size: stale criterion. Buffer: doc/contract bug** — -1 sent as `2147483647` (Java same); `MaxBufferedItemCount` ignored since 3.14.0 (Azure/azure-cosmos-dotnet-v3#1812) though Learn says it limits | Fix criterion to `2147483647` after one service check; document `MaxBufferedItemCount` as no-op (or re-implement) | .NET query owner; docs owner; criterion owner |
 | 8 | [G-OPTIONS-007-01](#g-options-007-01--shallow-cosmosclientoptionsclone-shares-applicationpreferredregions--customhandlers-with-the-caller) | Options | 4 | false | **Bug-adjacent (doc accuracy)** — routing is snapshotted; only the `ClientOptions` view aliases | Deep-copy the two collections in `Clone()` | .NET API owners |
 | 8a | [G-OPTIONS-009-03](#g-options-009-03--azure_cosmos_max_operations_in_batch_request-range-acceptance-criterion-says-150-sdk-enforces-1100) | Options | 2 | false | **Not a bug — stale criterion (high)**: SDK cap 100 matches the service limit; "50" came from a test sample value | Correct the criterion to 1..100; add the range test; document "lower only" | Map owner (record fix) |
 | 9 | [B-SESSION-004-G2](#b-session-004-g2--session-token-for-merge-target-ranges-all-max-merge-of-parent-tokens) | Session | 5 | false | **Not a bug vs peers** — .NET, Java, Python, Rust all send all-max merged token; only historical doc disagrees | Confirm with service, default to keeping behavior and fixing doc 16 | Backend/session team |
@@ -67,7 +71,7 @@ inconsistencies, then documentation-only decisions.
 ## Cross-SDK overview
 
 Behavior of the other SDKs on the same question. ✅ = same as .NET today,
-❌ = differs, — = feature absent. Details and citations are in each gap's matrix.
+❌ = differs, ≈ = partly the same, — = feature absent. Details and citations are in each gap's matrix.
 
 | Gap | Java | Python | Go | Rust |
 |---|---|---|---|---|
@@ -81,6 +85,8 @@ Behavior of the other SDKs on the same question. ✅ = same as .NET today,
 | G-DIRECT-008-2 Gone included iff `!requiresValidLsn` | ✅ | — | — | — |
 | G-QUERY-001-3 native provider lifetime | — | — | — | ❌ (`Result`-returning ctor; safe) |
 | G-QUERY-002-2 ODE resume after split | — | — | — | — |
+| G-QUERY-005-1 fail fast on unresolvable token (400) | ≈ (fails fast; `IllegalStateException`) | ≈ (fails fast; `ValueError`) | — | ≈ (fails fast; 500/20213) |
+| G-QUERY-009-1 -1 → max-int; buffer option ignored | ≈ (-1 → max-int; **honors** buffer option) | ❌ (sends `-1`; no option) | ❌ (sends `-1`; no option) | ❌ (sends `-1`; no option) |
 | G-BATCH-003-1 no client-side limit | ✅ | ✅ | ✅ | ✅ |
 | G-BATCH-011-2 patch replayed after ambiguous failure | ❌ (opt-in, patch off) | ❌ (opt-in, patch off) | ❌ (only if not sent) | ❌ (fail closed) |
 | G-DIAG-004-1 Gateway failures counted | — (no API) | — | ❌ (counted) | — (no API) |
@@ -105,6 +111,12 @@ Corrections for the owner of `gap-classification.json` (not applied here):
 - **G-OPTIONS-009-03 / B-OPTIONS-009:** the "1..50, unset → 50" statement is wrong at both
   `417ca338` and `04e7bfae`. The constant is 100 (`Constants.cs:25`); "50" is the in-range sample in
   `ConfigurationManagerBatchTests.cs:27`. It should read 1..100, unset → 100.
+- **G-QUERY-005-1 / B-QUERY-005:** the criterion defers to "whichever is the documented contract", but no
+  contract exists in the concept docs, Learn or XML docs. It should state the rule the owner ratifies
+  (recommended: exactly-once when resolvable; 400 / `MalformedContinuationToken` otherwise).
+- **G-QUERY-009-1 / B-QUERY-009:** "negative is sent as -1" does not match .NET (`2147483647`,
+  `CosmosQueryExecutionContextFactory.cs:894-898`) or any documented contract. The buffer clause asserts
+  a bound that the SDK has not implemented since 3.14.0 (Azure/azure-cosmos-dotnet-v3#1812).
 - **GAP-016-a:** the concept ref (`09-global-distribution.mdx` § Evidence limits) is generic;
   the docs have no hub-region content. Intent is documented in Azure/azure-cosmos-dotnet-v3#5648.
 - **B-SESSION-004-G2:** the conflicting "Partition Merges" text (`16-session-tokens.mdx:514`)
@@ -430,6 +442,132 @@ Lines are at 04e7bfae and are unchanged from 417ca338.
 
 ### Recommendation
 Choose **(B)**, with (A) as a fallback if the query team rejects transparent resume. Close the gap by replacing the assertion in `OptimisticDirectExecutionQueryBaselineTests.cs:107-152` with a split-then-resume test: the ODE token is taken on one range, the range is split into two, and the resumed query must return the remaining documents with no duplicates or omissions. The query-pipeline owner needs to confirm that `UnwrapContinuationToken` is valid for tokens persisted across process boundaries.
+
+## G-QUERY-005-1 — Parallel query resume across splits: exactly-once, or 400 when the token range cannot be resolved
+
+**Classification record:** behavior B-QUERY-005, closure class `unit`, risk 5, suspected_product_bug false. The criterion says that when a token names a range that is not in the current topology, the SDK must "either resume on overlapping child ranges exactly once or fail with CosmosException 400 – whichever is the documented contract – never silently drop". The behavior's authority is "SDK source at pin = current behavior, not a contract". Added at the coordinator's request after the gap work. New unit tests are at SDK branch `kushagrathapar-unit-gaps-query-change-feed`, head `8c37596b`.
+
+**Question for the decision-maker:** The SDK now has executable evidence for both branches: resume after a split is exactly-once, and a token whose range the current query ranges cannot resolve fails fast with 400 / `MalformedContinuationToken`. Does the owner accept fail-fast as the documented contract for the unresolvable case, so the "whichever is documented" criterion can be closed?
+
+### Current .NET behavior
+Evidence (source read at `04e7bfae` and tests read at `8c37596b`; not re-run here):
+- Tokens carry EPK ranges, not PK range IDs. `PartitionMapper.MonadicGetPartitionMapping` (`src/Query/Core/Pipeline/CrossPartition/PartitionMapper.cs:16-48`) works in three steps:
+  1. **Merge** contiguous current ranges (`MergeRangesWherePossible`, `:87-121`). After a split, the children of the token's range merge back into one range that contains it.
+  2. **Re-slice** the merged ranges around each token's EPK range (`SplitRangesBasedOffContinuationToken`, `:135-214`).
+  3. **Locate** the token's target range (`MonadicConstructPartitionMapping`, `:236-268`).
+
+  This is why a split between pages resumes correctly: the token's own range is reconstructed from its children.
+- **Unresolvable target** (`:256-263`): if no re-sliced range equals the token's target range and more than one range is present, the method returns `MalformedContinuationTokenException("… Could not find continuation token for range …")`. `ExceptionToCosmosException.cs:114-124` maps this to a `CosmosException` with 400 and substatus `MalformedContinuationToken`.
+- **Single-range realignment** (`:265-267`): when exactly one range is present, the token is re-attached to that range. The source comment says this covers "a partition key query that got split".
+- **Tests at `8c37596b`** (`tests/Microsoft.Azure.Cosmos.Tests/Query/QueryAdditionalGapTests.cs`):
+  - `ParallelResume_AfterTokenRangesSplit_ReturnsRemainingDocumentsExactlyOnce` (`:121-177`): 200 documents, page size 7. Before each of the first 3 resumes, every range is split (at least 16 final ranges). The test asserts `CollectionAssert.AreEquivalent` over all ids, which is exactly-once.
+  - `ParallelResume_TokenRangeNotResolvableInTopology_FailsWith400` (`:179-211`): target ranges `{r0, r2}` with a token for `r1`. The test asserts creation fails, the innermost exception is `MalformedContinuationTokenException`, and the mapped status is `BadRequest`.
+  - The implementation report says these tests kill the first-child-only mutant (`CrossPartitionRangePageAsyncEnumerator.cs:147`, which returned 79 of 200) and the realign mutant (`PartitionMapper.cs:258`).
+- The emulator test `QueryTests.TestQueryNonExistentRangeInContinuationToken` (`tests/Microsoft.Azure.Cosmos.EmulatorTests/QueryTests.cs:1601-1605`) is `[Ignore]`d with "This test makes an assumption about the continuations". It is not a live contract.
+
+Inferred from code structure (not tested):
+- Because contiguous ranges are merged first, a **real split alone** should not reach the 400 branch. The branch needs the query's target ranges to leave a gap where the token's range was. Examples: a token reused with a different query or scope (a different PK filter or `FeedRange`), or a hand-crafted token. Under that reading, 400 means "this token does not belong to this query's ranges", which is a client error.
+- Line `:158-161` ("Do nothing") silently skips a **non-target** token that no merged range fully contains. Its range then stays in `remainingRanges` with a `null` token (`:207-211`) and would restart from the beginning. That would cause duplicates, not loss. This path is only reachable with multiple tokens (ORDER BY) and non-contiguous scopes. The new tests do not cover it.
+
+### Concept docs
+- `04-partitioning.mdx` § SDK-Side Terminology → *Why the distinction matters*: "Modern continuation tokens carry the EpkRange, not the PK Range ID, so resume after a split is correct by construction." § *Split semantics in these terms*, item 4: "Existing FeedRange tokens remain valid — the SDK re-resolves them to the new PK Range IDs on the next request." These passages support the exactly-once branch.
+- `04-partitioning.mdx` § Feed scopes are SDK-specific: "Keep continuation tokens unchanged and follow the specific SDK/API contract; there is no blanket cross-version or cross-SDK guarantee." § Topology changes the serving entries describes child-range overlap only for the Java change-feed path, "not automatic recovery for every API".
+- `07-query-engine.mdx` § Paging without early exit covers iterator completion only. It says nothing about split or unresolvable tokens.
+- **No concept doc defines the unresolvable-token outcome.** Microsoft Learn's [pagination](https://learn.microsoft.com/cosmos-db/query/pagination) § Continuation tokens says only that executions "can be resumed at any time using the continuation token". [Query performance tips](https://learn.microsoft.com/azure/cosmos-db/performance-tips-query-sdk?pivots=programming-language-csharp) mentions `MalformedContinuationTokenException` only for ODE tokens read by older SDKs.
+
+### Cross-SDK compatibility matrix
+| SDK | Resume after split | Token range unresolvable against current ranges | Citation |
+|---|---|---|---|
+| .NET (04e7bfae) | Exactly-once via merge + re-slice by EPK (tested at `8c37596b`) | **Fail fast: 400 / `MalformedContinuationToken`**; a single range realigns | `PartitionMapper.cs:87-268`; `ExceptionToCosmosException.cs:114-124` |
+| Java (ed606676) | Same algorithm (a port of `PartitionMapper`) | **Fail fast, but `IllegalStateException("Could not find continuation token for range …")`**, not a 400 `CosmosException`; a single range realigns | `implementation/query/PartitionMapper.java:220-227`; `implementation/query/ParallelDocumentQueryExecutionContext.java:174-180` (unparsable token → 400) |
+| Python (fc299133) | The `feed_range` token stores EPK `{min,max}` entries and re-resolves them with `get_overlapping_ranges`, with a guard against split re-resolution loops | Fail fast with client-side **`ValueError`** when the collection RID, query hash or feed-range hash differs; `RuntimeError` if the routing map returns no overlap | `_routing/feed_range_continuation.py:3-10,52-53,270-302,355-377` |
+| Go (fe7b7eba) | N/A — the SDK has no cross-partition continuation handling; cross-partition queries run through an optional external `QueryEngine` | N/A | `cosmos_query_request_options.go:38,49-51` |
+| Rust (ae748ad6) | Saved ranges are cloned across every overlapping topology leaf ("transparently handles partition splits") | **Fail fast, documented in source**: "rather than silently dropping work"; status 500 with substatus 20213 `CLIENT_CONTINUATION_TOKEN_SAVED_RANGE_UNHONORED` (client-side code) | `azure_data_cosmos_driver/src/driver/dataflow/planner.rs:225-239,1567`; `error/status_codes.rs:554-557,815-821` |
+
+Every SDK that implements cross-partition resume **fails fast** rather than dropping or guessing. They disagree on the **error surface**: .NET returns 400, Java throws an unchecked exception, Python raises `ValueError`, and Rust returns 500/20213.
+
+### Bug assessment
+**Not a bug. Fail-fast matches every peer that implements resume, but the contract is undocumented (high confidence on behavior, medium on intent).** The criterion's "never silently drop" is met on the tested paths. "Whichever is the documented contract" has no answer today, because neither the concept docs nor Learn document the outcome. An owner decision is therefore still needed, but it ratifies existing behavior rather than changing it. The untested non-target-token path (`:158-161`) is a residual risk of duplicates, not loss, and is inferred only.
+
+### Evidence limits
+- The tests use the in-memory `DocumentContainer` (`FullPipelineTests.CreateDocumentContainerAsync`), not the emulator or the service. They call `ParallelCrossPartitionQueryPipelineStage.MonadicCreate` directly, so they do not exercise the full `QueryIterator` or ORDER BY paths.
+- The runs were .NET 6 on macOS ARM64 (follow-up report). I did not re-run them.
+- Whether a real split can ever produce a non-contiguous target set (so that users actually see 400) is not established.
+
+### Options
+1. **(A) Accept fail-fast as the contract.** Exactly-once for any token the current query ranges can resolve; 400 / `MalformedContinuationToken` for a token they cannot; single-range realignment preserved. Close G-QUERY-005-1 with the two new tests, and amend the criterion text from "whichever is documented" to this rule.
+2. **(B) Require resume-on-overlap for the unresolvable case too.** No peer does this. For a token from another scope it would return rows outside that token's scope, which risks wrong results.
+3. **(C) A + documentation and parity.** Add an XML-doc remark on `ContinuationToken`, a Learn note, and a `cosmosdb-design-docs` paragraph (extend `04-partitioning.mdx` § *Split semantics*) stating the fail-fast rule. Raise the error-surface difference (400 vs Java `IllegalStateException` vs Rust 500/20213) with the cross-SDK owners.
+4. **(D) Re-enable or replace the ignored emulator test** `TestQueryNonExistentRangeInContinuationToken` to cover the full stack.
+
+### Recommendation
+**A + C; D as follow-up.** Ask the query owner to confirm A in writing. Then the map owner can update the B-QUERY-005 statement and the G-QUERY-005-1 `behavior_to_assert`, and close the gap with the `8c37596b` tests. Track separately:
+- an ORDER BY multi-token test for the `:158-161` path, which is the inferred duplicate risk;
+- Java mapping its `IllegalStateException` to a 400 `CosmosException`. This is a peer parity issue, not a .NET change.
+
+## G-QUERY-009-1 — Negative `MaxItemCount` is sent as `int.MaxValue`, and `MaxBufferedItemCount` is not consumed
+
+**Classification record:** behavior B-QUERY-009, closure class `unit`, risk 4, status open. The criterion has three parts: unset `MaxItemCount` sends `x-ms-max-item-count: 1000`; a negative value "is sent as -1 (unbounded)"; and with `MaxBufferedItemCount = B`, cross-partition prefetch "never buffers more than about B items". Added at the coordinator's request after the gap work.
+
+**Question for the decision-maker:** (1) Is sending `2147483647` for a negative `MaxItemCount` acceptable as "unbounded", or must the wire value be the literal `-1`? (2) Is `MaxBufferedItemCount` an honored bound or a documented no-op? Microsoft Learn currently says it limits prefetch, but the SDK has ignored it since 3.14.0.
+
+### Current .NET behavior
+Evidence (source read at `04e7bfae`; runtime results from the follow-up report, not re-run here):
+- **Page size.** `CosmosQueryExecutionContextFactory.cs:894-898`:
+
+  ```csharp
+  resolvedMaxItemCount = maxItemCount.GetValueOrDefault(DefaultMaxItemCount);
+  if (resolvedMaxItemCount < 0) { resolvedMaxItemCount = int.MaxValue; }
+  ```
+
+  The same pattern is used for `MaxConcurrency` (`:888-892`) and `MaxBufferedItemCount` (`:900-904`). The result becomes `pageSizeHint` (`:522`, and the equivalent at `:565`). The follow-up strict probe (`QueryAdditionalGapTests.ItemQuery_SendsWireHeadersAndResumes` with a temporary `DataRow(-1, "-1")`) observed `1000` for unset, `5` for 5, and **`2147483647` for -1**: 3 executed, 1 failed. ORDER BY queries with TOP/LIMIT, or with an expected continuation, further shrink the per-range page (`PipelineFactory.cs:325-362`).
+- **Public docs.** `QueryRequestOptions.MaxItemCount` remarks: "'-1' Used for dynamic page size" (`src/RequestOptions/QueryRequestOptions.cs:83`). Learn [pagination](https://learn.microsoft.com/cosmos-db/query/pagination): "set `MaxItemCount` to `-1` if you don't want to place a limit". Learn [query performance tips](https://learn.microsoft.com/azure/cosmos-db/performance-tips-query-sdk?pivots=programming-language-csharp) § Tune the page size: "When MaxItemCount is set to -1, the SDK automatically finds the optimal value". Neither specifies the wire value.
+- **Buffered count: stored but never read by the pipeline.** Its only readers are `QueryIterator.cs:146` → factory `:852`, `:900-904`, `:912`, `:930`, `:951`. Nothing passes it to `PipelineFactory` or any stage, and no header carries it. The prefetch policy is chosen by query shape alone: `PipelineFactory.DeterminePrefetchPolicy` (`:368-376`) returns `PrefetchAll` for aggregates, DCount and GROUP BY, and `PrefetchSinglePage` otherwise. The factory's own path also uses `PrefetchSinglePage` (`:525`).
+- **When it stopped.** `git log -S MaxBufferedItemCount` over `src/Query/Core` shows that Azure/azure-cosmos-dotnet-v3#1812 ("Adds adoption of pagination lib", commit `131e93778`, 2020-10-07, first in **3.14.0**) deleted the old `ItemProducerTree` buffer accounting. That included `actualMaxBufferedItemCount` and `FreeItemSpace => actualMaxBufferedItemCount - totalBufferedItems` ("determine if we can go for another prefetch while still honoring the MaxBufferedItemCount"). The commit added **no** replacement reader.
+- **Public docs.** `QueryRequestOptions.cs:54-67`: "A positive property value limits the number of buffered items to the set value … This is only suggestive and cannot be abided by in certain cases." Learn § Tune the buffer size (V3 .NET tab): "The `MaxBufferedItemCount` property in `QueryRequestOptions` limits the number of prefetched results."
+- **Runtime probe** (follow-up report; uncommitted `followup/TempBufferProbeTests.cs.txt`): mocked plan with 8 ranges, `MaxItemCount=10`, B ∈ {1, 10, 1000, unset, −1}. In every case there was exactly 1 backend request before the first page, still 1 after a 500 ms delay. Buffering is one page regardless of B, so B=1 still fetches 10 items.
+
+Inferred (not tested): for `PrefetchAll` shapes (aggregates, GROUP BY), each range is drained with no bound at all, so B is ignored in the opposite direction too.
+
+### Concept docs
+`cosmosdb-design-docs@22484103` does not mention `MaxItemCount`, `MaxBufferedItemCount`, prefetch or `x-ms-max-item-count` (a search across all `NN-*.mdx` found none). `07-query-engine.mdx` § Paging without early exit covers only iterator completion. The only public contract is Microsoft Learn, quoted above.
+
+### Cross-SDK compatibility matrix
+| SDK | Negative / -1 page size on the wire | Buffered-items bound | Citation |
+|---|---|---|---|
+| .NET (04e7bfae) | Any negative → `int.MaxValue` → header `2147483647` (observed) | Exposed; **not consumed since 3.14.0** | factory `:894-904`; `PipelineFactory.cs:368-376` |
+| Java (ed606676) | `-1` → `Integer.MAX_VALUE` in the cross-partition pipeline; per-range header carries the page size (inferred `2147483647`). Single-partition path sends the header only if `> 0`, so -1 sends none. | **Consumed**: `maxBufferedItemCount / (concurrency × pageSize)` sets the Reactor merge prefetch (min 1, max `Queues.XS_BUFFER_SIZE`); `<= 0` → `min(CPUs × partitions × pageSize, 100 000)`. A coarse bound in pages, not items. | `implementation/query/PipelinedQueryExecutionContextBase.java:62-67`; `ParallelDocumentQueryExecutionContextBase.java:80`; `DocumentQueryExecutionContextBase.java:257-261`; `ParallelDocumentQueryExecutionContext.java:527-536` |
+| Python (fc299133) | Default path: `if options.get("maxItemCount")` forwards the value verbatim, so **-1 is sent as `-1`** (inferred; not run). `feed_range` path: `<= 0` → no cap. | Absent (no `max_buffered` in `azure/cosmos`) | `_base.py:80,304-305`; `_execution_context/execution_dispatcher.py:216-217`; `_routing/feed_range_continuation.py:734-748` |
+| Go (fe7b7eba) | `PageSizeHint int32`; any non-zero value is sent verbatim, so **-1 → `-1`** | Absent | `cosmos_query_request_options.go:31-33,76-77` |
+| Rust (ae748ad6) | Typed `MaxItemCountHint::{ServerDecides, Limit(NonZeroU32)}`. `ServerDecides` emits **`-1`**; cross-partition dataflow uses an internal default page size for it. The native FFI treats `< 0` as unset and rejects 0. | No equivalent. `max_buffered_query_window` limits OFFSET+TOP window and GROUP BY groups, and fails rather than throttling prefetch. | `azure_data_cosmos_driver/src/models/cosmos_headers.rs:22-28`; `driver/dataflow/streaming_ordered_merge.rs:441`; `driver/dataflow/non_streaming_ordered_merge.rs:60`; `azure_data_cosmos_driver_native/src/op_request.rs:1243-1252`; `options/plan_options.rs:30-40` |
+
+- **Page size:** .NET and Java both translate -1 to max-int for cross-partition paging. Python, Go and Rust send the literal `-1`. No SDK matches the criterion's "any negative is sent as -1" for every path.
+- **Buffered items:** Java is the only peer that consumes a buffered-items option.
+
+### Bug assessment
+- **Negative `MaxItemCount`: not a bug; the criterion is over-specified (medium-high confidence).** `int.MaxValue` and `-1` both mean "no client-imposed cap", which matches Learn's "don't place a limit". Java does the same. The criterion's "sent as -1" is not stated in any .NET or Learn contract. *Uncertainty:* the probe used a mocked handler. Whether the service treats `2147483647` exactly like `-1` (the dynamic, size-based page sizing that the "-1 … optimal value" wording implies) was **not** verified against the emulator or the service.
+- **`MaxBufferedItemCount`: documentation/contract bug (high confidence on behavior).** The property has been a silent no-op since 3.14.0. Learn and the XML `<summary>` both say a positive value "limits" buffering, and only the `<remarks>` hedge with "only suggestive". In practice the bound is always one page per range, or unbounded for `PrefetchAll` shapes. This is not a data-correctness issue. The impact is memory and latency expectations for customers who tune B, including those who set it below the page size and expect less buffering.
+
+### Evidence limits
+- The probe ran .NET 6 on macOS ARM64 against a mocked plan and transport. It was uncommitted, and I did not re-run it.
+- The Python and Java wire values are inferred from header construction and were not captured.
+- Whether the v2 `DocumentQueryExecutionContextBase.MaxBufferedItemCount` (`src/Query/v2Query/DocumentQueryExecutionContextBase.cs:153`) has any remaining reader was not traced beyond the follow-up report's finding that it does not.
+
+### Options
+Page size:
+1. **(P1) Correct the criterion:** negative → no client cap (`int.MaxValue` for cross-partition paging), with the wire value documented. Keep the existing `1000`/`5` rows and add a `-1 → 2147483647` row.
+2. **(P2) Change the SDK to send the literal `-1`.** This aligns with Python, Go and Rust, but changes .NET wire behavior and page-size math (`PipelineFactory.cs:325-362`). Justified only if service testing shows different behavior for `2147483647`.
+
+Buffered count:
+3. **(B1) Document it as a no-op.** Fix the XML `<summary>` and the Learn V3 tab; optionally mark it `[Obsolete]` in a later major version. Drop the buffer-bound clause from the criterion.
+4. **(B2) Re-implement the bound.** For example, cap how many ranges `BufferedPartitionRangePageAsyncEnumerator` prefetches ahead, as Java does in pages. This is a behavior change with performance risk; it needs a design and benchmarks.
+5. **(B3) Keep it "suggestive".** Only reword the criterion to "one page per range is buffered; B is ignored". This records the gap without fixing the misleading docs.
+
+### Recommendation
+**P1 + B1** (evidence-backed; owner sign-off needed):
+- **Page size:** ask the map owner to change the negative-value expectation to the observed `2147483647` and retain the test row. Make one emulator or service check that `-1` and `2147483647` give equivalent paging before closing. If they differ, move to P2.
+- **Buffered count:** ask the .NET query owner to choose between B1 and B2. B1 is recommended: the setting has been ignored for over five years with no reported regressions, and B2 adds risk. File a docs fix for Learn § Tune the buffer size (V3 .NET) and `QueryRequestOptions.cs:54-63`, citing Azure/azure-cosmos-dotnet-v3#1812. Either way, rewrite the criterion's buffer clause to the chosen contract before writing the buffer-bound test.
+- **Cross-SDK:** note in the parity matrix that Java honors the option (in pages) and the other peers lack it. A shared cross-SDK statement on buffering would avoid future divergence.
 
 ## G-OPTIONS-007-01 — Shallow `CosmosClientOptions.Clone` shares `ApplicationPreferredRegions` / `CustomHandlers` with the caller
 
