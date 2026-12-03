@@ -1,0 +1,45 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "title": "Advisory Router report 0.1.0",
+  "type": "object",
+  "additionalProperties": false,
+  "required": ["schema_version", "mode", "authorization", "snapshot", "traceability", "roles", "findings", "peers", "proofs", "context_gaps", "merge_risk"],
+  "properties": {
+    "schema_version": {"const": "0.1.0"},
+    "mode": {"const": "shadow"},
+    "authorization": {"const": "none"},
+    "snapshot": {
+      "type": "object",
+      "required": ["repository", "pr", "url", "observed_at", "package_revision", "package_digest", "map_digest", "base_sha", "head_sha", "candidate_sha"],
+      "properties": {
+        "repository": {"type": "string"},
+        "pr": {"type": "integer"},
+        "url": {"type": "string"},
+        "observed_at": {"type": "string"},
+        "package_revision": {"type": "string"},
+        "package_digest": {"type": "string"},
+        "map_digest": {"type": "string"},
+        "base_sha": {"type": "string"},
+        "head_sha": {"type": "string"},
+        "candidate_sha": {"type": ["string", "null"]}
+      },
+      "additionalProperties": false
+    },
+    "traceability": {"type": "object"},
+    "roles": {"$ref": "review.schema.json#/properties/roles"},
+    "findings": {"$ref": "review.schema.json#/properties/findings"},
+    "peers": {"$ref": "review.schema.json#/properties/peers"},
+    "proofs": {"$ref": "review.schema.json#/properties/proofs"},
+    "context_gaps": {"type": "array", "items": {"type": "string"}},
+    "merge_risk": {
+      "type": "object", "additionalProperties": false,
+      "required": ["tier", "outcome", "recommendation", "reasons"],
+      "properties": {
+        "tier": {"enum": ["low", "medium", "high"]},
+        "outcome": {"enum": ["eligible", "changes_required", "blocked", "needs_contract_decision"]},
+        "recommendation": {"enum": ["ai_only_eligible", "human_review_required"]},
+        "reasons": {"type": "array", "items": {"type": "string", "pattern": "\\S"}}
+      }
+    }
+  }
+}

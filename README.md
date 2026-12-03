@@ -23,6 +23,10 @@ be preserved; passing CI or agent consensus is not permission to merge or releas
 Separately managed design/inventory artifacts are not claimed to have been
 migrated here.
 
+The [portable PR Review Router and merge-risk package](docs/pr-review/README.md)
+is an advisory prototype with a .NET traceability adapter and read-only shadow
+collector. It does not approve or merge PRs, and is not installed in SDK PR flows.
+
 The coordinated import plans to publish the design at
 `docs/suicide-squad-design.md` and Java SDK research under
 `docs/research/java-sdk/`. These are planned destinations, not yet available

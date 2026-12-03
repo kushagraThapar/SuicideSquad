@@ -55,6 +55,15 @@ Run the structure check for any change under `docs/dotnet/traceability/` or
 `tools/dotnet-traceability/`. Run the `--sdk` form when you change tests,
 assertion lines or CI jobs. See [the traceability README](docs/dotnet/traceability/README.md#commands).
 
+The [advisory PR review package](docs/pr-review/README.md) (Python 3.12 standard
+library only) uses the traceability tooling and adds:
+
+```sh
+python3 -m unittest discover -s tools/pr-review -p 'test_*.py'
+```
+
+Run this focused suite for changes to its agents, skill, schemas or tools.
+
 ## PR checklist
 
 - [ ] Scope, acceptance criteria, non-goals, and affected contracts are explicit.

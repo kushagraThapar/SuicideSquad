@@ -1,0 +1,125 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "title": "Advisory Router evidence 0.1.0",
+  "type": "object",
+  "additionalProperties": false,
+  "required": ["schema_version", "repository", "pr", "url", "observed_at", "package_revision", "package_digest", "map_digest", "base_sha", "head_sha", "candidate_sha", "author", "state", "draft", "mergeable", "files", "diff", "diff_complete", "context_gaps", "roles", "findings", "peers", "proofs"],
+  "properties": {
+    "schema_version": {"const": "0.1.0"},
+    "repository": {"type": "string", "pattern": "^[A-Za-z0-9_.-]+/[A-Za-z0-9_.-]+$"},
+    "pr": {"type": "integer", "minimum": 1},
+    "url": {"type": "string", "pattern": "^https://"},
+    "observed_at": {"type": "string", "pattern": "^\\d{4}-\\d{2}-\\d{2}T.*(?:Z|\\+00:00)$"},
+    "package_revision": {"type": "string", "pattern": "^(?:[0-9a-f]{40}|[0-9a-f]{64}|unknown)$"},
+    "package_digest": {"$ref": "#/$defs/digest"},
+    "map_digest": {"type": "string", "pattern": "^[0-9a-f]{64}$"},
+    "base_sha": {"$ref": "#/$defs/sha"},
+    "head_sha": {"$ref": "#/$defs/sha"},
+    "candidate_sha": {"$ref": "#/$defs/nullable_sha"},
+    "author": {"type": "string", "pattern": "\\S"},
+    "state": {"enum": ["OPEN", "CLOSED", "MERGED"]},
+    "draft": {"type": "boolean"},
+    "mergeable": {"enum": ["MERGEABLE", "CONFLICTING", "UNKNOWN"]},
+    "files": {
+      "type": "array",
+      "items": {
+        "type": "object", "additionalProperties": false,
+        "required": ["path", "previous_path", "status", "additions", "deletions"],
+        "properties": {
+          "path": {"type": "string", "pattern": "\\S"},
+          "previous_path": {"type": ["string", "null"]},
+          "additions": {"type": "integer", "minimum": 0},
+          "deletions": {"type": "integer", "minimum": 0},
+          "status": {"enum": ["added", "modified", "removed", "renamed", "copied", "changed", "unchanged"]}
+        }
+      }
+    },
+    "diff": {"type": "string"},
+    "diff_complete": {"type": "boolean"},
+    "context_gaps": {"$ref": "#/$defs/strings"},
+    "roles": {
+      "type": "array",
+      "items": {
+        "type": "object", "additionalProperties": false,
+        "required": ["role", "actor", "run_id", "base_sha", "head_sha", "candidate_sha", "package_digest", "map_digest", "verdict", "evidence", "context_gaps", "edge_cases_probed"],
+        "properties": {
+          "role": {"enum": ["correctness", "preservation", "test_challenge", "specialist"]},
+          "actor": {"type": "string", "pattern": "\\S"},
+          "run_id": {"type": "string", "pattern": "\\S"},
+          "base_sha": {"$ref": "#/$defs/sha"},
+          "head_sha": {"$ref": "#/$defs/sha"},
+          "candidate_sha": {"$ref": "#/$defs/nullable_sha"},
+          "package_digest": {"$ref": "#/$defs/digest"},
+          "map_digest": {"$ref": "#/$defs/digest"},
+          "verdict": {"enum": ["pass", "changes_required", "blocked", "needs_contract_decision"]},
+          "evidence": {"$ref": "#/$defs/strings"},
+          "context_gaps": {"$ref": "#/$defs/strings"},
+          "edge_cases_probed": {"$ref": "#/$defs/strings"}
+        }
+      }
+    },
+    "findings": {
+      "type": "array",
+      "items": {
+        "type": "object", "additionalProperties": false,
+        "required": ["id", "severity", "category", "file", "line", "message", "impact", "suggested_fix", "required", "evidence", "source_ids"],
+        "properties": {
+          "id": {"type": "string", "pattern": "\\S"},
+          "severity": {"enum": ["blocker", "major", "minor", "nit"]},
+          "category": {"enum": ["correctness", "api", "testing", "perf", "security", "parity", "design_alignment", "code_quality", "agentic", "other"]},
+          "file": {"type": ["string", "null"]},
+          "line": {"type": "integer", "minimum": 0},
+          "message": {"type": "string", "pattern": "\\S"},
+          "impact": {"type": "string", "pattern": "\\S"},
+          "suggested_fix": {"type": "string", "pattern": "\\S"},
+          "required": {"type": "boolean"},
+          "evidence": {"$ref": "#/$defs/strings"},
+          "source_ids": {"$ref": "#/$defs/strings"}
+        }
+      }
+    },
+    "peers": {
+      "type": "array",
+      "items": {
+        "type": "object", "additionalProperties": false,
+        "required": ["sdk", "disposition", "reason", "evidence"],
+        "properties": {
+          "sdk": {"enum": ["dotnet", "java", "python", "go", "rust", "javascript"]},
+          "disposition": {"enum": ["compatible", "intentional_difference", "not_applicable", "unverified"]},
+          "reason": {"type": "string", "pattern": "\\S"},
+          "evidence": {"$ref": "#/$defs/strings"}
+        }
+      }
+    },
+    "proofs": {
+      "type": "object", "additionalProperties": false,
+      "required": ["unit", "service", "independent_challenge", "repository_policy", "qualified_scope"],
+      "properties": {
+        "unit": {"$ref": "#/$defs/proof"},
+        "service": {"$ref": "#/$defs/proof"},
+        "independent_challenge": {"$ref": "#/$defs/proof"},
+        "repository_policy": {"$ref": "#/$defs/proof"},
+        "qualified_scope": {"$ref": "#/$defs/proof"}
+      }
+    }
+  },
+  "$defs": {
+    "digest": {"type": "string", "pattern": "^[0-9a-f]{64}$"},
+    "sha": {"type": "string", "pattern": "^(?:[0-9a-f]{40}|[0-9a-f]{64})$"},
+    "nullable_sha": {"type": ["string", "null"], "pattern": "^(?:[0-9a-f]{40}|[0-9a-f]{64})$"},
+    "strings": {"type": "array", "items": {"type": "string", "pattern": "\\S"}},
+    "proof": {
+      "type": "object", "additionalProperties": false,
+      "required": ["status", "base_sha", "head_sha", "candidate_sha", "package_digest", "map_digest", "evidence"],
+      "properties": {
+        "status": {"enum": ["verified", "unknown", "failed", "skipped"]},
+        "base_sha": {"$ref": "#/$defs/sha"},
+        "head_sha": {"$ref": "#/$defs/sha"},
+        "candidate_sha": {"$ref": "#/$defs/nullable_sha"},
+        "package_digest": {"$ref": "#/$defs/digest"},
+        "map_digest": {"$ref": "#/$defs/digest"},
+        "evidence": {"$ref": "#/$defs/strings"}
+      }
+    }
+  }
+}
