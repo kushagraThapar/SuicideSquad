@@ -214,17 +214,17 @@ assert. Each open gap gets the cheapest closure class that can fully close it:
 | Class | Meaning | Open gaps |
 |---|---|---|
 | (a) `inmemory` | Test in `Microsoft.Azure.Cosmos.InMemoryEmulatorTests` using only host capabilities at the pin (Gateway mode, split/merge, multi-region, replication pause/resume, throttling, consistency) | 0 |
-| (b) `unit` | Unit test with mocks or fakes in `Microsoft.Azure.Cosmos.Tests` | 86 (58 partially covered) |
+| (b) `unit` | Unit test with mocks or fakes in `Microsoft.Azure.Cosmos.Tests` | 29 (20 partially covered) |
 | (c) `real-emulator-or-live` | Windows emulator, Direct mode, live or multi-region account; also gaps the in-memory host cannot reach yet | 13 (9 partially covered) |
-| (d) `product-decision` | Expected behavior undecided, or a suspected product bug | 13 (3 suspected bugs) |
+| (d) `product-decision` | Expected behavior undecided, or a suspected product bug | 18 (7 suspected bugs) |
 
 Two gaps were closed by existing tests, spot-checked against the source:
 GAP-REGION-001-a (`LocationCacheTests.VerifyRegionExcludedTest`, single-master
 write rows) and G-CF-007E-1
 (`ChangeFeedIteratorCore_OnRetriableCosmosException_HasMoreResults`).
 
-31 more gaps are `closed-on-branch` (see below), so
-2 + 31 + 0 + 86 + 13 + 13 = 145.
+83 more gaps are `closed-on-branch` (see below), so
+2 + 83 + 0 + 29 + 13 + 18 = 145.
 
 `inmemory` and `unit` gaps that still need work carry `rank_in_class` (risk
 score, then severity, then id) across all lanes. The extension re-ranked the
@@ -407,6 +407,49 @@ closure claim never overrides that re-read):
   all re-read at 4b2aeead. Focused runs and negative controls are **reported
   only**, using .NET 9 roll-forward for net6.0; no retained receipt inspected
   and no CI execution claimed. This brings unit branch closures to 17.
+- Three further unit branches, all unmerged, based on upstream main
+  `04e7bfa` (a descendant of the pin), tests only. Each gap was re-read at
+  assertion level; author closure claims were not accepted on their own.
+  Local receipts were inspected but none binds a recorded SDK revision, and
+  no CI run exists, so execution is E1-limited (details in each gap's
+  `run_evidence`).
+  - `kushagrathapar-unit-options-diagnostics` at
+    `ce136756a075741187c796277f77a77504462c7b`: 16 closed on branch
+    (G-OPTIONS-001-01, -001-02, -002-01, -003-01, -004-01, -005-01, -006-03,
+    -008-01, -009-02, -009-03; G-DIAG-004-2, -006-1, -007-1, -008-1, -010-1,
+    -013-1). G-DIAG-003-1 is **partial**, contrary to the author report: the
+    test drives `RetryHandler` with a test-owned root trace, so its equality
+    checks are tautological; a client-level `ReadItemAsync` 429-then-200
+    test against the SDK-owned trace remains. G-OPTIONS-009-01 and
+    G-DIAG-001-1 have no new test. G-DIAG-012-1 moves to (d): max 5.01 vs 5 is
+    HDR bucket precision, an acceptance decision. For G-OPTIONS-009-03 the
+    retained TRXs predate the revised test; its head-level pass and the
+    100-to-50 mutant are report-only. G-DIAG-007-1's mutant covered only the
+    enabled rows.
+  - `kushagrathapar-unit-direct-retry-availability` at
+    `5d5f78d652128357b124a32aca8783ce89785f82`: 18 closed on branch
+    (GAP-AVAIL-001-a, -003-a; GAP-REGION-002-a; GAP-RETRY-001-b, -002-a,
+    -002-b, -003-a, -004-a, -005-a, -006-a; G-DIRECT-001-2, -002-1, -003-1,
+    -003-2, -004-1, -005-2, -008-1, -011-2). G-DIRECT-007-1 is partial
+    (refresh is lookup-driven; absence before the threshold is not asserted).
+    G-DIRECT-010-1 moves to (d): exceptionless flags are not copied to barrier
+    requests, and the existing test is Ignored as intentionally outside the v3
+    migration.
+  - `kushagrathapar-unit-batch-part-session` at
+    `cf1402bdcb123eaf338332b9a22034efaa261640`: 18 closed on branch
+    (B-SESSION-001-G1, -003-G1, -007-G1, -008-G1; G-BATCH-001-1, -004-1,
+    -005-1, -006-1, -008-1, -008-2, -011-1; G-PART-002-1, -003-1, -004-1,
+    -005-1, -006-1, -008-1, -009-1). Partial, pending owner acceptance of a
+    criterion correction: G-BATCH-002-1 (no `InvalidServerResponse`
+    substatus exists; the message is asserted) and G-PART-014-1 (no stream
+    create without a partition key exists; typed create is tested). Suspected
+    product bugs moved to (d): B-SESSION-010-G2 (first retry delayed to the
+    minimum window when max retries is 2), B-SESSION-011-G1 (404/1002 session
+    token captured on the status-code path) and G-BATCH-002-2 (schema-header
+    corruption escapes as `ContractViolationException`).
+  - Criterion corrections grounded in source are recorded in notes, e.g. the
+    `json_patch` typo is fixed to `application/json-patch+json`, idle closure
+    fires at 30 s, and the Gone backoff starts with an immediate retry.
 - Caveat: the query drain tests use an unseeded `new Random()`.
 - `observations` in the JSON records behaviors the tests lock in that are not
   bugs: request `QueryTextMode` overrides the client setting (non-nullable);

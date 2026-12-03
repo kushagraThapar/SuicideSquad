@@ -200,7 +200,7 @@
           "gap_id": "G-BATCH-001-1",
           "severity": "low",
           "summary": "No test asserts RequestInvokerHandler.GetHttpMethod maps OperationType.Batch to POST (and Patch to PATCH with the JsonPatch content type); a regression would only surface against a real gateway.",
-          "suggested_test": "Unit: RequestInvokerHandler test sending a Batch and a Patch request through a capturing handler, asserting HttpMethod.Post / 'PATCH' and Content-Type application/json_patch+json."
+          "suggested_test": "Unit: RequestInvokerHandler test sending a Batch and a Patch request through a capturing handler, asserting HttpMethod.Post / 'PATCH' and Content-Type application/json-patch+json."
         }
       ],
       "peer_sdk_refs": []
