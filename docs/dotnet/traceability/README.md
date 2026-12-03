@@ -214,17 +214,17 @@ assert. Each open gap gets the cheapest closure class that can fully close it:
 | Class | Meaning | Open gaps |
 |---|---|---|
 | (a) `inmemory` | Test in `Microsoft.Azure.Cosmos.InMemoryEmulatorTests` using only host capabilities at the pin (Gateway mode, split/merge, multi-region, replication pause/resume, throttling, consistency) | 0 |
-| (b) `unit` | Unit test with mocks or fakes in `Microsoft.Azure.Cosmos.Tests` | 29 (20 partially covered) |
+| (b) `unit` | Unit test with mocks or fakes in `Microsoft.Azure.Cosmos.Tests` | 9 (6 partially covered) |
 | (c) `real-emulator-or-live` | Windows emulator, Direct mode, live or multi-region account; also gaps the in-memory host cannot reach yet | 13 (9 partially covered) |
-| (d) `product-decision` | Expected behavior undecided, or a suspected product bug | 18 (7 suspected bugs) |
+| (d) `product-decision` | Expected behavior undecided, or a suspected product bug | 19 (8 suspected bugs) |
 
 Two gaps were closed by existing tests, spot-checked against the source:
 GAP-REGION-001-a (`LocationCacheTests.VerifyRegionExcludedTest`, single-master
 write rows) and G-CF-007E-1
 (`ChangeFeedIteratorCore_OnRetriableCosmosException_HasMoreResults`).
 
-83 more gaps are `closed-on-branch` (see below), so
-2 + 83 + 0 + 29 + 13 + 18 = 145.
+102 more gaps are `closed-on-branch` (see below), so
+2 + 102 + 0 + 9 + 13 + 19 = 145.
 
 `inmemory` and `unit` gaps that still need work carry `rank_in_class` (risk
 score, then severity, then id) across all lanes. The extension re-ranked the
@@ -447,6 +447,21 @@ closure claim never overrides that re-read):
     minimum window when max retries is 2), B-SESSION-011-G1 (404/1002 session
     token captured on the status-code path) and G-BATCH-002-2 (schema-header
     corruption escapes as `ContractViolationException`).
+  - `kushagrathapar-unit-gaps-query-change-feed` at
+    `51acd6fdcd4ed84fbbedccf39ee817fe7e4b8019`: 19 closed on branch
+    (B-013-G1, B-014-G1; G-B004-01; G-CF-003-1, -004-1, -005-1, -009-1,
+    -010-1, -023-1; GAP-005-a; G-QUERY-001-1, -002-1, -003-2, -004-2, -007-1,
+    -008-1, -010-1, -012-1, -014-1). Partial: G-QUERY-005-1 (no end-to-end
+    resume after split; source shows overlap mapping or 400, so the criterion
+    should be made exact) and G-QUERY-009-1 (the negative page size is
+    deliberately sent as 2147483647, not -1, a proposed criterion correction;
+    `MaxBufferedItemCount` is stored but no pipeline consumer was found,
+    OBS-QUERY-MAXBUFFERED-NOT-CONSUMED). G-QUERY-001-2 has no test: native
+    interop needs a Linux x64/arm64 or Windows x64 runner. G-B001-01 moves to
+    (d) as a suspected bug: an STJ serializer selection can never be cleared.
+    Boundaries: G-QUERY-004-2 does not pin the RID resume-filter field (that
+    mutant survived), the disabled session-merge configuration run is
+    report-only, and mutation runs predate the commits.
   - Criterion corrections grounded in source are recorded in notes, e.g. the
     `json_patch` typo is fixed to `application/json-patch+json`, idle closure
     fires at 30 s, and the Gone backoff starts with an immediate retry.

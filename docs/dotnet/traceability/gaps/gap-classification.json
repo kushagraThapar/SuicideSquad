@@ -104,6 +104,12 @@
           "branch": "kushagrathapar-unit-batch-part-session",
           "commit": "cf1402bdcb123eaf338332b9a22034efaa261640",
           "merged": false
+        },
+        {
+          "repository": "Azure/azure-cosmos-dotnet-v3",
+          "branch": "kushagrathapar-unit-gaps-query-change-feed",
+          "commit": "51acd6fdcd4ed84fbbedccf39ee817fe7e4b8019",
+          "merged": false
         }
       ]
     }
@@ -2442,9 +2448,9 @@
       "gap_id": "B-014-G1",
       "behavior_id": "B-014",
       "original_severity": "medium",
-      "status": "partially-covered",
+      "status": "closed-on-branch",
       "closure_class": "unit",
-      "rank_in_class": 3,
+      "rank_in_class": null,
       "risk_score": 6,
       "suspected_product_bug": false,
       "class_rationale": "Pure client-side merge through SessionContainer.SetSessionToken; deterministic with string tokens, no service needed.",
@@ -2495,7 +2501,33 @@
         "cosmosdb-design-docs:src/content/docs/16-session-tokens.mdx#worked-version-change-example",
         "cosmosdb-design-docs:src/content/docs/16-session-tokens.mdx#validation-and-handling-boundaries"
       ],
-      "notes": "Whether an InternalServerErrorException surfacing from response capture (GatewayStoreModel/StoreClient) is the intended contract is uncertain; the test should lock in current behavior and flag the propagation question."
+      "notes": "Whether an InternalServerErrorException surfacing from response capture (GatewayStoreModel/StoreClient) is the intended contract is uncertain; the test should lock in current behavior and flag the propagation question. Closed on unmerged branch kushagrathapar-unit-gaps-query-change-feed @ 51acd6fd after assertion-level verification.",
+      "branch_evidence": {
+        "repository": "Azure/azure-cosmos-dotnet-v3",
+        "branch": "kushagrathapar-unit-gaps-query-change-feed",
+        "commit": "51acd6fdcd4ed84fbbedccf39ee817fe7e4b8019",
+        "merged": false,
+        "coverage": "full",
+        "run_evidence": "E1-limited local receipts inspected in session d5a94d85 files: combined-debug.trx (GA Debug net6.0, 50/50, finished after head commit 51acd6fd) and combined-preview.trx (preview Release net6.0, 50/50, finished about 12 s before the head commit but after the final fixture fix; the IsPreview flag is not visible in the log); cf-misc-{baseline,mutants,restored}.trx, 408-retry-mutant.trx, and query-gap-validation/*-mutant(s).trx with patches. The mutation and baseline runs predate commits 161e422/076e5cf/51acd6fd and some query runs used a pre-fix wire-header fixture, so they bind by test name only; several mutations were compiled together. Tests were built with SDK 9 and executed on an isolated .NET 6 runtime on macOS ARM64. Branch base is upstream main 04e7bfa, not the map pin. No CI receipt. The disabled false-progress-merge value ran in a separate process (session-merge-disabled.trx, 1 passed), but the TRX does not show the environment variable, so that configuration's execution is report-only. No mutation exercised the equal-version region-mismatch rejection.",
+        "reported_by": "SDK unit-test session d5a94d85 (unit-gap-results.md), relayed by coordinator; exact branch assertions independently verified by this map at 51acd6fd",
+        "tests": [
+          {
+            "test_id": "Microsoft.Azure.Cosmos.Tests::Microsoft.Azure.Cosmos.SessionContainerTest.SetSessionTokenMergesVersionChangeAndRejectsRegionMismatchAtomically",
+            "file": "Microsoft.Azure.Cosmos/tests/Microsoft.Azure.Cosmos.Tests/SessionContainerTest.cs",
+            "line": 28,
+            "end_line": 61,
+            "kind": "unit",
+            "categories": [],
+            "evidence_level": "V2",
+            "assertion_lines": [
+              46,
+              55,
+              60
+            ],
+            "assertion_summary": "Real SessionContainer.SetSessionToken (rid from ResourceId.NewDocumentCollectionId(42,129), name dbs/db/colls/c1). (a) '0:1#100#1=20' then '0:2#90#1=20#2=5' -> GetSessionToken(name) == '0:2#90#1=20#2=5' when AZURE_COSMOS_SESSION_TOKEN_FALSE_PROGRESS_MERGE_DISABLED is not 'true', else '0:2#100#1=20#2=5' (expected literal chosen by reading the same env var in-test; only one branch executes per process). (b) fresh container '0:1#100#1=20' then '0:1#101#1=20#2=5' -> Assert.ThrowsException<InternalServerErrorException> on SetSessionToken; stored token still exactly '0:1#100#1=20'. Not asserted: exception message; the region-mismatch path with unequal region counts vs. same-count-different-ids (only count mismatch at VectorSessionToken.cs:192-196 is exercised); propagation of the 500 out of GatewayStoreModel/StoreClient (gap notes flag this as an open question)."
+          }
+        ]
+      }
     },
     {
       "gap_id": "B-SESSION-007-G1",
@@ -3248,9 +3280,9 @@
       "gap_id": "G-CF-010-1",
       "behavior_id": "B-CHANGEFEED-010",
       "original_severity": "low",
-      "status": "partially-covered",
+      "status": "closed-on-branch",
       "closure_class": "unit",
-      "rank_in_class": 7,
+      "rank_in_class": null,
       "risk_score": 6,
       "suspected_product_bug": false,
       "class_rationale": "Whether CheckpointAsync is skipped is an ordering detail in AutoCheckpointer (lines 31-39) that a mock observer/context can assert directly.",
@@ -3358,15 +3390,41 @@
       "concept_refs": [
         "cosmosdb-design-docs:src/content/docs/12-change-feed.mdx#key-classes"
       ],
-      "notes": "AutoCheckpointer calls context.CheckpointAsync(); the existing fixture verifies partitionCheckpointer.CheckpointPartitionAsync via the context, so the Times.Never verify should target the same mock used at line 69."
+      "notes": "AutoCheckpointer calls context.CheckpointAsync(); the existing fixture verifies partitionCheckpointer.CheckpointPartitionAsync via the context, so the Times.Never verify should target the same mock used at line 69. Closed on unmerged branch kushagrathapar-unit-gaps-query-change-feed @ 51acd6fd after assertion-level verification.",
+      "branch_evidence": {
+        "repository": "Azure/azure-cosmos-dotnet-v3",
+        "branch": "kushagrathapar-unit-gaps-query-change-feed",
+        "commit": "51acd6fdcd4ed84fbbedccf39ee817fe7e4b8019",
+        "merged": false,
+        "coverage": "full",
+        "run_evidence": "E1-limited local receipts inspected in session d5a94d85 files: combined-debug.trx (GA Debug net6.0, 50/50, finished after head commit 51acd6fd) and combined-preview.trx (preview Release net6.0, 50/50, finished about 12 s before the head commit but after the final fixture fix; the IsPreview flag is not visible in the log); cf-misc-{baseline,mutants,restored}.trx, 408-retry-mutant.trx, and query-gap-validation/*-mutant(s).trx with patches. The mutation and baseline runs predate commits 161e422/076e5cf/51acd6fd and some query runs used a pre-fix wire-header fixture, so they bind by test name only; several mutations were compiled together. Tests were built with SDK 9 and executed on an isolated .NET 6 runtime on macOS ARM64. Branch base is upstream main 04e7bfa, not the map pin. No CI receipt.",
+        "reported_by": "SDK unit-test session d5a94d85 (unit-gap-results.md), relayed by coordinator; exact branch assertions independently verified by this map at 51acd6fd",
+        "tests": [
+          {
+            "test_id": "Microsoft.Azure.Cosmos.Tests::Microsoft.Azure.Cosmos.ChangeFeed.Tests.AutoCheckPointTests.ProcessChanges_WhenObserverThrows_ShouldNotCheckpoint",
+            "file": "Microsoft.Azure.Cosmos/tests/Microsoft.Azure.Cosmos.Tests/ChangeFeed/AutoCheckPointTests.cs",
+            "line": 73,
+            "end_line": 85,
+            "kind": "unit",
+            "categories": [],
+            "evidence_level": "V2",
+            "assertion_lines": [
+              80,
+              83,
+              84
+            ],
+            "assertion_summary": "Observer mock ProcessChangesAsync throws a specific InvalidOperationException('Observer failed'); Assert.ThrowsExceptionAsync<InvalidOperationException> on AutoCheckpointer.ProcessChangesAsync; Assert.AreSame(original, caught); partitionCheckpointer.Verify(CheckpointPartitionAsync(any), Times.Never) - the same mock wired into ChangeFeedObserverContextCore whose CheckpointAsync calls it."
+          }
+        ]
+      }
     },
     {
       "gap_id": "B-013-G1",
       "behavior_id": "B-013",
       "original_severity": "medium",
-      "status": "open",
+      "status": "closed-on-branch",
       "closure_class": "unit",
-      "rank_in_class": 8,
+      "rank_in_class": null,
       "risk_score": 5,
       "suspected_product_bug": false,
       "class_rationale": "The delete branch in GatewayStoreModel.CaptureSessionTokenAndHandleSplitAsync is client bookkeeping; a mock HttpMessageHandler is enough. The in-memory host could also do it but the session container is not observable without internals.",
@@ -3391,7 +3449,35 @@
         "cosmosdb-design-docs:src/content/docs/16-session-tokens.mdx#cache-keying-container-rid-not-name",
         "cosmosdb-design-docs:src/content/docs/16-session-tokens.mdx#container-recreation-gotcha"
       ],
-      "notes": "Direct-mode delete clearing (StoreClient) is a sibling path; this gap is Gateway only."
+      "notes": "Direct-mode delete clearing (StoreClient) is a sibling path; this gap is Gateway only. Closed on unmerged branch kushagrathapar-unit-gaps-query-change-feed @ 51acd6fd after assertion-level verification.",
+      "branch_evidence": {
+        "repository": "Azure/azure-cosmos-dotnet-v3",
+        "branch": "kushagrathapar-unit-gaps-query-change-feed",
+        "commit": "51acd6fdcd4ed84fbbedccf39ee817fe7e4b8019",
+        "merged": false,
+        "coverage": "full",
+        "run_evidence": "E1-limited local receipts inspected in session d5a94d85 files: combined-debug.trx (GA Debug net6.0, 50/50, finished after head commit 51acd6fd) and combined-preview.trx (preview Release net6.0, 50/50, finished about 12 s before the head commit but after the final fixture fix; the IsPreview flag is not visible in the log); cf-misc-{baseline,mutants,restored}.trx, 408-retry-mutant.trx, and query-gap-validation/*-mutant(s).trx with patches. The mutation and baseline runs predate commits 161e422/076e5cf/51acd6fd and some query runs used a pre-fix wire-header fixture, so they bind by test name only; several mutations were compiled together. Tests were built with SDK 9 and executed on an isolated .NET 6 runtime on macOS ARM64. Branch base is upstream main 04e7bfa, not the map pin. No CI receipt.",
+        "reported_by": "SDK unit-test session d5a94d85 (unit-gap-results.md), relayed by coordinator; exact branch assertions independently verified by this map at 51acd6fd",
+        "tests": [
+          {
+            "test_id": "Microsoft.Azure.Cosmos.Tests::Microsoft.Azure.Cosmos.GatewayStoreModelTest.CollectionDeleteClearsOnlyDeletedCollectionSessionTokens",
+            "file": "Microsoft.Azure.Cosmos/tests/Microsoft.Azure.Cosmos.Tests/GatewayStoreModelTest.cs",
+            "line": 839,
+            "end_line": 878,
+            "kind": "unit",
+            "categories": [],
+            "evidence_level": "V2",
+            "assertion_lines": [
+              853,
+              874,
+              875,
+              876,
+              877
+            ],
+            "assertion_summary": "DataRows nameBased true/false. Real SessionContainer seeded with '0:1#100#1=20' for c1 (rid 42/129) and c2 (rid 42/130); real GatewayStoreModel.ProcessMessageAsync with MockMessageHandler returning 204 and x-ms owner-id header = c1 RID for name-based, deliberately c2 RID for RID-based. Asserts handler saw HttpMethod.Delete, result 204, exactly 1 send, GetSessionToken('dbs/db/colls/c1') == '' and GetSessionToken('dbs/db/colls/c2') == original token. The RID-based row discriminates request.ResourceId vs owner-id (using owner-id would clear c2)."
+          }
+        ]
+      }
     },
     {
       "gap_id": "B-SESSION-001-G1",
@@ -3486,9 +3572,9 @@
       "gap_id": "G-B004-01",
       "behavior_id": "B-004",
       "original_severity": "medium",
-      "status": "partially-covered",
+      "status": "closed-on-branch",
       "closure_class": "unit",
-      "rank_in_class": 9,
+      "rank_in_class": null,
       "risk_score": 5,
       "suspected_product_bug": false,
       "class_rationale": "Rejection happens client-side before any dispatch; a mock-transport client can prove both the exception and zero transport calls without any host.",
@@ -3559,15 +3645,44 @@
       "concept_refs": [
         "cosmosdb-design-docs:src/content/docs/11-request-units-throttling.mdx#allocation-depends-on-topology-and-policy"
       ],
-      "notes": "Client-level ThroughputBucket IS allowed under bulk (TestThroughputBucketClientOptions); only request-level must be rejected. The emulator executor test is in the 'Batch' category."
+      "notes": "Client-level ThroughputBucket IS allowed under bulk (TestThroughputBucketClientOptions); only request-level must be rejected. The emulator executor test is in the 'Batch' category. Closed on unmerged branch kushagrathapar-unit-gaps-query-change-feed @ 51acd6fd after assertion-level verification.",
+      "branch_evidence": {
+        "repository": "Azure/azure-cosmos-dotnet-v3",
+        "branch": "kushagrathapar-unit-gaps-query-change-feed",
+        "commit": "51acd6fdcd4ed84fbbedccf39ee817fe7e4b8019",
+        "merged": false,
+        "coverage": "full",
+        "run_evidence": "E1-limited local receipts inspected in session d5a94d85 files: combined-debug.trx (GA Debug net6.0, 50/50, finished after head commit 51acd6fd) and combined-preview.trx (preview Release net6.0, 50/50, finished about 12 s before the head commit but after the final fixture fix; the IsPreview flag is not visible in the log); cf-misc-{baseline,mutants,restored}.trx, 408-retry-mutant.trx, and query-gap-validation/*-mutant(s).trx with patches. The mutation and baseline runs predate commits 161e422/076e5cf/51acd6fd and some query runs used a pre-fix wire-header fixture, so they bind by test name only; several mutations were compiled together. Tests were built with SDK 9 and executed on an isolated .NET 6 runtime on macOS ARM64. Branch base is upstream main 04e7bfa, not the map pin. No CI receipt.",
+        "reported_by": "SDK unit-test session d5a94d85 (unit-gap-results.md), relayed by coordinator; exact branch assertions independently verified by this map at 51acd6fd",
+        "tests": [
+          {
+            "test_id": "Microsoft.Azure.Cosmos.Tests::Microsoft.Azure.Cosmos.Tests.CosmosItemUnitTests.PublicPointOperationRejectsThroughputBucketOnlyWithBulk",
+            "file": "Microsoft.Azure.Cosmos/tests/Microsoft.Azure.Cosmos.Tests/CosmosItemUnitTests.cs",
+            "line": 35,
+            "end_line": 77,
+            "kind": "unit",
+            "categories": [],
+            "evidence_level": "V2",
+            "assertion_lines": [
+              44,
+              45,
+              67,
+              68,
+              69,
+              74
+            ],
+            "assertion_summary": "DataRows Create/Upsert/Replace/Delete/Read/Patch (6). For bulk=true and bulk=false clients built via MockCosmosUtil with a counting custom TestHandler: ItemRequestOptions{ThroughputBucket=1} (PatchItemRequestOptions for Patch). Bulk: Assert.ThrowsExceptionAsync<InvalidOperationException> (exact type), message == ClientResources.UnsupportedBulkRequestOptions, handler request count == 0. Non-bulk: call succeeds, count == 1, and in-handler asserts OperationType == operation and header x-ms-cosmos-throughput-bucket == '1'. The counter sits at a custom handler upstream of transport, so zero calls implies zero transport sends. Not asserted: client-level ThroughputBucket allowed under bulk (out of scope, existing test); successful downstream bulk dispatch without the bucket."
+          }
+        ]
+      }
     },
     {
       "gap_id": "G-CF-005-1",
       "behavior_id": "B-CHANGEFEED-005",
       "original_severity": "medium",
-      "status": "partially-covered",
+      "status": "closed-on-branch",
       "closure_class": "unit",
-      "rank_in_class": 10,
+      "rank_in_class": null,
       "risk_score": 5,
       "suspected_product_bug": false,
       "class_rationale": "UseGatewayMode and the request header are client-side request settings; the in-memory fixture is Gateway-only so it cannot distinguish a dropped UseGatewayMode, and a unit test can assert both directly.",
@@ -3636,7 +3751,36 @@
       "concept_refs": [
         "cosmosdb-design-docs:src/content/docs/12-change-feed.mdx#key-classes"
       ],
-      "notes": "Wire-format test end line is approximate (method ends before 1116); assertion line 1043 is the helper call site; the actual assert is inside AssertGatewayMode at 1204."
+      "notes": "Wire-format test end line is approximate (method ends before 1116); assertion line 1043 is the helper call site; the actual assert is inside AssertGatewayMode at 1204. Closed on unmerged branch kushagrathapar-unit-gaps-query-change-feed @ 51acd6fd after assertion-level verification.",
+      "branch_evidence": {
+        "repository": "Azure/azure-cosmos-dotnet-v3",
+        "branch": "kushagrathapar-unit-gaps-query-change-feed",
+        "commit": "51acd6fdcd4ed84fbbedccf39ee817fe7e4b8019",
+        "merged": false,
+        "coverage": "full",
+        "run_evidence": "E1-limited local receipts inspected in session d5a94d85 files: combined-debug.trx (GA Debug net6.0, 50/50, finished after head commit 51acd6fd) and combined-preview.trx (preview Release net6.0, 50/50, finished about 12 s before the head commit but after the final fixture fix; the IsPreview flag is not visible in the log); cf-misc-{baseline,mutants,restored}.trx, 408-retry-mutant.trx, and query-gap-validation/*-mutant(s).trx with patches. The mutation and baseline runs predate commits 161e422/076e5cf/51acd6fd and some query runs used a pre-fix wire-header fixture, so they bind by test name only; several mutations were compiled together. Tests were built with SDK 9 and executed on an isolated .NET 6 runtime on macOS ARM64. Branch base is upstream main 04e7bfa, not the map pin. No CI receipt.",
+        "reported_by": "SDK unit-test session d5a94d85 (unit-gap-results.md), relayed by coordinator; exact branch assertions independently verified by this map at 51acd6fd",
+        "tests": [
+          {
+            "test_id": "Microsoft.Azure.Cosmos.Tests::Microsoft.Azure.Cosmos.Tests.ChangeFeed.ChangeFeedRequestContractTests.FullFidelitySetsGatewayAndWireFormatWhileIncrementalDoesNot",
+            "file": "Microsoft.Azure.Cosmos/tests/Microsoft.Azure.Cosmos.Tests/ChangeFeed/ChangeFeedRequestContractTests.cs",
+            "line": 16,
+            "end_line": 31,
+            "kind": "unit",
+            "categories": [],
+            "evidence_level": "V2",
+            "assertion_lines": [
+              21,
+              22,
+              23,
+              28,
+              29,
+              30
+            ],
+            "assertion_summary": "AllVersionsAndDeletes.Accept(new RequestMessage): UseGatewayMode true; A_IM == HttpConstants.A_IMHeaderValues.FullFidelityFeed; ChangeFeedWireFormatVersion == Constants.ChangeFeedWireFormatVersions.SeparateMetadataWithCrts. Incremental.Accept: UseGatewayMode is null (stronger than 'not true'); A_IM == IncrementalFeed; wire-format header null. Expected values are production constants (not literal strings), acceptable since the behavior is which header/value is set."
+          }
+        ]
+      }
     },
     {
       "gap_id": "G-OPTIONS-009-01",
@@ -3644,7 +3788,7 @@
       "original_severity": "medium",
       "status": "partially-covered",
       "closure_class": "unit",
-      "rank_in_class": 11,
+      "rank_in_class": 3,
       "risk_score": 5,
       "suspected_product_bug": false,
       "class_rationale": "DocumentClient can be constructed in Direct mode against a mock transport/account without a host; reflection to the ConsistencyWriter/QuorumReader fields as existing tests do.",
@@ -4338,9 +4482,9 @@
       "gap_id": "G-CF-009-1",
       "behavior_id": "B-CHANGEFEED-009",
       "original_severity": "low",
-      "status": "partially-covered",
+      "status": "closed-on-branch",
       "closure_class": "unit",
-      "rank_in_class": 19,
+      "rank_in_class": null,
       "risk_score": 4,
       "suspected_product_bug": false,
       "class_rationale": "The renew cadence and the 'log non-LeaseLost exceptions and keep renewing' branch are timing/exception-type logic inside LeaseRenewerCore; a unit test with a mock lease manager closes it deterministically.",
@@ -4399,7 +4543,48 @@
       "concept_refs": [
         "cosmosdb-design-docs:src/content/docs/12-change-feed.mdx#key-classes"
       ],
-      "notes": "The initial delay in LeaseRenewerCore (renew interval / 2 before the first renew) should be accounted for in timing; verify against source before fixing the exact call count."
+      "notes": "The initial delay in LeaseRenewerCore (renew interval / 2 before the first renew) should be accounted for in timing; verify against source before fixing the exact call count. Closed on unmerged branch kushagrathapar-unit-gaps-query-change-feed @ 51acd6fd after assertion-level verification.",
+      "branch_evidence": {
+        "repository": "Azure/azure-cosmos-dotnet-v3",
+        "branch": "kushagrathapar-unit-gaps-query-change-feed",
+        "commit": "51acd6fdcd4ed84fbbedccf39ee817fe7e4b8019",
+        "merged": false,
+        "coverage": "full",
+        "run_evidence": "E1-limited local receipts inspected in session d5a94d85 files: combined-debug.trx (GA Debug net6.0, 50/50, finished after head commit 51acd6fd) and combined-preview.trx (preview Release net6.0, 50/50, finished about 12 s before the head commit but after the final fixture fix; the IsPreview flag is not visible in the log); cf-misc-{baseline,mutants,restored}.trx, 408-retry-mutant.trx, and query-gap-validation/*-mutant(s).trx with patches. The mutation and baseline runs predate commits 161e422/076e5cf/51acd6fd and some query runs used a pre-fix wire-header fixture, so they bind by test name only; several mutations were compiled together. Tests were built with SDK 9 and executed on an isolated .NET 6 runtime on macOS ARM64. Branch base is upstream main 04e7bfa, not the map pin. No CI receipt.",
+        "reported_by": "SDK unit-test session d5a94d85 (unit-gap-results.md), relayed by coordinator; exact branch assertions independently verified by this map at 51acd6fd",
+        "tests": [
+          {
+            "test_id": "Microsoft.Azure.Cosmos.Tests::Microsoft.Azure.Cosmos.ChangeFeed.Tests.LeaseRenewerCoreTests.RenewLoopContinuesAfterTransientFailureAndRethrowsLeaseLost",
+            "file": "Microsoft.Azure.Cosmos/tests/Microsoft.Azure.Cosmos.Tests/ChangeFeed/LeaseRenewerCoreTests.cs",
+            "line": 24,
+            "end_line": 55,
+            "kind": "unit",
+            "categories": [],
+            "evidence_level": "V2",
+            "assertion_lines": [
+              47,
+              49,
+              50,
+              53
+            ],
+            "assertion_summary": "Strict Mock<DocumentServiceLeaseManager>.RenewAsync: call1 ok, call2 CosmosException 503, call3 ok, call4 LeaseLostException instance; interval 20ms. Assert.ThrowsExceptionAsync<LeaseLostException> from RunAsync; AreSame(lost); RenewAsync Times.Exactly(4); every consecutive renewal gap >= 20ms. Not asserted: initial half-interval delay, an upper bound on spacing."
+          },
+          {
+            "test_id": "Microsoft.Azure.Cosmos.Tests::Microsoft.Azure.Cosmos.ChangeFeed.Tests.LeaseRenewerCoreTests.RenewLoopCompletesWhenCanceledBeforeFirstRenewal",
+            "file": "Microsoft.Azure.Cosmos/tests/Microsoft.Azure.Cosmos.Tests/ChangeFeed/LeaseRenewerCoreTests.cs",
+            "line": 58,
+            "end_line": 69,
+            "kind": "unit",
+            "categories": [],
+            "evidence_level": "V2",
+            "assertion_lines": [
+              66,
+              68
+            ],
+            "assertion_summary": "Pre-cancelled token, 1s interval: await RunAsync completes without exception (implicit assert at line 66); RenewAsync Times.Never."
+          }
+        ]
+      }
     },
     {
       "gap_id": "B-SESSION-003-G1",
@@ -4495,9 +4680,9 @@
       "gap_id": "G-CF-004-1",
       "behavior_id": "B-CHANGEFEED-004",
       "original_severity": "low",
-      "status": "open",
+      "status": "closed-on-branch",
       "closure_class": "unit",
-      "rank_in_class": 22,
+      "rank_in_class": null,
       "risk_score": 3,
       "suspected_product_bug": false,
       "class_rationale": "The behavior is the exact If-Modified-Since header the SDK emits; the in-memory host ignores If-Modified-Since for LatestVersion (it only parses it to reject AVAD point-in-time starts), so it cannot witness time filtering.",
@@ -4572,15 +4757,41 @@
         "cosmosdb-design-docs:src/content/docs/12-change-feed.mdx#continuation-and-initial-start",
         "cosmosdb-design-docs:src/content/docs/12-change-feed.mdx#backend-how-timestamp--lsn-translation-works-verified-from-source"
       ],
-      "notes": "Check whether a populator unit test class already exists before adding; none asserting the header was found by grep. Heading slug for the timestamp section is approximate (contains an arrow)."
+      "notes": "Check whether a populator unit test class already exists before adding; none asserting the header was found by grep. Heading slug for the timestamp section is approximate (contains an arrow). Closed on unmerged branch kushagrathapar-unit-gaps-query-change-feed @ 51acd6fd after assertion-level verification. Criterion note: Source-backed, non-weakening: production does not call ToUniversalTime at format time; ChangeFeedStartFromTime ctor rejects non-UTC kinds (ChangeFeedStartFromTime.cs:24-27) and the omission sentinel is DateTime.MinValue.ToUniversalTime() (populator line 14, 35), not raw DateTime.MinValue (which would throw for Kind=Unspecified). The test uses the exact sentinel.",
+      "branch_evidence": {
+        "repository": "Azure/azure-cosmos-dotnet-v3",
+        "branch": "kushagrathapar-unit-gaps-query-change-feed",
+        "commit": "51acd6fdcd4ed84fbbedccf39ee817fe7e4b8019",
+        "merged": false,
+        "coverage": "full",
+        "run_evidence": "E1-limited local receipts inspected in session d5a94d85 files: combined-debug.trx (GA Debug net6.0, 50/50, finished after head commit 51acd6fd) and combined-preview.trx (preview Release net6.0, 50/50, finished about 12 s before the head commit but after the final fixture fix; the IsPreview flag is not visible in the log); cf-misc-{baseline,mutants,restored}.trx, 408-retry-mutant.trx, and query-gap-validation/*-mutant(s).trx with patches. The mutation and baseline runs predate commits 161e422/076e5cf/51acd6fd and some query runs used a pre-fix wire-header fixture, so they bind by test name only; several mutations were compiled together. Tests were built with SDK 9 and executed on an isolated .NET 6 runtime on macOS ARM64. Branch base is upstream main 04e7bfa, not the map pin. No CI receipt.",
+        "reported_by": "SDK unit-test session d5a94d85 (unit-gap-results.md), relayed by coordinator; exact branch assertions independently verified by this map at 51acd6fd",
+        "tests": [
+          {
+            "test_id": "Microsoft.Azure.Cosmos.Tests::Microsoft.Azure.Cosmos.Tests.ChangeFeed.ChangeFeedRequestContractTests.StartFromTimeUsesSecondPrecisionAndBeginningOmitsTime",
+            "file": "Microsoft.Azure.Cosmos/tests/Microsoft.Azure.Cosmos.Tests/ChangeFeed/ChangeFeedRequestContractTests.cs",
+            "line": 34,
+            "end_line": 49,
+            "kind": "unit",
+            "categories": [],
+            "evidence_level": "V2",
+            "assertion_lines": [
+              39,
+              44,
+              48
+            ],
+            "assertion_summary": "ChangeFeedStartFrom.Time(2024-01-01 10:00:00.999 UTC) via real ChangeFeedStartFromRequestOptionPopulator -> If-Modified-Since == literal 'Mon, 01 Jan 2024 10:00:00 GMT' (ms truncated). Time(DateTime.MinValue.ToUniversalTime()) -> header null. Beginning() -> header null."
+          }
+        ]
+      }
     },
     {
       "gap_id": "G-CF-023-1",
       "behavior_id": "B-023",
       "original_severity": "low",
-      "status": "partially-covered",
+      "status": "closed-on-branch",
       "closure_class": "unit",
-      "rank_in_class": 23,
+      "rank_in_class": null,
       "risk_score": 3,
       "suspected_product_bug": false,
       "class_rationale": "Call ordering between two internal collaborators is only observable with mocks.",
@@ -4618,7 +4829,37 @@
       "concept_refs": [
         "cosmosdb-design-docs:src/content/docs/12-change-feed.mdx#key-classes"
       ],
-      "notes": "PartitionManager is built internally; observing its StopAsync may require recording a call it makes (e.g. lease release on the mocked DocumentServiceLeaseManager or lease container) rather than mocking PartitionManager directly."
+      "notes": "PartitionManager is built internally; observing its StopAsync may require recording a call it makes (e.g. lease release on the mocked DocumentServiceLeaseManager or lease container) rather than mocking PartitionManager directly. Closed on unmerged branch kushagrathapar-unit-gaps-query-change-feed @ 51acd6fd after assertion-level verification.",
+      "branch_evidence": {
+        "repository": "Azure/azure-cosmos-dotnet-v3",
+        "branch": "kushagrathapar-unit-gaps-query-change-feed",
+        "commit": "51acd6fdcd4ed84fbbedccf39ee817fe7e4b8019",
+        "merged": false,
+        "coverage": "full",
+        "run_evidence": "E1-limited local receipts inspected in session d5a94d85 files: combined-debug.trx (GA Debug net6.0, 50/50, finished after head commit 51acd6fd) and combined-preview.trx (preview Release net6.0, 50/50, finished about 12 s before the head commit but after the final fixture fix; the IsPreview flag is not visible in the log); cf-misc-{baseline,mutants,restored}.trx, 408-retry-mutant.trx, and query-gap-validation/*-mutant(s).trx with patches. The mutation and baseline runs predate commits 161e422/076e5cf/51acd6fd and some query runs used a pre-fix wire-header fixture, so they bind by test name only; several mutations were compiled together. Tests were built with SDK 9 and executed on an isolated .NET 6 runtime on macOS ARM64. Branch base is upstream main 04e7bfa, not the map pin. No CI receipt.",
+        "reported_by": "SDK unit-test session d5a94d85 (unit-gap-results.md), relayed by coordinator; exact branch assertions independently verified by this map at 51acd6fd",
+        "tests": [
+          {
+            "test_id": "Microsoft.Azure.Cosmos.Tests::Microsoft.Azure.Cosmos.ChangeFeed.Tests.ChangeFeedProcessorCoreTests.StopAsyncAwaitsShutdownBeforePartitionManagerFailure",
+            "file": "Microsoft.Azure.Cosmos/tests/Microsoft.Azure.Cosmos.Tests/ChangeFeed/ChangeFeedProcessorCoreTests.cs",
+            "line": 567,
+            "end_line": 612,
+            "kind": "unit",
+            "categories": [],
+            "evidence_level": "V2",
+            "assertion_lines": [
+              594,
+              600,
+              601,
+              608,
+              609,
+              610,
+              611
+            ],
+            "assertion_summary": "StartAsync fails (GetOwnedLeasesAsync throws) leaving the real PartitionManagerCore/load balancer unstarted. StopAsync: gated ShutdownAsync must start first (WhenAny returns shutdownStarted), stop task not completed while shutdown gated; after release, stop faults with InvalidOperationException 'Start has to be called before stop' (PartitionLoadBalancerCore.cs:65, reached via PartitionManagerCore.StopAsync), shutdownCompleted true, ShutdownAsync Times.Once. Ordering is proven indirectly (PM stop throws immediately, so any reversed order would fault stop before shutdown begins), not by a recorded call list."
+          }
+        ]
+      }
     },
     {
       "gap_id": "G-OPTIONS-006-03",
@@ -4820,9 +5061,9 @@
       "gap_id": "GAP-005-a",
       "behavior_id": "B-005",
       "original_severity": "low",
-      "status": "partially-covered",
+      "status": "closed-on-branch",
       "closure_class": "unit",
-      "rank_in_class": 25,
+      "rank_in_class": null,
       "risk_score": 3,
       "suspected_product_bug": false,
       "class_rationale": "408 and 408/21013 cannot be injected by the in-memory host; ClientRetryPolicy branch selection plus partition failover bookkeeping is directly observable with mocks.",
@@ -4915,7 +5156,35 @@
         "cosmosdb-design-docs:src/content/docs/09-global-distribution.mdx#scoped-multi-write-eligibility",
         "cosmosdb-design-docs:src/content/docs/17-status-codes-and-sdk-retries.mdx#evidence-limits"
       ],
-      "notes": "Read rows rely on the PPCB threshold (reads 10); assert after threshold+1 failures."
+      "notes": "Read rows rely on the PPCB threshold (reads 10); assert after threshold+1 failures. Closed on unmerged branch kushagrathapar-unit-gaps-query-change-feed @ 51acd6fd after assertion-level verification. Criterion note: Failover 'info null/non-null' is observed via the public-internal routing API (override applied or not, target region) instead of the private failover-info dictionary; equivalent and non-weakening.",
+      "branch_evidence": {
+        "repository": "Azure/azure-cosmos-dotnet-v3",
+        "branch": "kushagrathapar-unit-gaps-query-change-feed",
+        "commit": "51acd6fdcd4ed84fbbedccf39ee817fe7e4b8019",
+        "merged": false,
+        "coverage": "full",
+        "run_evidence": "E1-limited local receipts inspected in session d5a94d85 files: combined-debug.trx (GA Debug net6.0, 50/50, finished after head commit 51acd6fd) and combined-preview.trx (preview Release net6.0, 50/50, finished about 12 s before the head commit but after the final fixture fix; the IsPreview flag is not visible in the log); cf-misc-{baseline,mutants,restored}.trx, 408-retry-mutant.trx, and query-gap-validation/*-mutant(s).trx with patches. The mutation and baseline runs predate commits 161e422/076e5cf/51acd6fd and some query runs used a pre-fix wire-header fixture, so they bind by test name only; several mutations were compiled together. Tests were built with SDK 9 and executed on an isolated .NET 6 runtime on macOS ARM64. Branch base is upstream main 04e7bfa, not the map pin. No CI receipt.",
+        "reported_by": "SDK unit-test session d5a94d85 (unit-gap-results.md), relayed by coordinator; exact branch assertions independently verified by this map at 51acd6fd",
+        "tests": [
+          {
+            "test_id": "Microsoft.Azure.Cosmos.Tests::Microsoft.Azure.Cosmos.Client.Tests.BarrierEarlyYieldOn429Tests.RequestTimeoutByOperationAndSubStatusDoesNotRetry",
+            "file": "Microsoft.Azure.Cosmos/tests/Microsoft.Azure.Cosmos.Tests/BarrierEarlyYieldOn429Tests.cs",
+            "line": 48,
+            "end_line": 99,
+            "kind": "unit",
+            "categories": [],
+            "evidence_level": "V2",
+            "assertion_lines": [
+              79,
+              84,
+              85,
+              94,
+              97
+            ],
+            "assertion_summary": "6 DataRows (read,multiMaster,barrierThrottled): Read/SM-Create/MM-Create x {21013 Server_WriteBarrierThrottled, Unknown}. Real GlobalEndpointManager (2 regions, MM per row) and real GlobalPartitionEndpointManagerCore (PPAF+PPCB on), wrapped by a Strict Moq forwarding spy. 12x OnBeforeSendRequest + ShouldRetryAsync(408 DocumentClientException): ShouldRetry false every attempt. 21013 rows: IncrementRequestFailureCounterAndCheckIfPartitionCanFailover and TryMarkEndpointUnavailableForPartitionKeyRange Times.Never. For a fresh request, real cache TryAddPartitionLevelLocationOverride returns !barrierThrottled; generic rows route to endpoints.ReadEndpoints[1] (region 2). Also asserts SM-create generic fails over (PPAF), beyond the criterion. No reflection in this method or the helpers it uses (CreateGlobalEndpointManager/CreatePartitionKeyRangeLocationCache/CreateDocumentClientException); the file's pre-existing GetPartitionKeyRangeFailoverInfo reflection helper is not used. isDtxRequest path not exercised."
+          }
+        ]
+      }
     },
     {
       "gap_id": "GAP-RETRY-003-a",
@@ -5099,11 +5368,11 @@
       "behavior_id": "B-001",
       "original_severity": "low",
       "status": "partially-covered",
-      "closure_class": "unit",
-      "rank_in_class": 26,
+      "closure_class": "product-decision",
+      "rank_in_class": null,
       "risk_score": 2,
-      "suspected_product_bug": false,
-      "class_rationale": "Setter-level validation on a POCO; no I/O.",
+      "suspected_product_bug": true,
+      "class_rationale": "Suspected product bug: the UseSystemTextJsonSerializerWithOptions setter (CosmosClientOptions.cs:604-615) assigns serializerInternal, after which its own guard (line 606) rejects every later assignment including null, and the Serializer/SerializerOptions setters (886, 921) reject while it is set, so an STJ selection can never be cleared and the reselect-after-null contract fails for STJ pairs (serializer-reselection-bug.md and repro log in session d5a94d85). The Serializer/SerializerOptions pair is covered on the branch. Owner decision: fix the STJ setter or narrow the contract.",
       "behavior_to_assert": "Setting the second of two mutually exclusive serializer settings throws ArgumentException from that setter (with identifiable message/ParamName), leaves the first setting unchanged, and after setting the first back to null the second is accepted.",
       "existing_tests": [
         {
@@ -5176,15 +5445,51 @@
       },
       "required_host_capabilities": [],
       "concept_refs": [],
-      "notes": "ExpectedException attribute pattern cannot distinguish which statement threw."
+      "notes": "ExpectedException attribute pattern cannot distinguish which statement threw. Moved from unit to product-decision after verification against kushagrathapar-unit-gaps-query-change-feed @ 51acd6fd. Also observed: the Serializer setter sets isCustomSerializerProvided=true even when assigning null (line 927).",
+      "branch_evidence": {
+        "repository": "Azure/azure-cosmos-dotnet-v3",
+        "branch": "kushagrathapar-unit-gaps-query-change-feed",
+        "commit": "51acd6fdcd4ed84fbbedccf39ee817fe7e4b8019",
+        "merged": false,
+        "coverage": "partial",
+        "run_evidence": "E1-limited local receipts inspected in session d5a94d85 files: combined-debug.trx (GA Debug net6.0, 50/50, finished after head commit 51acd6fd) and combined-preview.trx (preview Release net6.0, 50/50, finished about 12 s before the head commit but after the final fixture fix; the IsPreview flag is not visible in the log); cf-misc-{baseline,mutants,restored}.trx, 408-retry-mutant.trx, and query-gap-validation/*-mutant(s).trx with patches. The mutation and baseline runs predate commits 161e422/076e5cf/51acd6fd and some query runs used a pre-fix wire-header fixture, so they bind by test name only; several mutations were compiled together. Tests were built with SDK 9 and executed on an isolated .NET 6 runtime on macOS ARM64. Branch base is upstream main 04e7bfa, not the map pin. No CI receipt.",
+        "reported_by": "SDK unit-test session d5a94d85 (unit-gap-results.md), relayed by coordinator; exact branch assertions independently verified by this map at 51acd6fd",
+        "tests": [
+          {
+            "test_id": "Microsoft.Azure.Cosmos.Tests::Microsoft.Azure.Cosmos.Tests.CosmosClientOptionsUnitTests.SerializerConflictPreservesSelectionAndAllowsReselectAfterNull",
+            "file": "Microsoft.Azure.Cosmos/tests/Microsoft.Azure.Cosmos.Tests/CosmosClientOptionsUnitTests.cs",
+            "line": 37,
+            "end_line": 68,
+            "kind": "unit",
+            "categories": [],
+            "evidence_level": "V2",
+            "assertion_lines": [
+              45,
+              46,
+              47,
+              48,
+              52,
+              53,
+              58,
+              59,
+              60,
+              61,
+              65,
+              66
+            ],
+            "assertion_summary": "DataRows customFirst true/false, Serializer (CosmosJsonDotNetSerializer) vs SerializerOptions only. Second setter in isolated lambda -> ThrowsException<ArgumentException>; message Contains the property name; first selection AreSame and the other remains null; after nulling the first, the second setter succeeds and the first is null. Weakness: message assert is non-discriminating ('Serializer'/'SerializerOptions' appear in both setters' messages); ParamName not asserted (it is null in source). The isolated lambda does identify which statement threw. No STJ (UseSystemTextJsonSerializerWithOptions) pair is tested."
+          }
+        ],
+        "remaining": "All UseSystemTextJsonSerializerWithOptions pairs: (1) STJ-first then Serializer/SerializerOptions rejected with STJ preserved, and reselection after STJ=null - production throws on STJ=null; (2) Serializer/SerializerOptions-first then STJ rejected with first preserved and STJ accepted after nulling - these are not buggy but are also untested. Discriminating message/ParamName assertion."
+      }
     },
     {
       "gap_id": "G-CF-003-1",
       "behavior_id": "B-CHANGEFEED-003",
       "original_severity": "low",
-      "status": "open",
+      "status": "closed-on-branch",
       "closure_class": "unit",
-      "rank_in_class": 27,
+      "rank_in_class": null,
       "risk_score": 2,
       "suspected_product_bug": false,
       "class_rationale": "Needs a deterministic sequence (304 on range 1, failure on range 2) with known RU per page; the host cannot inject a failure on a chosen range and call.",
@@ -5265,7 +5570,43 @@
         "cosmosdb-design-docs:src/content/docs/12-change-feed.mdx#scenario-4-breadth-first-304-cycling",
         "cosmosdb-design-docs:src/content/docs/11-request-units-throttling.mdx"
       ],
-      "notes": "The gap's suggested assert ('the failure response carries the summed RU') does not match the code: the accumulated RU is returned on a 304 page first and the exception on the next call. The proposed test asserts the actual code path; if the intent is that the failure itself carries the RU, that is a product change."
+      "notes": "The gap's suggested assert ('the failure response carries the summed RU') does not match the code: the accumulated RU is returned on a 304 page first and the exception on the next call. The proposed test asserts the actual code path; if the intent is that the failure itself carries the RU, that is a product change. Closed on unmerged branch kushagrathapar-unit-gaps-query-change-feed @ 51acd6fd after assertion-level verification. Criterion note: Gap notes already correct the original assert: accumulated RU is returned on the 304 page, failure on the next call (source lines 72-95, 41-45); the test asserts this.",
+      "branch_evidence": {
+        "repository": "Azure/azure-cosmos-dotnet-v3",
+        "branch": "kushagrathapar-unit-gaps-query-change-feed",
+        "commit": "51acd6fdcd4ed84fbbedccf39ee817fe7e4b8019",
+        "merged": false,
+        "coverage": "full",
+        "run_evidence": "E1-limited local receipts inspected in session d5a94d85 files: combined-debug.trx (GA Debug net6.0, 50/50, finished after head commit 51acd6fd) and combined-preview.trx (preview Release net6.0, 50/50, finished about 12 s before the head commit but after the final fixture fix; the IsPreview flag is not visible in the log); cf-misc-{baseline,mutants,restored}.trx, 408-retry-mutant.trx, and query-gap-validation/*-mutant(s).trx with patches. The mutation and baseline runs predate commits 161e422/076e5cf/51acd6fd and some query runs used a pre-fix wire-header fixture, so they bind by test name only; several mutations were compiled together. Tests were built with SDK 9 and executed on an isolated .NET 6 runtime on macOS ARM64. Branch base is upstream main 04e7bfa, not the map pin. No CI receipt.",
+        "reported_by": "SDK unit-test session d5a94d85 (unit-gap-results.md), relayed by coordinator; exact branch assertions independently verified by this map at 51acd6fd",
+        "tests": [
+          {
+            "test_id": "Microsoft.Azure.Cosmos.Tests::Microsoft.Azure.Cosmos.Tests.ChangeFeed.CrossPartitionChangeFeedAsyncEnumeratorTests.ShouldReturnAccumulatedChargeThenBufferedException",
+            "file": "Microsoft.Azure.Cosmos/tests/Microsoft.Azure.Cosmos.Tests/ChangeFeed/CrossPartitionChangeFeedAsyncEnumeratorTests.cs",
+            "line": 27,
+            "end_line": 67,
+            "kind": "unit",
+            "categories": [],
+            "evidence_level": "V2",
+            "assertion_lines": [
+              52,
+              53,
+              54,
+              55,
+              56,
+              58,
+              59,
+              60,
+              61,
+              63,
+              64,
+              65,
+              66
+            ],
+            "assertion_summary": "Strict mock IDocumentContainer.MonadicChangeFeedAsync: range ['',AA) -> ChangeFeedNotModifiedPage(RU 3); range [AA,FF) -> TryCatch failure CosmosException 429 (RU 0). MoveNext1: succeeded, page is ChangeFeedNotModifiedPage, RequestCharge == 3, reads == 2. MoveNext2: failed, AreSame(failure, Exception.GetBaseException()), reads still 2 (buffered, no backend call). MoveNext3: succeeded, RU 3, reads == 4 (cycling resumes). Not asserted: RU carried by a failing range (failure has 0 RU)."
+          }
+        ]
+      }
     },
     {
       "gap_id": "G-OPTIONS-001-02",
@@ -6526,7 +6867,7 @@
       "gap_id": "G-QUERY-001-1",
       "behavior_id": "B-QUERY-001",
       "original_severity": "medium",
-      "status": "partially-covered",
+      "status": "closed-on-branch",
       "existing_tests": [
         {
           "test_id": "Microsoft.Azure.Cosmos.EmulatorTests::Microsoft.Azure.Cosmos.EmulatorTests.Query.SanityQueryTests.TestQueryPlanGatewayAndServiceInteropAsync",
@@ -6569,8 +6910,42 @@
       "concept_refs": [
         "cosmosdb-design-docs:src/content/docs/07-query-engine.mdx#scoped-native-query-execution"
       ],
-      "notes": "SanityQueryTests.cs:540 calls Enumerable.Append without using the result, so the interop expectation list is never checked; this is a test bug, not a product bug. A one-line fix to the emulator test (assign the Append result) would also close the gap on the Windows emulator lane.",
-      "rank_in_class": 5
+      "notes": "SanityQueryTests.cs:540 calls Enumerable.Append without using the result, so the interop expectation list is never checked; this is a test bug, not a product bug. A one-line fix to the emulator test (assign the Append result) would also close the gap on the Windows emulator lane. Closed on unmerged branch kushagrathapar-unit-gaps-query-change-feed @ 51acd6fd after assertion-level verification.",
+      "rank_in_class": null,
+      "branch_evidence": {
+        "repository": "Azure/azure-cosmos-dotnet-v3",
+        "branch": "kushagrathapar-unit-gaps-query-change-feed",
+        "commit": "51acd6fdcd4ed84fbbedccf39ee817fe7e4b8019",
+        "merged": false,
+        "coverage": "full",
+        "run_evidence": "E1-limited local receipts inspected in session d5a94d85 files: combined-debug.trx (GA Debug net6.0, 50/50, finished after head commit 51acd6fd) and combined-preview.trx (preview Release net6.0, 50/50, finished about 12 s before the head commit but after the final fixture fix; the IsPreview flag is not visible in the log); cf-misc-{baseline,mutants,restored}.trx, 408-retry-mutant.trx, and query-gap-validation/*-mutant(s).trx with patches. The mutation and baseline runs predate commits 161e422/076e5cf/51acd6fd and some query runs used a pre-fix wire-header fixture, so they bind by test name only; several mutations were compiled together. Tests were built with SDK 9 and executed on an isolated .NET 6 runtime on macOS ARM64. Branch base is upstream main 04e7bfa, not the map pin. No CI receipt. client.BypassQueryParsing() is mocked; the real native-availability decision belongs to G-QUERY-001-2.",
+        "reported_by": "SDK unit-test session d5a94d85 (unit-gap-results.md), relayed by coordinator; exact branch assertions independently verified by this map at 51acd6fd",
+        "tests": [
+          {
+            "test_id": "Microsoft.Azure.Cosmos.Tests::Microsoft.Azure.Cosmos.Tests.Query.Pipeline.FactoryTests.QueryPlanRouting_UsesInteropUnlessBypassed",
+            "file": "Microsoft.Azure.Cosmos/tests/Microsoft.Azure.Cosmos.Tests/Query/Pipeline/FactoryTests.cs",
+            "line": 39,
+            "end_line": 117,
+            "kind": "unit",
+            "categories": [],
+            "evidence_level": "V2",
+            "assertion_lines": [
+              101,
+              107,
+              108,
+              109,
+              110,
+              111,
+              112,
+              113,
+              114,
+              115,
+              116
+            ],
+            "assertion_summary": "DataRows bypass=false/true through real CosmosQueryExecutionContextFactory.Create with strict Mock<CosmosQueryClient>: <=5 pages, 2 docs from both ranges; TryGetPartitionedQueryExecutionInfoAsync (interop/provider) Once when not bypassed else Never; ExecuteQueryPlanRequestAsync (gateway) Once when bypassed else Never."
+          }
+        ]
+      }
     },
     {
       "gap_id": "G-QUERY-001-2",
@@ -6600,14 +6975,14 @@
       "concept_refs": [
         "cosmosdb-design-docs:src/content/docs/07-query-engine.mdx#scoped-native-query-execution"
       ],
-      "notes": "If the platform check is a static OS probe without an injection seam, the test must run on the Linux PR agent; verify a seam exists before implementing (otherwise a small internal seam is needed).",
-      "rank_in_class": 24
+      "notes": "If the platform check is a static OS probe without an injection seam, the test must run on the Linux PR agent; verify a seam exists before implementing (otherwise a small internal seam is needed). Not covered on kushagrathapar-unit-gaps-query-change-feed @ 51acd6fd: no branch test. The native interop path cannot run on the author's macOS ARM64 host; it needs a Linux x64/arm64 or Windows x64 runner. Pre-existing QueryPlanInteropTests (QueryPlanRoutingPreservesDefaultsAndForceBypass, OptedInLinuxProcessUsesNativePlanning, WindowsX64ProcessUsesServiceInterop) partly cover it, but no receipt shows them executed on a native platform.",
+      "rank_in_class": 7
     },
     {
       "gap_id": "G-QUERY-002-1",
       "behavior_id": "B-QUERY-002",
       "original_severity": "medium",
-      "status": "open",
+      "status": "closed-on-branch",
       "existing_tests": [],
       "closure_class": "unit",
       "class_rationale": "The ODE baseline test file already builds mock multi-partition containers that return 410 (the code is present but commented out at OptimisticDirectExecutionQueryBaselineTests.cs:524-531); re-enabling it in the unit project is the cheapest close. The in-memory host cannot inject a 410 on demand.",
@@ -6634,8 +7009,40 @@
         "cosmosdb-design-docs:src/content/docs/04-partitioning.mdx#feed-scopes-are-sdk-specific",
         "cosmosdb-design-docs:src/content/docs/07-query-engine.mdx#scoped-native-query-execution"
       ],
-      "notes": "Reason it was commented out is not recorded in the file; check git blame before re-enabling, in case of a known flake.",
-      "rank_in_class": 12
+      "notes": "Reason it was commented out is not recorded in the file; check git blame before re-enabling, in case of a known flake. Closed on unmerged branch kushagrathapar-unit-gaps-query-change-feed @ 51acd6fd after assertion-level verification.",
+      "rank_in_class": null,
+      "branch_evidence": {
+        "repository": "Azure/azure-cosmos-dotnet-v3",
+        "branch": "kushagrathapar-unit-gaps-query-change-feed",
+        "commit": "51acd6fdcd4ed84fbbedccf39ee817fe7e4b8019",
+        "merged": false,
+        "coverage": "full",
+        "run_evidence": "E1-limited local receipts inspected in session d5a94d85 files: combined-debug.trx (GA Debug net6.0, 50/50, finished after head commit 51acd6fd) and combined-preview.trx (preview Release net6.0, 50/50, finished about 12 s before the head commit but after the final fixture fix; the IsPreview flag is not visible in the log); cf-misc-{baseline,mutants,restored}.trx, 408-retry-mutant.trx, and query-gap-validation/*-mutant(s).trx with patches. The mutation and baseline runs predate commits 161e422/076e5cf/51acd6fd and some query runs used a pre-fix wire-header fixture, so they bind by test name only; several mutations were compiled together. Tests were built with SDK 9 and executed on an isolated .NET 6 runtime on macOS ARM64. Branch base is upstream main 04e7bfa, not the map pin. No CI receipt. The first ODE mutant (success without fallback) survived; only the strengthened ode-ties mutant kills the test.",
+        "reported_by": "SDK unit-test session d5a94d85 (unit-gap-results.md), relayed by coordinator; exact branch assertions independently verified by this map at 51acd6fd",
+        "tests": [
+          {
+            "test_id": "Microsoft.Azure.Cosmos.Tests::Microsoft.Azure.Cosmos.Tests.Query.QueryAdditionalGapTests.OdeSplit_FallsBackAndReturnsEveryDocumentOnce",
+            "file": "Microsoft.Azure.Cosmos/tests/Microsoft.Azure.Cosmos.Tests/Query/QueryAdditionalGapTests.cs",
+            "line": 41,
+            "end_line": 117,
+            "kind": "unit",
+            "categories": [],
+            "evidence_level": "V2",
+            "assertion_lines": [
+              54,
+              60,
+              106,
+              107,
+              112,
+              113,
+              114,
+              115,
+              116
+            ],
+            "assertion_summary": "First request observed in ODE pipeline, split injected (410/1002), later requests non-ODE; <100 pages, no failure, >2 requests, 2 ranges post-split, ids equivalent 0..99 and 100 distinct, final pipeline not ODE."
+          }
+        ]
+      }
     },
     {
       "gap_id": "G-QUERY-002-2",
@@ -6761,7 +7168,7 @@
       "gap_id": "G-QUERY-003-2",
       "behavior_id": "B-QUERY-003",
       "original_severity": "medium",
-      "status": "open",
+      "status": "closed-on-branch",
       "existing_tests": [],
       "closure_class": "unit",
       "class_rationale": "The stale-range-cache branch in CrossPartitionRangePageAsyncEnumerator (child ranges after a split resolve to a single range, so the provider is refreshed and the request retried) depends on cache state that only mocks can stage deterministically.",
@@ -6786,8 +7193,40 @@
         "cosmosdb-design-docs:src/content/docs/04-partitioning.mdx#topology-changes-the-serving-entries",
         "cosmosdb-design-docs:src/content/docs/07-query-engine.mdx#paging-without-early-exit"
       ],
-      "notes": "Verify the exact method names in CrossPartitionRangePageAsyncEnumerator at the pin before writing.",
-      "rank_in_class": 13
+      "notes": "Verify the exact method names in CrossPartitionRangePageAsyncEnumerator at the pin before writing. Closed on unmerged branch kushagrathapar-unit-gaps-query-change-feed @ 51acd6fd after assertion-level verification.",
+      "rank_in_class": null,
+      "branch_evidence": {
+        "repository": "Azure/azure-cosmos-dotnet-v3",
+        "branch": "kushagrathapar-unit-gaps-query-change-feed",
+        "commit": "51acd6fdcd4ed84fbbedccf39ee817fe7e4b8019",
+        "merged": false,
+        "coverage": "full",
+        "run_evidence": "E1-limited local receipts inspected in session d5a94d85 files: combined-debug.trx (GA Debug net6.0, 50/50, finished after head commit 51acd6fd) and combined-preview.trx (preview Release net6.0, 50/50, finished about 12 s before the head commit but after the final fixture fix; the IsPreview flag is not visible in the log); cf-misc-{baseline,mutants,restored}.trx, 408-retry-mutant.trx, and query-gap-validation/*-mutant(s).trx with patches. The mutation and baseline runs predate commits 161e422/076e5cf/51acd6fd and some query runs used a pre-fix wire-header fixture, so they bind by test name only; several mutations were compiled together. Tests were built with SDK 9 and executed on an isolated .NET 6 runtime on macOS ARM64. Branch base is upstream main 04e7bfa, not the map pin. No CI receipt.",
+        "reported_by": "SDK unit-test session d5a94d85 (unit-gap-results.md), relayed by coordinator; exact branch assertions independently verified by this map at 51acd6fd",
+        "tests": [
+          {
+            "test_id": "Microsoft.Azure.Cosmos.Tests::Microsoft.Azure.Cosmos.Tests.Query.Pipeline.QuerySplitRefreshTests.SplitWithStaleChildLookup_RefreshesAndRetries",
+            "file": "Microsoft.Azure.Cosmos/tests/Microsoft.Azure.Cosmos.Tests/Query/Pipeline/QuerySplitRefreshTests.cs",
+            "line": 24,
+            "end_line": 74,
+            "kind": "unit",
+            "categories": [],
+            "evidence_level": "V2",
+            "assertion_lines": [
+              61,
+              62,
+              66,
+              67,
+              68,
+              69,
+              70,
+              71,
+              72
+            ],
+            "assertion_summary": "Real CrossPartitionRangePageAsyncEnumerator: stale first child lookup forces RefreshProviderAsync once, GetChildRangeAsync exactly twice; ids {before-split,left,right} exactly once; 3 enumerators; children inherit continuation."
+          }
+        ]
+      }
     },
     {
       "gap_id": "G-QUERY-004-1",
@@ -6902,7 +7341,7 @@
       "gap_id": "G-QUERY-004-2",
       "behavior_id": "B-QUERY-004",
       "original_severity": "medium",
-      "status": "partially-covered",
+      "status": "closed-on-branch",
       "existing_tests": [
         {
           "test_id": "Microsoft.Azure.Cosmos.EmulatorTests::Microsoft.Azure.Cosmos.EmulatorTests.Query.OrderByQueryTests.TestQueryCrossPartitionWithContinuationsAsync",
@@ -6943,11 +7382,44 @@
         "cosmosdb-design-docs:src/content/docs/07-query-engine.mdx#paging-without-early-exit",
         "cosmosdb-design-docs:src/content/docs/04-partitioning.mdx#topology-changes-the-serving-entries"
       ],
-      "notes": "The emulator helper validates order with continuations but its data is not built to stress ties.",
-      "rank_in_class": 6,
+      "notes": "The emulator helper validates order with continuations but its data is not built to stress ties. Closed on unmerged branch kushagrathapar-unit-gaps-query-change-feed @ 51acd6fd after assertion-level verification.",
+      "rank_in_class": null,
       "emulator_limitations": [
         "EMU-QUERY-OFFSET-CONTINUATION"
-      ]
+      ],
+      "branch_evidence": {
+        "repository": "Azure/azure-cosmos-dotnet-v3",
+        "branch": "kushagrathapar-unit-gaps-query-change-feed",
+        "commit": "51acd6fdcd4ed84fbbedccf39ee817fe7e4b8019",
+        "merged": false,
+        "coverage": "full",
+        "run_evidence": "E1-limited local receipts inspected in session d5a94d85 files: combined-debug.trx (GA Debug net6.0, 50/50, finished after head commit 51acd6fd) and combined-preview.trx (preview Release net6.0, 50/50, finished about 12 s before the head commit but after the final fixture fix; the IsPreview flag is not visible in the log); cf-misc-{baseline,mutants,restored}.trx, 408-retry-mutant.trx, and query-gap-validation/*-mutant(s).trx with patches. The mutation and baseline runs predate commits 161e422/076e5cf/51acd6fd and some query runs used a pre-fix wire-header fixture, so they bind by test name only; several mutations were compiled together. Tests were built with SDK 9 and executed on an isolated .NET 6 runtime on macOS ARM64. Branch base is upstream main 04e7bfa, not the map pin. No CI receipt. A mutant dropping the RID from SqlQueryResumeFilter survived because the client-side RID seek compensates, so the RID wire field is not pinned; the seek comparison mutant at line 1476 is killed. The scripted backend's fidelity to the real service is assumed.",
+        "reported_by": "SDK unit-test session d5a94d85 (unit-gap-results.md), relayed by coordinator; exact branch assertions independently verified by this map at 51acd6fd",
+        "tests": [
+          {
+            "test_id": "Microsoft.Azure.Cosmos.Tests::Microsoft.Azure.Cosmos.Tests.Query.QueryAdditionalGapTests.OrderByTies_ResumeEveryPageWithoutSkippingOrRepeating",
+            "file": "Microsoft.Azure.Cosmos/tests/Microsoft.Azure.Cosmos.Tests/Query/QueryAdditionalGapTests.cs",
+            "line": 119,
+            "end_line": 230,
+            "kind": "unit",
+            "categories": [],
+            "evidence_level": "V2",
+            "assertion_lines": [
+              204,
+              205,
+              207,
+              215,
+              220,
+              224,
+              225,
+              226,
+              227,
+              229
+            ],
+            "assertion_summary": "Real OrderByCrossPartitionQueryPipelineStage.MonadicCreate over 4 ranges, 100 rows with 50/50 tied sort values, page size 7, stage recreated from each continuation: <=7 per page, >10 and <100 resumptions, ids equivalent 0..99, 100 distinct, non-decreasing order."
+          }
+        ]
+      }
     },
     {
       "gap_id": "G-QUERY-005-1",
@@ -6991,14 +7463,37 @@
         "cosmosdb-design-docs:src/content/docs/07-query-engine.mdx#paging-without-early-exit",
         "cosmosdb-design-docs:src/content/docs/04-partitioning.mdx#topology-changes-the-serving-entries"
       ],
-      "notes": "QueryTests.TestQueryNonExistentRangeInContinuationToken is [Ignore]d and not in any PR job; ResumeOnASplit (V1) only checks initialization info mapping.",
-      "rank_in_class": 14
+      "notes": "QueryTests.TestQueryNonExistentRangeInContinuationToken is [Ignore]d and not in any PR job; ResumeOnASplit (V1) only checks initialization info mapping. Partially covered on unmerged branch kushagrathapar-unit-gaps-query-change-feed @ 51acd6fd; remains unit. Proposed criterion correction needing owner acceptance: Contract is source-determinable: tokens carry EPK ranges; PartitionMapper maps by overlap; unresolvable target with >1 split range -> MalformedContinuationTokenException (400), single range realigns. Criterion should require exactly-once remaining docs for overlap-resolvable tokens and 400 for unresolvable ones rather than leave it open.",
+      "rank_in_class": 4,
+      "branch_evidence": {
+        "repository": "Azure/azure-cosmos-dotnet-v3",
+        "branch": "kushagrathapar-unit-gaps-query-change-feed",
+        "commit": "51acd6fdcd4ed84fbbedccf39ee817fe7e4b8019",
+        "merged": false,
+        "coverage": "partial",
+        "run_evidence": "E1-limited local receipts inspected in session d5a94d85 files: combined-debug.trx (GA Debug net6.0, 50/50, finished after head commit 51acd6fd) and combined-preview.trx (preview Release net6.0, 50/50, finished about 12 s before the head commit but after the final fixture fix; the IsPreview flag is not visible in the log); cf-misc-{baseline,mutants,restored}.trx, 408-retry-mutant.trx, and query-gap-validation/*-mutant(s).trx with patches. The mutation and baseline runs predate commits 161e422/076e5cf/51acd6fd and some query runs used a pre-fix wire-header fixture, so they bind by test name only; several mutations were compiled together. Tests were built with SDK 9 and executed on an isolated .NET 6 runtime on macOS ARM64. Branch base is upstream main 04e7bfa, not the map pin. No CI receipt.",
+        "reported_by": "SDK unit-test session d5a94d85 (unit-gap-results.md), relayed by coordinator; exact branch assertions independently verified by this map at 51acd6fd",
+        "tests": [
+          {
+            "test_id": "Microsoft.Azure.Cosmos.Tests::Microsoft.Azure.Cosmos.Tests.Query.ContinuationResumeLogicTests.ResumeOnASplit",
+            "file": "Microsoft.Azure.Cosmos/tests/Microsoft.Azure.Cosmos.Tests/Query/ContinuationResumeLogicTests.cs",
+            "line": 143,
+            "end_line": 157,
+            "kind": "unit",
+            "categories": [],
+            "evidence_level": "V2",
+            "assertion_lines": [],
+            "assertion_summary": "Pre-existing (not branch): parent-range token mapped onto child ranges."
+          }
+        ],
+        "remaining": "No end-to-end resume after split asserting remaining documents returned exactly once, or explicit 400 for an unmappable token."
+      }
     },
     {
       "gap_id": "G-QUERY-007-1",
       "behavior_id": "B-QUERY-007",
       "original_severity": "medium",
-      "status": "partially-covered",
+      "status": "closed-on-branch",
       "existing_tests": [
         {
           "test_id": "Microsoft.Azure.Cosmos.Tests::Microsoft.Azure.Cosmos.Tests.Query.Pipeline.FullPipelineTests.GroupBy",
@@ -7034,18 +7529,51 @@
       "concept_refs": [
         "cosmosdb-design-docs:src/content/docs/07-query-engine.mdx#scoped-native-query-execution"
       ],
-      "notes": "Find why FullPipelineTests.GroupBy is ignored (likely InMemoryContainer lacks GROUP BY rewrite) before choosing between un-ignore and a stage-level test.",
-      "rank_in_class": 15,
+      "notes": "Find why FullPipelineTests.GroupBy is ignored (likely InMemoryContainer lacks GROUP BY rewrite) before choosing between un-ignore and a stage-level test. Closed on unmerged branch kushagrathapar-unit-gaps-query-change-feed @ 51acd6fd after assertion-level verification.",
+      "rank_in_class": null,
       "emulator_limitations": [
         "EMU-QUERY-GROUPBY-METADATA",
         "EMU-QUERY-NO-AGGREGATE-REWRITE"
-      ]
+      ],
+      "branch_evidence": {
+        "repository": "Azure/azure-cosmos-dotnet-v3",
+        "branch": "kushagrathapar-unit-gaps-query-change-feed",
+        "commit": "51acd6fdcd4ed84fbbedccf39ee817fe7e4b8019",
+        "merged": false,
+        "coverage": "full",
+        "run_evidence": "E1-limited local receipts inspected in session d5a94d85 files: combined-debug.trx (GA Debug net6.0, 50/50, finished after head commit 51acd6fd) and combined-preview.trx (preview Release net6.0, 50/50, finished about 12 s before the head commit but after the final fixture fix; the IsPreview flag is not visible in the log); cf-misc-{baseline,mutants,restored}.trx, 408-retry-mutant.trx, and query-gap-validation/*-mutant(s).trx with patches. The mutation and baseline runs predate commits 161e422/076e5cf/51acd6fd and some query runs used a pre-fix wire-header fixture, so they bind by test name only; several mutations were compiled together. Tests were built with SDK 9 and executed on an isolated .NET 6 runtime on macOS ARM64. Branch base is upstream main 04e7bfa, not the map pin. No CI receipt.",
+        "reported_by": "SDK unit-test session d5a94d85 (unit-gap-results.md), relayed by coordinator; exact branch assertions independently verified by this map at 51acd6fd",
+        "tests": [
+          {
+            "test_id": "Microsoft.Azure.Cosmos.Tests::Microsoft.Azure.Cosmos.Tests.Query.Pipeline.GroupByQueryPipelineStageTests.MultiplePagesAcrossRanges",
+            "file": "Microsoft.Azure.Cosmos/tests/Microsoft.Azure.Cosmos.Tests/Query/Pipeline/GroupByQueryPipelineStageTests.cs",
+            "line": 31,
+            "end_line": 103,
+            "kind": "unit",
+            "categories": [],
+            "evidence_level": "V2",
+            "assertion_lines": [
+              50,
+              90,
+              91,
+              96,
+              97,
+              98,
+              99,
+              100,
+              101,
+              102
+            ],
+            "assertion_summary": "Real PipelineFactory with GROUP BY QueryInfo across 3 ranges x 2 pages: continuation advances, 2 groups, no duplicate keys, A=18, B=180, every range read twice."
+          }
+        ]
+      }
     },
     {
       "gap_id": "G-QUERY-008-1",
       "behavior_id": "B-QUERY-008",
       "original_severity": "low",
-      "status": "partially-covered",
+      "status": "closed-on-branch",
       "existing_tests": [
         {
           "test_id": "Microsoft.Azure.Cosmos.Tests::Microsoft.Azure.Cosmos.Tests.Query.Pipeline.FullPipelineTests.OffsetLimitPageSize",
@@ -7097,11 +7625,41 @@
       "concept_refs": [
         "cosmosdb-design-docs:src/content/docs/07-query-engine.mdx#paging-without-early-exit"
       ],
-      "notes": "",
-      "rank_in_class": 20,
+      "notes": "Closed on unmerged branch kushagrathapar-unit-gaps-query-change-feed @ 51acd6fd after assertion-level verification.",
+      "rank_in_class": null,
       "emulator_limitations": [
         "EMU-QUERY-OFFSET-CONTINUATION"
-      ]
+      ],
+      "branch_evidence": {
+        "repository": "Azure/azure-cosmos-dotnet-v3",
+        "branch": "kushagrathapar-unit-gaps-query-change-feed",
+        "commit": "51acd6fdcd4ed84fbbedccf39ee817fe7e4b8019",
+        "merged": false,
+        "coverage": "full",
+        "run_evidence": "E1-limited local receipts inspected in session d5a94d85 files: combined-debug.trx (GA Debug net6.0, 50/50, finished after head commit 51acd6fd) and combined-preview.trx (preview Release net6.0, 50/50, finished about 12 s before the head commit but after the final fixture fix; the IsPreview flag is not visible in the log); cf-misc-{baseline,mutants,restored}.trx, 408-retry-mutant.trx, and query-gap-validation/*-mutant(s).trx with patches. The mutation and baseline runs predate commits 161e422/076e5cf/51acd6fd and some query runs used a pre-fix wire-header fixture, so they bind by test name only; several mutations were compiled together. Tests were built with SDK 9 and executed on an isolated .NET 6 runtime on macOS ARM64. Branch base is upstream main 04e7bfa, not the map pin. No CI receipt.",
+        "reported_by": "SDK unit-test session d5a94d85 (unit-gap-results.md), relayed by coordinator; exact branch assertions independently verified by this map at 51acd6fd",
+        "tests": [
+          {
+            "test_id": "Microsoft.Azure.Cosmos.Tests::Microsoft.Azure.Cosmos.Tests.Query.Pipeline.TakeQueryPipelineStageTests.ResumeFromContinuation_RespectsRemainingTake",
+            "file": "Microsoft.Azure.Cosmos/tests/Microsoft.Azure.Cosmos.Tests/Query/Pipeline/TakeQueryPipelineStageTests.cs",
+            "line": 21,
+            "end_line": 65,
+            "kind": "unit",
+            "categories": [],
+            "evidence_level": "V2",
+            "assertion_lines": [
+              44,
+              52,
+              57,
+              61,
+              62,
+              63,
+              64
+            ],
+            "assertion_summary": "Real Take/Skip stages recreated from nested continuation each page (TOP 10 and OFFSET 3 LIMIT 5): >1 and <=10 resumes, exact sequences 0..9 / 3..7."
+          }
+        ]
+      }
     },
     {
       "gap_id": "G-QUERY-009-1",
@@ -7132,14 +7690,39 @@
       "concept_refs": [
         "cosmosdb-design-docs:src/content/docs/07-query-engine.mdx#paging-without-early-exit"
       ],
-      "notes": "QueryIteratorsDoNotMutateMaxItemCount (V2) only checks the options object is not mutated.",
-      "rank_in_class": 17
+      "notes": "QueryIteratorsDoNotMutateMaxItemCount (V2) only checks the options object is not mutated. Partially covered on unmerged branch kushagrathapar-unit-gaps-query-change-feed @ 51acd6fd; remains unit. Proposed criterion correction needing owner acceptance: Criterion error: negative MaxItemCount is deliberately normalized to int.MaxValue (CosmosQueryExecutionContextFactory.cs:894-898, same pattern as maxConcurrency 888-892 and MaxBufferedItemCount 900-904; value also used as positive pageSizeHint at lines 522/565). QueryRequestOptions.cs:83 \"-1 used for dynamic page size\" describes semantics, not wire value. Expected wire value for negative input is 2147483647, and that row should be asserted.",
+      "rank_in_class": 5,
+      "branch_evidence": {
+        "repository": "Azure/azure-cosmos-dotnet-v3",
+        "branch": "kushagrathapar-unit-gaps-query-change-feed",
+        "commit": "51acd6fdcd4ed84fbbedccf39ee817fe7e4b8019",
+        "merged": false,
+        "coverage": "partial",
+        "run_evidence": "E1-limited local receipts inspected in session d5a94d85 files: combined-debug.trx (GA Debug net6.0, 50/50, finished after head commit 51acd6fd) and combined-preview.trx (preview Release net6.0, 50/50, finished about 12 s before the head commit but after the final fixture fix; the IsPreview flag is not visible in the log); cf-misc-{baseline,mutants,restored}.trx, 408-retry-mutant.trx, and query-gap-validation/*-mutant(s).trx with patches. The mutation and baseline runs predate commits 161e422/076e5cf/51acd6fd and some query runs used a pre-fix wire-header fixture, so they bind by test name only; several mutations were compiled together. Tests were built with SDK 9 and executed on an isolated .NET 6 runtime on macOS ARM64. Branch base is upstream main 04e7bfa, not the map pin. No CI receipt.",
+        "reported_by": "SDK unit-test session d5a94d85 (unit-gap-results.md), relayed by coordinator; exact branch assertions independently verified by this map at 51acd6fd",
+        "tests": [
+          {
+            "test_id": "Microsoft.Azure.Cosmos.Tests::Microsoft.Azure.Cosmos.Tests.Query.QueryAdditionalGapTests.ItemQuery_SendsWireHeadersAndResumes",
+            "file": "Microsoft.Azure.Cosmos/tests/Microsoft.Azure.Cosmos.Tests/Query/QueryAdditionalGapTests.cs",
+            "line": 232,
+            "end_line": 291,
+            "kind": "unit",
+            "categories": [],
+            "evidence_level": "V2",
+            "assertion_lines": [
+              260
+            ],
+            "assertion_summary": "Page-size header \"1000\" when MaxItemCount unset, \"5\" when 5."
+          }
+        ],
+        "remaining": "Negative MaxItemCount case not asserted on branch (probe row removed). MaxBufferedItemCount bound untested."
+      }
     },
     {
       "gap_id": "G-QUERY-010-1",
       "behavior_id": "B-QUERY-010",
       "original_severity": "medium",
-      "status": "partially-covered",
+      "status": "closed-on-branch",
       "existing_tests": [
         {
           "test_id": "Microsoft.Azure.Cosmos.Tests::Microsoft.Azure.Cosmos.Tests.Query.CosmosQueryClientCoreTests.OverlappingQueryPlan_InjectedGatewayRoutesWithoutOverlapsAsync",
@@ -7181,8 +7764,40 @@
       "concept_refs": [
         "cosmosdb-design-docs:src/content/docs/07-query-engine.mdx#scoped-native-query-execution"
       ],
-      "notes": "HeadersValidationTests hand-build requests and do not prove the SDK path sets them.",
-      "rank_in_class": 18
+      "notes": "HeadersValidationTests hand-build requests and do not prove the SDK path sets them. Closed on unmerged branch kushagrathapar-unit-gaps-query-change-feed @ 51acd6fd after assertion-level verification.",
+      "rank_in_class": null,
+      "branch_evidence": {
+        "repository": "Azure/azure-cosmos-dotnet-v3",
+        "branch": "kushagrathapar-unit-gaps-query-change-feed",
+        "commit": "51acd6fdcd4ed84fbbedccf39ee817fe7e4b8019",
+        "merged": false,
+        "coverage": "full",
+        "run_evidence": "E1-limited local receipts inspected in session d5a94d85 files: combined-debug.trx (GA Debug net6.0, 50/50, finished after head commit 51acd6fd) and combined-preview.trx (preview Release net6.0, 50/50, finished about 12 s before the head commit but after the final fixture fix; the IsPreview flag is not visible in the log); cf-misc-{baseline,mutants,restored}.trx, 408-retry-mutant.trx, and query-gap-validation/*-mutant(s).trx with patches. The mutation and baseline runs predate commits 161e422/076e5cf/51acd6fd and some query runs used a pre-fix wire-header fixture, so they bind by test name only; several mutations were compiled together. Tests were built with SDK 9 and executed on an isolated .NET 6 runtime on macOS ARM64. Branch base is upstream main 04e7bfa, not the map pin. No CI receipt. Only one physical range is covered.",
+        "reported_by": "SDK unit-test session d5a94d85 (unit-gap-results.md), relayed by coordinator; exact branch assertions independently verified by this map at 51acd6fd",
+        "tests": [
+          {
+            "test_id": "Microsoft.Azure.Cosmos.Tests::Microsoft.Azure.Cosmos.Tests.Query.QueryAdditionalGapTests.ItemQuery_SendsWireHeadersAndResumes",
+            "file": "Microsoft.Azure.Cosmos/tests/Microsoft.Azure.Cosmos.Tests/Query/QueryAdditionalGapTests.cs",
+            "line": 232,
+            "end_line": 291,
+            "kind": "unit",
+            "categories": [],
+            "evidence_level": "V2",
+            "assertion_lines": [
+              256,
+              257,
+              258,
+              259,
+              260,
+              261,
+              262,
+              285,
+              290
+            ],
+            "assertion_summary": "Public GetItemQueryStreamIterator via MockCosmosUtil with RequestHandler; request converted with SDK RequestMessage.ToDocumentServiceRequest(): OperationType Query, IsQuery True, QueryJson content type, page size, continuation null then backend-page-1, wire PartitionKeyRangeId \"0\"; <=3 pages, exactly 2 query requests."
+          }
+        ]
+      }
     },
     {
       "gap_id": "G-QUERY-011-1",
@@ -7241,7 +7856,7 @@
       "gap_id": "G-QUERY-012-1",
       "behavior_id": "B-QUERY-012",
       "original_severity": "high",
-      "status": "open",
+      "status": "closed-on-branch",
       "existing_tests": [],
       "closure_class": "unit",
       "class_rationale": "The trigger (410 with substatus 1000 NameCacheIsStale) cannot be produced on demand by the in-memory host; NameCacheStaleRetryQueryPipelineStage takes a factory and a CosmosQueryContext, so it can be tested directly with mocks.",
@@ -7268,8 +7883,42 @@
       "concept_refs": [
         "cosmosdb-design-docs:src/content/docs/04-partitioning.mdx#topology-changes-the-serving-entries"
       ],
-      "notes": "Product-code observation (not verified by a test): alreadyRetried is never reset and the factory recreates the pipeline from the ORIGINAL inputParameters, so a 410/1000 after pages have already been returned would restart from the initial continuation and could re-emit earlier pages. Worth asserting/clarifying when the test is written; not flagged as a confirmed bug.",
-      "rank_in_class": 2
+      "notes": "Product-code observation (not verified by a test): alreadyRetried is never reset and the factory recreates the pipeline from the ORIGINAL inputParameters, so a 410/1000 after pages have already been returned would restart from the initial continuation and could re-emit earlier pages. Worth asserting/clarifying when the test is written; not flagged as a confirmed bug. Closed on unmerged branch kushagrathapar-unit-gaps-query-change-feed @ 51acd6fd after assertion-level verification.",
+      "rank_in_class": null,
+      "branch_evidence": {
+        "repository": "Azure/azure-cosmos-dotnet-v3",
+        "branch": "kushagrathapar-unit-gaps-query-change-feed",
+        "commit": "51acd6fdcd4ed84fbbedccf39ee817fe7e4b8019",
+        "merged": false,
+        "coverage": "full",
+        "run_evidence": "E1-limited local receipts inspected in session d5a94d85 files: combined-debug.trx (GA Debug net6.0, 50/50, finished after head commit 51acd6fd) and combined-preview.trx (preview Release net6.0, 50/50, finished about 12 s before the head commit but after the final fixture fix; the IsPreview flag is not visible in the log); cf-misc-{baseline,mutants,restored}.trx, 408-retry-mutant.trx, and query-gap-validation/*-mutant(s).trx with patches. The mutation and baseline runs predate commits 161e422/076e5cf/51acd6fd and some query runs used a pre-fix wire-header fixture, so they bind by test name only; several mutations were compiled together. Tests were built with SDK 9 and executed on an isolated .NET 6 runtime on macOS ARM64. Branch base is upstream main 04e7bfa, not the map pin. No CI receipt.",
+        "reported_by": "SDK unit-test session d5a94d85 (unit-gap-results.md), relayed by coordinator; exact branch assertions independently verified by this map at 51acd6fd",
+        "tests": [
+          {
+            "test_id": "Microsoft.Azure.Cosmos.Tests::Microsoft.Azure.Cosmos.Tests.Query.Pipeline.NameCacheStaleRetryQueryPipelineStageTests.RetriesOnceOnNameCacheStale",
+            "file": "Microsoft.Azure.Cosmos/tests/Microsoft.Azure.Cosmos.Tests/Query/Pipeline/NameCacheStaleRetryQueryPipelineStageTests.cs",
+            "line": 28,
+            "end_line": 76,
+            "kind": "unit",
+            "categories": [],
+            "evidence_level": "V2",
+            "assertion_lines": [
+              44,
+              52,
+              55,
+              56,
+              57,
+              58,
+              61,
+              66,
+              67,
+              72,
+              73
+            ],
+            "assertion_summary": "Rows (1000,0),(1000,1000),(1002,0): retry only on 410/1000 NameCacheIsStale, at most once; refresh once only on retry; first stage disposed; replacement payload; second stale returns 410 with replacement substatus."
+          }
+        ]
+      }
     },
     {
       "gap_id": "G-QUERY-013-1",
@@ -7338,7 +7987,7 @@
       "gap_id": "G-QUERY-014-1",
       "behavior_id": "B-QUERY-014",
       "original_severity": "medium",
-      "status": "partially-covered",
+      "status": "closed-on-branch",
       "existing_tests": [
         {
           "test_id": "Microsoft.Azure.Cosmos.EmulatorTests::Microsoft.Azure.Cosmos.Services.Management.Tests.LinqProviderTests.LinqTranslationBaselineTests.TestSelectTop",
@@ -7375,8 +8024,32 @@
       "concept_refs": [
         "cosmosdb-design-docs:src/content/docs/07-query-engine.mdx#scoped-native-query-execution"
       ],
-      "notes": "Existing baseline XML tests live in the EmulatorTests project and are only V1 because a regeneration of the baseline accepts any output.",
-      "rank_in_class": 16
+      "notes": "Existing baseline XML tests live in the EmulatorTests project and are only V1 because a regeneration of the baseline accepts any output. Closed on unmerged branch kushagrathapar-unit-gaps-query-change-feed @ 51acd6fd after assertion-level verification.",
+      "rank_in_class": null,
+      "branch_evidence": {
+        "repository": "Azure/azure-cosmos-dotnet-v3",
+        "branch": "kushagrathapar-unit-gaps-query-change-feed",
+        "commit": "51acd6fdcd4ed84fbbedccf39ee817fe7e4b8019",
+        "merged": false,
+        "coverage": "full",
+        "run_evidence": "E1-limited local receipts inspected in session d5a94d85 files: combined-debug.trx (GA Debug net6.0, 50/50, finished after head commit 51acd6fd) and combined-preview.trx (preview Release net6.0, 50/50, finished about 12 s before the head commit but after the final fixture fix; the IsPreview flag is not visible in the log); cf-misc-{baseline,mutants,restored}.trx, 408-retry-mutant.trx, and query-gap-validation/*-mutant(s).trx with patches. The mutation and baseline runs predate commits 161e422/076e5cf/51acd6fd and some query runs used a pre-fix wire-header fixture, so they bind by test name only; several mutations were compiled together. Tests were built with SDK 9 and executed on an isolated .NET 6 runtime on macOS ARM64. Branch base is upstream main 04e7bfa, not the map pin. No CI receipt.",
+        "reported_by": "SDK unit-test session d5a94d85 (unit-gap-results.md), relayed by coordinator; exact branch assertions independently verified by this map at 51acd6fd",
+        "tests": [
+          {
+            "test_id": "Microsoft.Azure.Cosmos.Tests::Microsoft.Azure.Cosmos.Tests.Linq.LinqTranslationUnitTests.RepresentativeExpressionsTranslate",
+            "file": "Microsoft.Azure.Cosmos/tests/Microsoft.Azure.Cosmos.Tests/Linq/LinqTranslationUnitTests.cs",
+            "line": 16,
+            "end_line": 53,
+            "kind": "unit",
+            "categories": [],
+            "evidence_level": "V2",
+            "assertion_lines": [
+              52
+            ],
+            "assertion_summary": "10 DataRows: exact SQL via ToQueryDefinition().QueryText for where, projection, ORDER BY ASC/DESC, TOP, OFFSET/LIMIT, DISTINCT VALUE, STARTSWITH, ARRAY_CONTAINS, COUNT, SUM."
+          }
+        ]
+      }
     },
     {
       "gap_id": "G-BATCH-001-1",
@@ -7484,7 +8157,7 @@
       "risk_score": 6,
       "concept_refs": [],
       "notes": "Fail-closed guard against service or proxy corruption; data correctness relevant because callers index results by operation position. DistributedTransactionResponseTests covers the analogous DTX path only. Partially covered on unmerged branch kushagrathapar-unit-batch-part-session @ cf1402bd; remains unit. Proposed criterion correction needing owner acceptance: No SubStatusCodes.InvalidServerResponse exists (Direct/src/ServiceModel/Constants/StatusCodes.cs enum); production sets SubStatusCodes.Unknown with ClientResources.InvalidServerResponse message — correction to \"ErrorMessage contains InvalidServerResponse\" is evidence-supported but requires reviewer acceptance.",
-      "rank_in_class": 4,
+      "rank_in_class": 2,
       "branch_evidence": {
         "repository": "Azure/azure-cosmos-dotnet-v3",
         "branch": "kushagrathapar-unit-batch-part-session",
@@ -9365,7 +10038,7 @@
         "cosmosdb-design-docs:src/content/docs/06-transport-layer-rntbd.mdx#connectivity-routes"
       ],
       "notes": "Partially covered on unmerged branch kushagrathapar-unit-direct-retry-availability @ 5d5f78d6; remains unit. Proposed criterion correction needing owner acceptance: 'Background' refresh is inaccurate: GatewayAddressCache.TryGetAddressesAsync checks the suboptimal timestamp on a subsequent lookup (239-246) and awaits the forced refresh inline (254-289); 313-315 only record when a short set was observed. Corrected criterion: after the threshold, the next lookup(s) trigger exactly one coalesced refresh, and none before the threshold.",
-      "rank_in_class": 29,
+      "rank_in_class": 9,
       "branch_evidence": {
         "repository": "Azure/azure-cosmos-dotnet-v3",
         "branch": "kushagrathapar-unit-direct-retry-availability",
@@ -11097,7 +11770,7 @@
       "risk_score": 3,
       "concept_refs": [],
       "notes": "Baseline equality is asserted in helper BaselineTests.cs:136, so baseline tests are capped at I1 by the validator; a new baseline test would also be I1 unless an in-method assertion is added. ScenariosAsync already covers synthetic query-like traces but not a real query pipeline trace. Not covered on kushagrathapar-unit-options-diagnostics @ ce136756: the author report lists it as unresolved, and the branch adds no test for it.",
-      "rank_in_class": 21
+      "rank_in_class": 6
     },
     {
       "gap_id": "G-DIAG-001-2",
@@ -11301,7 +11974,7 @@
       "risk_score": 2,
       "concept_refs": [],
       "notes": "Partially covered on unmerged branch kushagrathapar-unit-options-diagnostics @ ce136756; remains unit.",
-      "rank_in_class": 28,
+      "rank_in_class": 8,
       "branch_evidence": {
         "repository": "Azure/azure-cosmos-dotnet-v3",
         "branch": "kushagrathapar-unit-options-diagnostics",
@@ -12490,6 +13163,14 @@
       "text": "The effective idle-connection closure time is idleTimeout + 2*(sendHang+receiveHang) (Connection.cs:146-154), e.g. 30 s for idleTimeout 2 s with default hang timeouts, not idleTimeout alone.",
       "gap_ids": [
         "G-DIRECT-003-1"
+      ]
+    },
+    {
+      "id": "OBS-QUERY-MAXBUFFERED-NOT-CONSUMED",
+      "area": "query",
+      "text": "QueryRequestOptions.MaxBufferedItemCount is normalized and stored in InputParameters (CosmosQueryExecutionContextFactory.cs:852,900-904) and cloned (951), but no v3 query pipeline consumer was found, although QueryRequestOptions.cs:54-67 documents it as a (suggestive) buffering limit. Not proven ignored by execution; needs a product decision on whether the bound is part of the contract.",
+      "gap_ids": [
+        "G-QUERY-009-1"
       ]
     }
   ],
