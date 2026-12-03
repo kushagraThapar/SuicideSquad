@@ -20,11 +20,11 @@
         "Implement the proposed asserts and negative_control so the test fails without the behavior.",
         "Report the SDK PR and test ids back so this map can record V2 evidence; until then the gap stays open here."
       ],
-      "status": "4 (a) gaps await complete coverage, in rank order: G-BATCH-012-1, G-DIAG-002-1, G-DIAG-005-1, G-DIAG-001-2. Emulator-test branch 327a3c7e (host pin: fork 74ce3c84) fully covers G-CF-002-1, G-CF-001-2, G-CF-007-1, G-CF-007-2, G-CF-008-1 and B-SESSION-005-G1 (closed-on-branch). At b23e8944 (fork a7b9c266), inspected head-bound local receipts and assertions close G-CF-011-1 on branch; G-CF-008L-1 stays partially-covered in (c) because its test exercises only one lease, not the recorded multi-range scenario. At 6dd8ba65 (same fork), G-PART-007-1 is closed-on-branch: two tests verify conditional refresh, the single full EPK span and cached Parents through the production gateway session-token fallback. Its two child-only clients need each cached parent ID; the unrelated-root-token control sends no token. The host returns a full set, not a delta, so delta-only paging remains outside this closure. G-DIAG-011-1 and G-QUERY-011-1 still await passing test evidence. All branch evidence is unmerged. For 6dd8ba65, GitHub Items/Reads in-memory CI checks were in progress at 2026-12-02T23:45:18Z; no completed passing CI evidence is recorded.",
+      "status": "No ranked (a) gaps remain after inspecting SDK 713ec6f0 against fork a7b9c266: G-CF-008L-1, G-BATCH-012-1, G-DIAG-001-2 and G-DIAG-005-1 are closed-on-branch with exact assertions and head-bound local E1 receipts. The two-range lease test completes the earlier b23e8944 single-lease boundary; union delivery is checked, not exclusive delivery by B. G-DIAG-002-1 moves to (c) for EMU-REGIONAL-DIAGNOSTICS-LOOPBACK-HOST, with a fix only reported in progress. Earlier emulator closures at 327a3c7e/b23e8944 remain; G-PART-007-1 is closed-on-branch at 6dd8ba65 through conditional refresh, full EPK bounds and both cached parent IDs observed via gateway session-token fallback. Its full-set-versus-delta boundary remains. G-DIAG-011-1 and G-QUERY-011-1 still await passing test evidence. All SDK/host branch evidence is unmerged. No CI test receipt inspected for 713ec6f0; do not infer E2 from local passes or CI manifest registration.",
       "branch": {
         "repository": "Azure/azure-cosmos-dotnet-v3",
         "branch": "kushagrathapar-in-memory-emulator-gap-tests",
-        "commit": "6dd8ba65ec2f1824fd67f6dd40ec936d51720110",
+        "commit": "713ec6f065182aa8aaf7ae9fb76ee2b86054a825",
         "merged": false
       }
     },
@@ -873,12 +873,12 @@
       "gap_id": "G-CF-008L-1",
       "behavior_id": "B-CHANGEFEED-008",
       "original_severity": "medium",
-      "status": "partially-covered",
-      "closure_class": "real-emulator-or-live",
+      "status": "closed-on-branch",
+      "closure_class": "inmemory",
       "rank_in_class": null,
       "risk_score": 7,
       "suspected_product_bug": false,
-      "class_rationale": "Was (a). Moved by the in-memory session: a change feed from Beginning fails on page 1 with \"Stale cache for rid\" at the host pin. Previously: Lease and monitored containers are ordinary items plus change feed; the host supports container create, item CRUD with If-Match etags, queries and change feed over Gateway, so two processor instances can contend for leases in PR CI.",
+      "class_rationale": "SDK branch 713ec6f0 witnesses the recorded two-range/all-leases scenario against fork a7b9c266, where the RID metadata, query configuration and 304 item-count blockers are fixed. Assertion-level inspection and retained head-bound local receipts support branch closure only; neither SDK nor host changes are assumed merged.",
       "behavior_to_assert": "When instance A stops renewing (renew interval far longer than B's expiration interval), instance B acquires A's expired leases within the expiration window and delivers every document written afterwards; no document written after takeover is lost.",
       "existing_tests": [
         {
@@ -930,16 +930,16 @@
       ],
       "proposed_test": {
         "project": "Microsoft.Azure.Cosmos.InMemoryEmulatorTests",
-        "class": "ChangeFeedProcessorLeaseTests",
-        "method": "ExpiredLeasesAreTakenOverBySecondInstance",
-        "setup": "EmulatorControlFixture; split items to 2 ranges; create container 'leases' (pk /id). Instance A: WithInstanceName(\"A\"), WithLeaseConfiguration(acquireInterval 1s, expirationInterval 60s, renewInterval 10min). Instance B: WithInstanceName(\"B\"), WithLeaseConfiguration(acquireInterval 1s, expirationInterval 3s, renewInterval 1s).",
+        "class": "ChangeFeedProcessorTests",
+        "method": "ExpiredLeasesOnBothRangesAreAllTakenOverBySecondInstance",
+        "setup": "EmulatorControlFixture; split items to 2 ranges; create container 'leases' (pk /id). Instance A: WithInstanceName(\"A\"), WithLeaseConfiguration(acquireInterval 10min, expirationInterval 60s, renewInterval 10min). Instance B: WithInstanceName(\"B\"), WithLeaseConfiguration(acquireInterval 1s, expirationInterval 3s, renewInterval 1s). A's long acquire interval isolates expiration takeover from ordinary balancing theft.",
         "steps": "Start A; wait until both leases are owned by A (read lease docs); write 10 items, wait for A to process them; start B (do not stop A); wait > 3s; write 20 new items with known ids; wait for delivery.",
         "asserts": [
           "all lease documents have Owner == \"B\" within 15s",
           "the union of ids delivered by A and B after the 20 writes contains all 20 ids",
           "B received at least one of the 20 ids (takeover happened before delivery)"
         ],
-        "negative_control": "Give B expirationInterval 60s (longer than the test): leases stay with A and the Owner==B assert fails.",
+        "negative_control": "Give B expirationInterval 60s (longer than the test): waiting for B to own every lease fails. B may legitimately steal one unexpired lease through ordinary balancing; do not assert that every lease stays with A.",
         "ci_manifest_group": "Items"
       },
       "required_host_capabilities": [
@@ -951,28 +951,45 @@
         "query over lease container (id prefix)",
         "server _ts on lease documents"
       ],
-      "blocked_by": "Host limitations are fixed only on fork a7b9c266. The b23e8944 single-lease test has an inspected head-bound local pass, but does not exercise the recorded two-range/all-leases scenario. Stays (c) pending that remaining evidence.",
       "alternatives": "Real emulator via EmulatorTests ChangeFeed suite (pr.emulator) with the same design; unit-only coverage cannot show the etag race on a real lease store.",
       "concept_refs": [
         "cosmosdb-design-docs:src/content/docs/12-change-feed.mdx#key-classes",
         "cosmosdb-design-docs:src/content/docs/12-change-feed.mdx#scenario-5-change-feed-processor-lease-merge"
       ],
-      "notes": "b23e8944 deliberately uses one lease to isolate expiration from load-balancing theft: EqualPartitionsBalancingStrategy at the SDK pin calculates target 1 and does not steal from an owner with 1 lease. The 60s-expiration control retains A; B uses 3s expiration after observed lease age >3s, takes ownership in <10s and receives all 20 new IDs. This is meaningful single-lease evidence, not the original two-range/all-leases scenario. Preserve that remaining scope rather than silently changing the proposed test. At-least-once semantics do not require exclusive delivery by B; the local receipt reports A delivered 20 and B delivered 20. Concept reference 12-change-feed.mdx#evidence-limits-and-original-chapter does not establish .NET balancing from Java snapshots.",
-      "emulator_limitations": [
-        "EMU-CF-304-NO-ITEM-COUNT",
-        "EMU-EMPTY-QUERY-ENGINE-CONFIG",
-        "EMU-RID-METADATA-404"
-      ],
+      "notes": "The b23e8944 single-lease test was partial evidence, not a substitute for the original two-range/all-leases criterion. The 713ec6f0 test now checks both persisted lease IDs, all owners A before takeover and B afterwards, takeover <15s, union delivery of all 20 new IDs and at least one delivery by B. It does not assert B-exclusive delivery or exactly-once processing. Source-backed test-plan correction: EqualPartitionsBalancingStrategy.cs:37-90,110-169 at 713ec6f0 excludes expired owners from worker counts and can steal a live owner's lease when below target. Thus A's acquire interval must be long to avoid stealing back; unexpired B can steal one lease but cannot own both. The retained B-expiration-60s mutation fails the all-B wait, not a zero-theft assertion. The canonical 12-change-feed.mdx scope/evidence-limits-and-original-chapter describes at-least-once delivery but does not establish .NET balancing from Java snapshots; the .NET conclusion comes from the inspected source. Fork-only host fixes remain prerequisites.",
       "branch_evidence": {
         "repository": "Azure/azure-cosmos-dotnet-v3",
         "branch": "kushagrathapar-in-memory-emulator-gap-tests",
-        "commit": "b23e8944f2b036df83e8612e4be2ffb64ac2f1f5",
+        "commit": "713ec6f065182aa8aaf7ae9fb76ee2b86054a825",
         "merged": false,
-        "coverage": "partial",
-        "run_evidence": "E1 inspected local receipts, not CI or a rerun here: session 8352f34d files/receipts-b23e8944 records clean SDK HEAD b23e8944f2b036df83e8612e4be2ffb64ac2f1f5 before and after the runs; Items assigned/verified manifests bind that HEAD and report Release/net6.0 and fork a7b9c26637e06b41fd16c22aead7ce646e8c489a. Items host.trx SHA256 0ae88d85b1e9111fc82d7ee57cae6273580239cc9451e7bf7db3f8f94135be0d is 27/27 with this test Passed; verified-scenarios.json SHA256 3703d9a92577769f208148b87882c4b6df8d36cec8daa80df159e34906e5119c. Five Debug and five preview Release loop TRXs are 2/2 each. The 2s patient-expiration mutation diff and TRX SHA256 6e3932f7a24bb949aa7e9d8ff71963d1b574c549fe83980d62b94b038e18fc36 fail as expected: owner B-patient rather than A. Emulator source revision is environment-reported; binary SHA256 1aea729a0b0c92678d8a6e0cbe16ce9e1f70c4bb4d7ef01ce3cb40593b2b323f is recorded, not independently build-attested.",
+        "coverage": "full",
+        "run_evidence": "E1 inspected local receipts, not CI or a rerun here: session 8352f34d files/receipts-713ec6f0, copied unchanged into this map session's files/batch-713ec6f0/receipts-head-bound-713ec6f0. Clean-head metadata and Items/Reads assigned/verified manifests bind SDK 713ec6f065182aa8aaf7ae9fb76ee2b86054a825 and host fork a7b9c26637e06b41fd16c22aead7ce646e8c489a. Items host 33/33 includes both lease tests; shared 52/52; Reads host 15/15 and shared 7/7; runner self-tests 7/7. Ten focused TRXs (five Debug, five preview Release) are 4/4 each, including the new two-range test. Items host.trx SHA256 799f5b93262e7922396a9dc9e758e4dbb68b5de5bf24217bad08d25075061f79; verified manifest 5a400b05d2346eb77c414c9b7fe4cd9b2edcff29555d15ab67a1bb20891ddad3. B-expiration-60s mutation diff and TRX eefb2d340b6154c7e0c543cbad32aba2d099183eb73779d38b1934fec3d0e101 fail waiting for B to own every lease. Source-to-run binding rests on recorded clean HEAD, manifests and restore guards, not an independently hashed retained source snapshot. macOS arm64, SDK 9.0.321/runtime 6.0.36, net6.0. Emulator source revision is environment-reported; binary SHA256 1aea729a0b0c92678d8a6e0cbe16ce9e1f70c4bb4d7ef01ce3cb40593b2b323f is recorded, not independently build-attested. No CI test receipt inspected.",
         "reported_by": "SDK emulator-test session, relayed by coordinator; branch assertions, manifest, clean-head metadata, retained local run and mutation receipts independently read by this map",
-        "remaining": "The original two-range/all-leases takeover and post-takeover no-loss scenario is not exercised by this single-lease test. Need passing evidence for the remaining multi-range scenario; do not infer balancing or concurrent-etag race coverage from this run. There is no CI receipt.",
         "tests": [
+          {
+            "test_id": "Microsoft.Azure.Cosmos.InMemoryEmulatorTests::Microsoft.Azure.Cosmos.InMemoryEmulatorTests.ChangeFeedProcessorTests.ExpiredLeasesOnBothRangesAreAllTakenOverBySecondInstance",
+            "file": "Microsoft.Azure.Cosmos/tests/Microsoft.Azure.Cosmos.InMemoryEmulatorTests/ChangeFeedProcessorTests.cs",
+            "line": 171,
+            "end_line": 230,
+            "kind": "inmemory-emulator",
+            "categories": [
+              "InMemoryEmulator"
+            ],
+            "evidence_level": "V2",
+            "assertion_lines": [
+              177,
+              193,
+              194,
+              201,
+              209,
+              211,
+              214,
+              216,
+              218,
+              219
+            ],
+            "assertion_summary": "Split creates exactly two child IDs; persisted leases match both IDs and all belong to A. After both lease ages exceed 3s while A remains alive with 10min acquire/renew intervals, B owns all leases in <15s. Polling helper at 293-307 fails unless its predicate becomes true. Union of A/B deliveries contains all 20 subsequent IDs, B receives at least one, and final lease IDs still match both children with all owners B. No B-exclusive delivery or general concurrent-etag-race claim. Registered once in Items host ci-scenarios.json:45; fork a7b9c266. Local E1, not CI."
+          },
           {
             "test_id": "Microsoft.Azure.Cosmos.InMemoryEmulatorTests::Microsoft.Azure.Cosmos.InMemoryEmulatorTests.ChangeFeedProcessorTests.ExpiredLeaseIsTakenOverBySecondInstance",
             "file": "Microsoft.Azure.Cosmos/tests/Microsoft.Azure.Cosmos.InMemoryEmulatorTests/ChangeFeedProcessorTests.cs",
@@ -7409,7 +7426,7 @@
       "gap_id": "G-BATCH-012-1",
       "behavior_id": "B-BATCH-012",
       "original_severity": "medium",
-      "status": "open",
+      "status": "closed-on-branch",
       "existing_tests": [
         {
           "test_id": "Microsoft.Azure.Cosmos.EmulatorTests::Microsoft.Azure.Cosmos.SDK.EmulatorTests.CosmosItemTests.ItemPatchFailureTest",
@@ -7451,8 +7468,42 @@
       "alternatives": "Add CosmosItemTests.ItemPatchFailureTest to the ci-scenarios.json shared suite.",
       "risk_score": 5,
       "concept_refs": [],
-      "notes": "Alternative: list CosmosItemTests.ItemPatchFailureTest in the ci-scenarios shared suite, but it also asserts 400 cases whose host fidelity is unverified.",
-      "rank_in_class": 1
+      "notes": "713ec6f0 adds the targeted wire-path test rather than selecting the broader Windows-emulator test with unrelated 400 assertions. The retained mutation substitutes the current ETag for the stale one and fails the expected-exception assertion; removal of IfMatchEtag from the original proposed control was not run.",
+      "rank_in_class": null,
+      "branch_evidence": {
+        "repository": "Azure/azure-cosmos-dotnet-v3",
+        "branch": "kushagrathapar-in-memory-emulator-gap-tests",
+        "commit": "713ec6f065182aa8aaf7ae9fb76ee2b86054a825",
+        "merged": false,
+        "coverage": "full",
+        "run_evidence": "E1 inspected local receipts in session 8352f34d files/receipts-713ec6f0, copied unchanged into this map session's files/batch-713ec6f0/receipts-head-bound-713ec6f0. Clean-head metadata and assigned/verified manifests bind SDK 713ec6f065182aa8aaf7ae9fb76ee2b86054a825 and fork a7b9c26637e06b41fd16c22aead7ce646e8c489a. Items host 33/33 (this test Passed), shared 52/52; Reads 15/15 and 7/7; runner 7/7; five Debug and five preview Release loop TRXs 4/4 each. Items host.trx SHA256 799f5b93262e7922396a9dc9e758e4dbb68b5de5bf24217bad08d25075061f79; verified manifest 5a400b05d2346eb77c414c9b7fe4cd9b2edcff29555d15ab67a1bb20891ddad3. Current-ETag mutation diff and TRX 2b64b2def4248bde63ab868d00471e95d90d3d740c469fdf09a25acd17d70c17 fail because no CosmosException is thrown. Binding rests on clean-head metadata/manifests/restore guards, not an independently hashed retained source snapshot. Host binary SHA256 1aea729a0b0c92678d8a6e0cbe16ce9e1f70c4bb4d7ef01ce3cb40593b2b323f; source revision environment-reported, not independently build-attested. No SDK rerun here or CI test receipt inspected.",
+        "reported_by": "SDK emulator-test session, relayed by coordinator; exact branch assertions and retained local receipts independently inspected by this map",
+        "tests": [
+          {
+            "test_id": "Microsoft.Azure.Cosmos.InMemoryEmulatorTests::Microsoft.Azure.Cosmos.InMemoryEmulatorTests.ItemTests.PatchWithStaleIfMatchReturns412",
+            "file": "Microsoft.Azure.Cosmos/tests/Microsoft.Azure.Cosmos.InMemoryEmulatorTests/ItemTests.cs",
+            "line": 220,
+            "end_line": 252,
+            "kind": "inmemory-emulator",
+            "categories": [
+              "InMemoryEmulator"
+            ],
+            "evidence_level": "V2",
+            "assertion_lines": [
+              230,
+              233,
+              236,
+              238,
+              239,
+              243,
+              244,
+              245,
+              246
+            ],
+            "assertion_summary": "Replacement changes ETag. Stale-ETag patch throws 412; subsequent read still has n=0 and the replacement ETag. Current-ETag patch returns 200, changes n to 1 and changes ETag; subsequent read persists n=1. Registered once in Items host ci-scenarios.json:16. Local E1, not CI."
+          }
+        ]
+      }
     },
     {
       "gap_id": "G-BATCH-012-2",
@@ -9561,7 +9612,7 @@
       "gap_id": "G-DIAG-001-2",
       "behavior_id": "B-DIAG-001",
       "original_severity": "low",
-      "status": "partially-covered",
+      "status": "closed-on-branch",
       "existing_tests": [
         {
           "test_id": "Microsoft.Azure.Cosmos.EmulatorTests::Microsoft.Azure.Cosmos.SDK.EmulatorTests.CosmosItemTests.CreateDropItemTest",
@@ -9580,7 +9631,7 @@
         }
       ],
       "closure_class": "inmemory",
-      "class_rationale": "The in-memory host is gateway-only and returns real HTTP responses, so it witnesses the GatewayStoreModel trace datums (GatewayStatistics, endpoint, status) on the wire path.",
+      "class_rationale": "The in-memory host is gateway-only and returns real HTTP responses, so it witnesses the GatewayStoreModel trace datums (HttpResponseStats, endpoint, status) on the wire path.",
       "required_host_capabilities": [
         "Gateway V1",
         "item create",
@@ -9596,7 +9647,7 @@
         "steps": "CreateItemAsync; JObject.Parse(response.Diagnostics.ToString()); walk 'children' to the 'Client Side Request Stats' datum.",
         "asserts": [
           "JSON parses",
-          "GatewayStatistics has 1 entry with StatusCode 201 and RequestUri host == fixture endpoint host",
+          "HttpResponseStats contains one Document-create entry with StatusCode 'Created' (201) and RequestUri host == fixture endpoint host",
           "entry ActivityId == response.ActivityId"
         ],
         "negative_control": "Point the assertion at a ReadItem 404 and expect 201; or remove gateway datum recording in GatewayStoreModel; the test fails.",
@@ -9605,8 +9656,45 @@
       "alternatives": "unit: mock HttpMessageHandler with GatewayStoreModel (already partly done by synthetic unit traces).",
       "risk_score": 2,
       "concept_refs": [],
-      "notes": "Does not pin full JSON shape; a gateway baseline file would be brittle across host versions.",
-      "rank_in_class": 4
+      "notes": "Source-backed test-plan correction, not a customer contract change: TraceWriter.TraceJsonWriter.cs:229-239 at both the map pin and 713ec6f0 emits HttpResponseStats, not GatewayStatistics; :290-293 serializes StatusCode with the enum's ToString(), hence 'Created' rather than numeric 201. The test checks one Document-create entry and one client-statistics datum, not a golden snapshot or exclusion of entries for other resource types. Retained negative control changes expected Created to OK and fails; the proposed 404/product-recording-removal alternatives were not run.",
+      "rank_in_class": null,
+      "branch_evidence": {
+        "repository": "Azure/azure-cosmos-dotnet-v3",
+        "branch": "kushagrathapar-in-memory-emulator-gap-tests",
+        "commit": "713ec6f065182aa8aaf7ae9fb76ee2b86054a825",
+        "merged": false,
+        "coverage": "full",
+        "run_evidence": "E1 inspected local receipts in session 8352f34d files/receipts-713ec6f0, copied unchanged into this map session's files/batch-713ec6f0/receipts-head-bound-713ec6f0. Clean-head metadata and assigned/verified manifests bind SDK 713ec6f065182aa8aaf7ae9fb76ee2b86054a825 and fork a7b9c26637e06b41fd16c22aead7ce646e8c489a. Items host 33/33 (this test Passed), shared 52/52; Reads 15/15 and 7/7; runner 7/7; five Debug and five preview Release loop TRXs 4/4 each. Items host.trx SHA256 799f5b93262e7922396a9dc9e758e4dbb68b5de5bf24217bad08d25075061f79; verified manifest 5a400b05d2346eb77c414c9b7fe4cd9b2edcff29555d15ab67a1bb20891ddad3. Wrong-status expectation mutation diff and TRX baa114debd5dd9b8cbdd5e38f4323d6d84b33b24ed8e147a02cd2b8c321ef82b fail expected OK, actual Created. Binding rests on clean-head metadata/manifests/restore guards, not an independently hashed retained source snapshot. Host binary SHA256 1aea729a0b0c92678d8a6e0cbe16ce9e1f70c4bb4d7ef01ce3cb40593b2b323f; source revision environment-reported, not independently build-attested. No SDK rerun here or CI test receipt inspected.",
+        "reported_by": "SDK emulator-test session, relayed by coordinator; exact branch assertions, product JSON writer and retained local receipts independently inspected by this map",
+        "tests": [
+          {
+            "test_id": "Microsoft.Azure.Cosmos.InMemoryEmulatorTests::Microsoft.Azure.Cosmos.InMemoryEmulatorTests.DiagnosticsTests.GatewayCreateDiagnosticsJsonContainsGatewayStatistics",
+            "file": "Microsoft.Azure.Cosmos/tests/Microsoft.Azure.Cosmos.InMemoryEmulatorTests/DiagnosticsTests.cs",
+            "line": 42,
+            "end_line": 75,
+            "kind": "inmemory-emulator",
+            "categories": [
+              "InMemoryEmulator"
+            ],
+            "evidence_level": "V2",
+            "assertion_lines": [
+              49,
+              50,
+              54,
+              59,
+              62,
+              64,
+              65,
+              67,
+              68,
+              72,
+              73,
+              74
+            ],
+            "assertion_summary": "Successful 201 create has a nonempty activity ID. Diagnostics parses as JObject; one Client Side Request Stats datum has HttpResponseStats with one Document entry, StatusCode 'Created', POST, fixture Authority including port and the response ActivityId. Actual observed POST also has status 201 and matching authority/activity ID. Other-resource entries/full JSON shape are not constrained. Registered once in Items host ci-scenarios.json:31. Local E1, not CI."
+          }
+        ]
+      }
     },
     {
       "gap_id": "G-DIAG-002-1",
@@ -9643,8 +9731,8 @@
           "assertion_summary": "Asserts trace.Summary.RegionsContacted.Count == 1 on Direct emulator point ops (plus status summary). Count only."
         }
       ],
-      "closure_class": "inmemory",
-      "class_rationale": "A real cross-region retry is produced by the host's multi-region account with paused replication (session read lag), as ReplicationRoutingTests already do; gateway mode is also what this gap needs.",
+      "closure_class": "real-emulator-or-live",
+      "class_rationale": "A real cross-region retry is reachable, but fork a7b9c266 advertises default and regional endpoints on the same loopback host. LocationCache compares Host only and drops these endpoints from single-write Gateway region diagnostics. Requires a faithful host topology or real emulator/live account; do not weaken the two-region diagnostic assertion.",
       "required_host_capabilities": [
         "multiple regions",
         "per-region replication pause/resume",
@@ -9670,8 +9758,12 @@
       "alternatives": "unit: mocked GlobalEndpointManager with forced 404/1002 (already partly covered by ContactedRegionsTests synthetic traces).",
       "risk_score": 4,
       "concept_refs": [],
-      "notes": "Verify the .NET SDK retries a 404/1002 session read to another region in Gateway mode on this host (ReplicationRoutingTests.ExplicitSessionTokenRecoversFromReplicaLagAndResume exercises session lag recovery).",
-      "rank_in_class": 2
+      "notes": "The proposed test is held outside SDK 713ec6f0 (receipts-713ec6f0/G-DIAG-002-1-held.diff), not committed or registered. Read receipts contain three different-port http://127.0.0.1 endpoints. Exact SDK LocationCache.cs:213-232 compares UriComponents.Host with the default endpoint and returns null for a matching single-write endpoint, explaining the reported empty contacted-region set despite regional retries. A fork fix is reported in progress; none inspected or assumed fixed. This is an emulator-fidelity blocker, not a suspected SDK product bug.",
+      "rank_in_class": null,
+      "emulator_limitations": [
+        "EMU-REGIONAL-DIAGNOSTICS-LOOPBACK-HOST"
+      ],
+      "blocked_by": "Fork a7b9c266 does not give regional endpoints distinct hosts for LocationCache.TryGetLocationForGatewayDiagnostics. Preserve both-region names/endpoints and exact-once membership acceptance criteria; re-pin a corrected host and inspect passing evidence before routing back to in-memory."
     },
     {
       "gap_id": "G-DIAG-003-1",
@@ -9827,7 +9919,7 @@
       "gap_id": "G-DIAG-005-1",
       "behavior_id": "B-DIAG-005",
       "original_severity": "low",
-      "status": "partially-covered",
+      "status": "closed-on-branch",
       "existing_tests": [
         {
           "test_id": "Microsoft.Azure.Cosmos.Tests::Microsoft.Azure.Cosmos.CosmosExceptionTests.EnsureCorrectStatusCode",
@@ -9867,11 +9959,11 @@
       "suspected_product_bug": false,
       "behavior_to_assert": "With retries disabled, a throttled create throws CosmosException with StatusCode 429, SubStatusCode 3200, RetryAfter > 0 (mapped from x-ms-retry-after-ms), non-empty ActivityId, RequestCharge >= 0, and ToString() containing the diagnostics.",
       "proposed_test": {
-        "project": "Microsoft.Azure.Cosmos.Tests",
-        "class": "ItemTests",
-        "method": "ThrottledCreateExceptionCarriesRetryAfterAndDiagnostics",
+        "project": "Microsoft.Azure.Cosmos.InMemoryEmulatorTests",
+        "class": "ThrottlingRetryTests",
+        "method": "RateLimitedExceptionCarriesDiagnosticFields",
         "setup": "EmulatorControlFixture account with throttling enabled, container throughput 400 / 1 partition; client MaxRetryAttemptsOnRateLimitedRequests = 0.",
-        "steps": "Issue concurrent large CreateItemAsync calls until one throws CosmosException.",
+        "steps": "Issue creates in a bounded MaxWrites loop until one throws CosmosException; retries remain disabled.",
         "asserts": [
           "ex.StatusCode == 429 && ex.SubStatusCode == 3200",
           "ex.RetryAfter > TimeSpan.Zero",
@@ -9879,15 +9971,50 @@
           "ex.Diagnostics != null && ex.ToString().Contains(ex.Diagnostics.ToString())"
         ],
         "negative_control": "Set throttling off on the account; no exception is thrown and the test fails on the expected-throw assert.",
-        "ci_manifest_group": null
+        "ci_manifest_group": "Items"
       },
       "alternatives": "unit: mocked 429 ResponseMessage (VerifyNullHeaderLogic-style), but that does not exercise the pipeline mapping.",
       "risk_score": 3,
       "concept_refs": [
         "cosmosdb-design-docs:src/content/docs/17-status-codes-and-sdk-retries.mdx#429-evaluate-the-wait-budget"
       ],
-      "notes": "Throttling trigger needs enough load to exceed the per-partition RU budget; keep payload size and loop bounded.",
-      "rank_in_class": 3
+      "notes": "713ec6f0 uses a bounded create loop, retries disabled, and witnesses an actual 429 exchange rather than synthesizing an exception. RequestCharge is asserted nonnegative, not positive. The retained wrong-exchange mutation correlates the exception to the first successful POST instead of the rejected POST and fails ActivityId equality. The original proposed throttling-off control was not run.",
+      "rank_in_class": null,
+      "branch_evidence": {
+        "repository": "Azure/azure-cosmos-dotnet-v3",
+        "branch": "kushagrathapar-in-memory-emulator-gap-tests",
+        "commit": "713ec6f065182aa8aaf7ae9fb76ee2b86054a825",
+        "merged": false,
+        "coverage": "full",
+        "run_evidence": "E1 inspected local receipts in session 8352f34d files/receipts-713ec6f0, copied unchanged into this map session's files/batch-713ec6f0/receipts-head-bound-713ec6f0. Clean-head metadata and assigned/verified manifests bind SDK 713ec6f065182aa8aaf7ae9fb76ee2b86054a825 and fork a7b9c26637e06b41fd16c22aead7ce646e8c489a. Items host 33/33 (this test Passed), shared 52/52; Reads 15/15 and 7/7; runner 7/7; five Debug and five preview Release loop TRXs 4/4 each. Items host.trx SHA256 799f5b93262e7922396a9dc9e758e4dbb68b5de5bf24217bad08d25075061f79; verified manifest 5a400b05d2346eb77c414c9b7fe4cd9b2edcff29555d15ab67a1bb20891ddad3. Wrong-exchange mutation diff and TRX cfe59def1fa253f48382d9b1fbbfb7542b171ba9cb8ae4c41bdb8f134685f541 fail the activity-ID equality assertion. Binding rests on clean-head metadata/manifests/restore guards, not an independently hashed retained source snapshot. Host binary SHA256 1aea729a0b0c92678d8a6e0cbe16ce9e1f70c4bb4d7ef01ce3cb40593b2b323f; source revision environment-reported, not independently build-attested. No SDK rerun here or CI test receipt inspected.",
+        "reported_by": "SDK emulator-test session, relayed by coordinator; exact branch assertions and retained local receipts independently inspected by this map",
+        "tests": [
+          {
+            "test_id": "Microsoft.Azure.Cosmos.InMemoryEmulatorTests::Microsoft.Azure.Cosmos.InMemoryEmulatorTests.ThrottlingRetryTests.RateLimitedExceptionCarriesDiagnosticFields",
+            "file": "Microsoft.Azure.Cosmos/tests/Microsoft.Azure.Cosmos.InMemoryEmulatorTests/ThrottlingRetryTests.cs",
+            "line": 82,
+            "end_line": 119,
+            "kind": "inmemory-emulator",
+            "categories": [
+              "InMemoryEmulator"
+            ],
+            "evidence_level": "V2",
+            "assertion_lines": [
+              103,
+              104,
+              105,
+              106,
+              107,
+              108,
+              111,
+              113,
+              115,
+              116
+            ],
+            "assertion_summary": "Bounded writes with retry attempts zero produce a real CosmosException: 429, substatus 3200, RetryAfter >0, RequestCharge >=0 and nonempty ActivityId equal to the observed rejected POST's response header. Diagnostics is nonnull/nonempty and occurs in exception.ToString(). Registered once in Items host ci-scenarios.json:28. Local E1, not CI."
+          }
+        ]
+      }
     },
     {
       "gap_id": "G-DIAG-006-1",
@@ -10620,6 +10747,15 @@
       "impact": "The real Gateway retries 1007 internally with a partition key range refresh, so Gateway-mode clients normally never see it. On the host, the .NET change feed iterator receives 410/1007 and ends the feed (see G-CF-002-3), so split-phase drains are not faithful to Gateway mode.",
       "unblock": "Retry 1007 inside the host's gateway layer with a pkranges refresh, as the service Gateway does, then re-pin the host.",
       "source": "Reported by the emulator-test session at branch head 327a3c7e (host 74ce3c84); Gateway behavior per cosmosdb-design-docs:src/content/docs/02-gateway-layer.mdx#410-gone-handling-in-the-gateway (taxonomy ~141, flowchart ~167, retry table ~193). Not run here."
+    },
+    {
+      "id": "EMU-REGIONAL-DIAGNOSTICS-LOOPBACK-HOST",
+      "host_commit": "a7b9c26637e06b41fd16c22aead7ce646e8c489a",
+      "kind": "fidelity",
+      "description": "Default and regional endpoints share 127.0.0.1, with different ports. LocationCache.TryGetLocationForGatewayDiagnostics compares only Host with the default endpoint and returns no region for a matching single-write endpoint.",
+      "impact": "G-DIAG-002-1 cannot faithfully assert both contacted regions for the single-write West-to-East session retry: the reported contacted-region set is empty even though regional wire requests occur. Port differences do not avoid the host-only comparison. This is a host-topology fidelity issue, not a suspected SDK bug.",
+      "unblock": "Give regional endpoints distinct resolvable hostnames, re-pin the corrected host and inspect passing two-region diagnostics assertions. A fix is reported in progress; none verified. Keep G-DIAG-002-1 in (c) until then.",
+      "source": "Exact SDK 713ec6f0 LocationCache.cs:213-232 independently read. Session 8352f34d receipts-713ec6f0/run_ci-Reads/host.trx contains three different-port http://127.0.0.1 endpoints. The empty-region result is reported by the test author; G-DIAG-002-1-held.diff is uncommitted at SDK 713ec6f0 and has no passing receipt inspected here."
     }
   ],
   "observations": [

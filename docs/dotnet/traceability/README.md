@@ -213,7 +213,7 @@ assert. Each open gap gets the cheapest closure class that can fully close it:
 
 | Class | Meaning | Open gaps |
 |---|---|---|
-| (a) `inmemory` | Test in `Microsoft.Azure.Cosmos.InMemoryEmulatorTests` using only host capabilities at the pin (Gateway mode, split/merge, multi-region, replication pause/resume, throttling, consistency) | 4 (3 partially covered) |
+| (a) `inmemory` | Test in `Microsoft.Azure.Cosmos.InMemoryEmulatorTests` using only host capabilities at the pin (Gateway mode, split/merge, multi-region, replication pause/resume, throttling, consistency) | 0 |
 | (b) `unit` | Unit test with mocks or fakes in `Microsoft.Azure.Cosmos.Tests` | 86 (58 partially covered) |
 | (c) `real-emulator-or-live` | Windows emulator, Direct mode, live or multi-region account; also gaps the in-memory host cannot reach yet | 13 (9 partially covered) |
 | (d) `product-decision` | Expected behavior undecided, or a suspected product bug | 13 (3 suspected bugs) |
@@ -223,8 +223,8 @@ GAP-REGION-001-a (`LocationCacheTests.VerifyRegionExcludedTest`, single-master
 write rows) and G-CF-007E-1
 (`ChangeFeedIteratorCore_OnRetriableCosmosException_HasMoreResults`).
 
-27 more gaps are `closed-on-branch` (see below), so
-2 + 27 + 4 + 86 + 13 + 13 = 145.
+31 more gaps are `closed-on-branch` (see below), so
+2 + 31 + 0 + 86 + 13 + 13 = 145.
 
 `inmemory` and `unit` gaps that still need work carry `rank_in_class` (risk
 score, then severity, then id) across all lanes. The extension re-ranked the
@@ -271,10 +271,10 @@ closure claim never overrides that re-read):
   child requests resuming the parent checkpoint. Zero replay is asserted only
   after a confirmed checkpoint, not as an exactly-once contract.
   `ExpiredLeaseIsTakenOverBySecondInstance` has V2 **single-lease** evidence
-  for G-CF-008L-1, which remains **partially covered** in class (c):
+  for G-CF-008L-1, which stayed **partially covered** in class (c) at that revision:
   long-expiration control retains A; short-expiration B takes ownership within
   10s and receives all 20 new IDs. It does not exercise the recorded
-  two-range/all-leases scenario, which remains open.
+  two-range/all-leases scenario, which remained open until `713ec6f0` below.
   Both methods are listed once in the branch's Items host CI manifest.
 - **Inspected head-bound local receipts, not CI:** Items host TRX passed 27/27, including
   both processor methods; Items shared passed 52/52, Reads host 15/15 and
@@ -352,6 +352,41 @@ closure claim never overrides that re-read):
   [Items](https://github.com/Azure/azure-cosmos-dotnet-v3/runs/143875970974)
   and [Reads](https://github.com/Azure/azure-cosmos-dotnet-v3/runs/143875977825)
   checks were in progress; no completed passing CI receipt is recorded.
+- Emulator-test branch `713ec6f065182aa8aaf7ae9fb76ee2b86054a825`
+  (same unmerged SDK PR, fork `a7b9c266`) closes four more gaps **on branch
+  only**: G-CF-008L-1, G-BATCH-012-1, G-DIAG-001-2 and G-DIAG-005-1.
+  The new lease test checks both split-child lease IDs, all owners A before
+  expiration and B after takeover in under 15s, union delivery of all 20 new
+  IDs and at least one delivery by B. It does not claim B-exclusive or
+  exactly-once delivery. This completes the previously missing multi-range
+  scenario, not a relaxation to the earlier single-lease test.
+  Two test-plan corrections are grounded in production source at that revision:
+  `EqualPartitionsBalancingStrategy.cs:37-90,110-169` can steal an unexpired
+  lease when below target. A therefore uses a ten-minute acquire interval to
+  avoid stealing back; the B-expiration-60s negative control must fail
+  **all-B ownership**, not demand zero theft. The original owner/delivery
+  assertions remain. `TraceWriter.TraceJsonWriter.cs:229-239,290-293` emits
+  `HttpResponseStats` under `Client Side Request Stats`, with enum string
+  `Created` for 201, not a `GatewayStatistics` JSON field. The create test
+  checks one Document-create entry, endpoint authority and response/wire
+  activity-ID correlation, not an entire golden JSON shape. The patch test
+  proves stale-ETag 412/no mutation followed by current-ETag 200/new ETag.
+  The throttling test proves actual 429/3200, positive retry delay,
+  nonnegative charge and correlated activity ID/diagnostics.
+  Inspected head-bound local receipts passed Items host 33/33/shared 52/52,
+  Reads host 15/15/shared 7/7, runner self-check 7/7 and ten focused loops
+  (five Debug, five preview Release), each 4/4. Four retained controls fail
+  as intended: unexpired B cannot own every lease; a current-ETag patch does
+  not throw; expected `OK` differs from serialized `Created`; the first POST's
+  activity ID differs from the rejected POST's. These are the controls
+  actually run, not all alternatives in the proposed tests. Clean-head
+  metadata, revision-bound manifests, scripts, diffs and TRXs were inspected
+  and copied unchanged. Binding relies on recorded HEAD/manifests/restore
+  guards, not an independently hashed retained source snapshot or attested
+  emulator build. Evidence remains E1; no CI test receipt inspected.
+  G-DIAG-002-1 instead moves to (c) for the loopback-host fidelity blocker
+  below. No currently ranked in-memory gaps remain; this is not full SDK
+  coverage or proof that all remaining gaps are impossible on a future host.
 - Unit branch `kushagrathapar-dotnet-unit-gap-tests` at
   `4540869a9a1b2c4806ab8064ab0baf79a3bc6e2a`: full coverage for 16 gaps
   (G-DIRECT-001-1, G-DIRECT-005-1, G-DIRECT-011-1, G-QUERY-003-1,
@@ -385,17 +420,18 @@ recheck each gap's status.
 
 ### In-memory emulator limitations
 
-`emulator_limitations` records host gaps (host commit 13b9707) that gaps
-reference by id; `validate.py` rejects an `inmemory` gap that references one.
+`emulator_limitations` records host gaps at the original pin `13b9707` and
+later fork-fidelity findings, referenced by id; `validate.py` rejects an
+`inmemory` gap that references one.
 
 - EMU-RID-METADATA-404: RID-addressed collection and pkranges reads return
   404 at the original host pin, so change feed fails with "Stale cache for rid"
   and session tokens are never sent. This initially blocked nine gaps:
   G-CF-001-2, G-CF-002-1,
   G-CF-002-2, G-CF-007-1, G-CF-007-2, G-CF-008-1, G-CF-008L-1, G-CF-011-1,
-  B-SESSION-005-G1. Seven are now closed on an SDK branch with passing evidence
-  against the fork; the original host pin remains affected. G-CF-002-2 and
-  G-CF-008L-1 remain open.
+  B-SESSION-005-G1. Eight are now closed on an SDK branch with passing evidence
+  against the fork; the original host pin remains affected. G-CF-002-2
+  remains open.
 - EMU-NO-FAILOVER: no region-offline or failover routes (GAP-REGION-002-a,
   GAP-RETRY-002-a, GAP-RETRY-004-a stay unit).
 - EMU-GATEWAY-ONLY: no Direct endpoint (GAP-016-a, GAP-RETRY-002-b,
@@ -403,6 +439,17 @@ reference by id; `validate.py` rejects an `inmemory` gap that references one.
 - EMU-SM-SESSION-REGION-ID (fidelity): single-write session tokens carry the
   serving region's id, so merging East and West tokens throws in
   `VectorSessionToken.Merge`.
+- EMU-REGIONAL-DIAGNOSTICS-LOOPBACK-HOST (fidelity, fork `a7b9c266`):
+  default/regional endpoints share `127.0.0.1` with different ports.
+  At SDK `713ec6f0`, `LocationCache.TryGetLocationForGatewayDiagnostics`
+  (`LocationCache.cs:213-232`) compares only `UriComponents.Host` with the
+  default endpoint and returns no region for a matching single-write endpoint.
+  Read receipts contain three different-port loopback endpoints; the test
+  author reports an empty region set despite regional wire retries.
+  G-DIAG-002-1 therefore moves to (c), unchanged acceptance criteria.
+  Its test is held outside the SDK commit; no passing receipt is recorded.
+  A distinct-regional-hostname fix is in progress, not verified or assumed
+  fixed. This is not a suspected SDK product bug.
 
 Host fixes on the emulator fork (kushagraThapar/azure-sdk-for-rust, branch
 `kushagrathapar-emulator-rid-metadata`, unmerged, read via `gh` and not run)
@@ -414,8 +461,8 @@ own; gaps close only on passing .NET test evidence.
   `x-ms-item-count`; tagged on the 8 change feed gaps).
 - a7b9c266: EMU-EMPTY-QUERY-ENGINE-CONFIG (the account read returned
   `queryEngineConfiguration: "{}"`, so every SQL query failed in the .NET SDK).
-  G-CF-011-1 is closed on the SDK branch using this fork. G-CF-008L-1 retains
-  a multi-range gap; G-DIAG-011-1 and G-QUERY-011-1 still await test evidence.
+  G-CF-011-1 and G-CF-008L-1 are closed on the SDK branch using this fork;
+  G-DIAG-011-1 and G-QUERY-011-1 still await test evidence.
   G-QUERY-011-1 is also blocked by EMU-QUERY-OFFSET-CONTINUATION.
 - Still open: EMU-SPLIT-1007-SURFACED (fidelity, host 74ce3c84). During a
   manual split the host returns 410/1007 to Gateway-mode clients, while the

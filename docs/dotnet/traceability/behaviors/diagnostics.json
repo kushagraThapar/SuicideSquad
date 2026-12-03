@@ -201,7 +201,7 @@
           "gap_id": "G-DIAG-001-2",
           "severity": "low",
           "summary": "No gateway-mode E2E trace baseline: the E2E baseline class pins Direct mode, so gateway trace shape (GatewayStoreModel datums) is pinned only via unit synthetic traces.",
-          "suggested_test": "In-memory (gateway) test asserting ToString JSON parses and contains 'Client Side Request Stats' with a GatewayStatistics entry carrying the host endpoint and status 201."
+          "suggested_test": "In-memory (gateway) test asserting ToString JSON parses and contains 'Client Side Request Stats' with an HttpResponseStats Document-create entry carrying the host endpoint, StatusCode 'Created' (201) and the response ActivityId."
         }
       ],
       "peer_sdk_refs": []
