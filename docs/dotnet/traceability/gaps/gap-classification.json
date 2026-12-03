@@ -5233,7 +5233,7 @@
       "risk_score": 2,
       "suspected_product_bug": false,
       "class_rationale": "Pure env parsing with a resettable cache.",
-      "behavior_to_assert": "AZURE_COSMOS_MAX_OPERATIONS_IN_BATCH_REQUEST '0', '-1', '51' -> ArgumentException mentioning 'between 1 and 50'; '1' -> 1; '10' -> 10; unset -> 50.",
+      "behavior_to_assert": "AZURE_COSMOS_MAX_OPERATIONS_IN_BATCH_REQUEST '0', '-1', '101' -> ArgumentException mentioning 'between 1 and 100'; '1' -> 1; '10' -> 10; '51' -> 51; '100' -> 100; unset or empty -> 100.",
       "existing_tests": [
         {
           "test_id": "Microsoft.Azure.Cosmos.Tests::Microsoft.Azure.Cosmos.Tests.ConfigurationManagerTests.GetMaxOperationsInDirectModeBatchRequest_WhenEnvironmentValueChanges_Retries",
@@ -5247,7 +5247,7 @@
             23,
             27
           ],
-          "assertion_summary": "Non-integer 'invalid' throws and '50' returns 50; range checks (0, negative, 51) and a non-default accepted value are untested."
+          "assertion_summary": "Non-integer 'invalid' throws and '50' returns 50, an in-range non-default sample. Invalid range values (0, negative, 101), inclusive endpoints (1, 100) and unset/empty default 100 are untested."
         }
       ],
       "proposed_test": {
@@ -5258,14 +5258,15 @@
         "steps": "Set env, reset cache, call GetMaxOperationsInDirectModeBatchRequest.",
         "asserts": [
           "out-of-range rows throw ArgumentException with range text",
-          "in-range rows return parsed value"
+          "in-range rows return parsed value, including 1, 51 and 100",
+          "unset and empty return 100"
         ],
         "negative_control": "Change '<= 0' to '< 0'; the '0' row fails.",
         "ci_manifest_group": null
       },
       "required_host_capabilities": [],
       "concept_refs": [],
-      "notes": "File name is ConfigurationManagerBatchTests.cs but class is ConfigurationManagerTests."
+      "notes": "File name is ConfigurationManagerBatchTests.cs but class is ConfigurationManagerTests. Corrected the stale 50 ceiling/default after independently reading SDK pin 417ca338: Microsoft.Azure.Cosmos/Direct/src/ServiceModel/Constants/Constants.cs:24-25 defines 100; src/Util/ConfigurationManager.cs:249-271 returns that constant when unset/empty and validates 1..100. src/Batch/BatchAsyncContainerExecutorCache.cs:36-40 passes the option to bulk execution. The existing test's 50 is a sample, not a default or boundary; no closure or risk/rank change is inferred from this correction. Microsoft Learn https://learn.microsoft.com/azure/cosmos-db/concepts-limits#per-request-limits separately corroborates the service's 100-operation transactional-batch quota, not the SDK option/default by itself. Triage: SuicideSquad d061da98, docs/dotnet/traceability/product-decision-gap-triage.md section G-OPTIONS-009-03. Canonical concept docs at 22484103 contain no operation-count limit; implementation-specific bounds are grounded in the inspected .NET source. Await the options session's test before closing."
     },
     {
       "gap_id": "GAP-RETRY-001-b",

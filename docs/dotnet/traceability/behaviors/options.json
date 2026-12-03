@@ -1822,11 +1822,13 @@
         "core.client-options",
         "core.direct-transport"
       ],
-      "statement": "DocumentClient passes ConnectionPolicy.EnableBarrierEarlyYieldOn429 AND AZURE_COSMOS barrier env flag (default true) to the store layer, so the env var can only turn the feature off; EnableAdvancedReplicaSelectionForTcp when set wins over the replica-validation env var (default true); AZURE_COSMOS_MAX_OPERATIONS_IN_BATCH_REQUEST must parse to 1..50 else ArgumentException, empty -> 50, cached with PublicationOnly so a failed read is retried; EnablePartitionLevelCircuitBreaker defaults from AZURE_COSMOS_CIRCUIT_BREAKER_ENABLED at options construction.",
+      "statement": "DocumentClient passes ConnectionPolicy.EnableBarrierEarlyYieldOn429 AND AZURE_COSMOS barrier env flag (default true) to the store layer, so the env var can only turn the feature off; EnableAdvancedReplicaSelectionForTcp when set wins over the replica-validation env var (default true); AZURE_COSMOS_MAX_OPERATIONS_IN_BATCH_REQUEST controls the bulk batch operation count and must parse to 1..100 else ArgumentException, unset or empty -> 100, cached with PublicationOnly so a failed read is retried; EnablePartitionLevelCircuitBreaker defaults from AZURE_COSMOS_CIRCUIT_BREAKER_ENABLED at options construction.",
       "authority": "SDK source ConfigurationManager / DocumentClient at pin.",
       "source_refs": [
         "Microsoft.Azure.Cosmos/src/DocumentClient.cs:7009-7010",
         "Microsoft.Azure.Cosmos/src/Util/ConfigurationManager.cs:231-271",
+        "Microsoft.Azure.Cosmos/Direct/src/ServiceModel/Constants/Constants.cs:24-25",
+        "Microsoft.Azure.Cosmos/src/Batch/BatchAsyncContainerExecutorCache.cs:36-40",
         "Microsoft.Azure.Cosmos/src/Util/ConfigurationManager.cs:302-314",
         "Microsoft.Azure.Cosmos/src/Util/ConfigurationManager.cs:668-674",
         "Microsoft.Azure.Cosmos/src/CosmosClientOptions.cs:1065"
@@ -1980,7 +1982,7 @@
             23,
             27
           ],
-          "assertion_summary": "Non-integer env value throws ArgumentException; after change to 50 the cached value is recomputed. 50 equals the default and range bounds (0, 51) are not tested.",
+          "assertion_summary": "Non-integer env value throws ArgumentException; after change to 50 the cached value is recomputed. 50 is an in-range non-default sample, not the ceiling. Invalid range values (0, negative, 101), inclusive endpoints (1, 100) and unset/empty default 100 are not asserted.",
           "ci_jobs": [
             {
               "job_id": "pr.unit",
@@ -2026,8 +2028,8 @@
         {
           "gap_id": "G-OPTIONS-009-03",
           "severity": "low",
-          "summary": "MaxOperationsInDirectModeBatchRequest range validation (0, negative, >50) and a non-default accepted value (e.g. 10) are not tested.",
-          "suggested_test": "DataRows for '0','51' -> ArgumentException and '10' -> 10."
+          "summary": "MaxOperationsInDirectModeBatchRequest invalid range values (0, negative, >100), inclusive endpoints (1, 100) and unset/empty default 100 are not tested; existing 50 is an accepted non-default sample.",
+          "suggested_test": "DataRows for '0','-1','101' -> ArgumentException; '1','10','51','100' -> parsed value; unset or empty -> 100."
         }
       ]
     }
