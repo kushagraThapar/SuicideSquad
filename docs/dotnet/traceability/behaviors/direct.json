@@ -1,0 +1,3630 @@
+{
+  "schema_version": "0.1.0",
+  "kind": "dotnet-traceability-behaviors",
+  "sdk_commit": "417ca338e09e7174c3f4d1a701ff2932d65aa844",
+  "lane": "direct",
+  "title": "Direct mode transport and replica consistency",
+  "scope": "Direct (TCP RNTBD) transport exception classification, connection health, channel lifecycle and server-close listener; replica selection/health, address cache refresh and replica validation; QuorumReader quorum reads and read barriers; ConsistencyWriter write barriers; GoneAndRetryWithRequestRetryPolicy. Source at Microsoft.Azure.Cosmos/Direct/src exists at the pin and is compiled into the SDK via ProjectReference for OSS builds (internal ProjectRef=True builds use the original closed Direct project; migration ongoing).",
+  "not_covered": [
+    "Session token capture/merge/apply including Direct-only paths (session lane: B-SESSION-003/004/007/009/010)",
+    "Client-level retry policies, cross-region failover, 429 throttling retry and 408/21013 classification (retry-availability lane: B-RETRY-*, B-005)",
+    "Gateway 2.0 / thin-client RNTBD over HTTP/2 transport",
+    "TLS certificate validation, RNTBD frame encoding/partial-I/O byte-level parsing and context negotiation details (not analyzed in this pass)",
+    "FaultInjection Direct-mode rule tests (FaultInjectionDirectModeTests are not selected by any PR CI job at the pin)",
+    "GoneAndRetryWithRetryPolicy (non-Request variant): no production caller and no tests at the pin"
+  ],
+  "behaviors": [
+    {
+      "behavior_id": "B-DIRECT-001",
+      "title": "RNTBD TransportException is classified by idempotency: reads and unsent writes -> 410, sent+timed-out writes -> 408, other sent-write failures -> 503",
+      "lane_ids": [
+        "F-13"
+      ],
+      "component_ids": [
+        "core.direct-transport"
+      ],
+      "source_refs": [
+        "Microsoft.Azure.Cosmos/Direct/src/Transport/Rntbd/TransportClient.cs:155-235",
+        "Microsoft.Azure.Cosmos/Direct/src/Transport/TransportExceptions.cs:39-160",
+        "Microsoft.Azure.Cosmos/Direct/src/Transport/TransportException.cs:124-150"
+      ],
+      "statement": "When the RNTBD stack throws a TransportException, TransportClient maps it to a DocumentClientException: read-only requests and writes whose payload was not sent become GoneException (substatus TransportGenerated410, or DnsResolutionFailed-derived) so GoneAndRetry may retry them; a sent write that timed out becomes RequestTimeoutException (408, not retried as 410 because it may have been applied); any other sent-write failure becomes ServiceUnavailable 503 Channel_Closed.",
+      "cells": {
+        "transport": "direct (TCP RNTBD)",
+        "operation": "read vs write; userRequestSent true/false; timeout vs non-timeout error codes"
+      },
+      "authority": "SDK source at pin 417ca338 is current behavior, not a contract. Direct source lives at Microsoft.Azure.Cosmos/Direct/src (Microsoft.Azure.Cosmos.Direct.csproj, IsPackable=false) and is compiled into the SDK via ProjectReference (Microsoft.Azure.Cosmos.csproj:123-125, packed by IncludeDirectProjectOutput 210-224) for OSS builds; with ProjectRef=True the csproj errors (Direct csproj:67-69) and internal builds use the original closed Direct project, so the migration is ongoing and shipped bits may come from a different source of truth. Concept doc 06 'failure and retry boundaries' describes the same idempotency split.",
+      "cosmos_concept_refs": [
+        "cosmosdb-design-docs:src/content/docs/06-transport-layer-rntbd.mdx#failure-and-retry-boundaries",
+        "cosmosdb-design-docs:src/content/docs/17-status-codes-and-sdk-retries.mdx#410-identify-the-policy-layer"
+      ],
+      "interacts_with": [
+        "B-DIRECT-011",
+        "B-RETRY-002"
+      ],
+      "tests": [
+        {
+          "test_id": "Microsoft.Azure.Cosmos.Tests::Microsoft.Azure.Documents.TrasnportClientTests.TransportExceptionsContainsSubStatus",
+          "file": "Microsoft.Azure.Cosmos/tests/Microsoft.Azure.Cosmos.Tests/Direct/Transport/TransportClientTests.cs",
+          "line": 46,
+          "end_line": 109,
+          "kind": "unit",
+          "categories": [],
+          "evidence_level": "V2",
+          "assertion_lines": [
+            72,
+            78,
+            79,
+            81,
+            86,
+            87,
+            103,
+            107,
+            108
+          ],
+          "assertion_summary": "Mock IConnection throws TransportException(ConnectFailed, userRequestSent=true); asserts a Create maps to 503 Channel_Closed, a Read maps to 410 TransportGenerated410, and a server 503 passes through as ServerGenerated503. Does NOT cover a write whose request was not sent (->410) or a sent write that timed out (->408).",
+          "ci_jobs": [
+            {
+              "job_id": "pr.unit",
+              "selection": "declared-filter-match",
+              "compiled": "yes",
+              "advisory": false,
+              "execution": "unknown",
+              "required": "unknown"
+            },
+            {
+              "job_id": "pr.unit.coverage",
+              "selection": "declared-filter-match",
+              "compiled": "yes",
+              "advisory": false,
+              "execution": "unknown",
+              "required": "unknown"
+            },
+            {
+              "job_id": "pr.preview.unit",
+              "selection": "declared-filter-match",
+              "compiled": "yes",
+              "advisory": false,
+              "execution": "unknown",
+              "required": "unknown"
+            }
+          ],
+          "transport": "mock",
+          "covers_cells": [
+            "read->410/TransportGenerated410",
+            "write sent non-timeout->503/Channel_Closed"
+          ]
+        },
+        {
+          "test_id": "Microsoft.Azure.Cosmos.Tests::Microsoft.Azure.Cosmos.Direct.Test.DnsResolutionFailureIntegrationTests.Connection_OpenSocketAsync_WithInvalidHostName_ThrowsTransportException",
+          "file": "Microsoft.Azure.Cosmos/tests/Microsoft.Azure.Cosmos.Tests/Direct/Transport/DnsResolutionFailureIntegrationTests.cs",
+          "line": 18,
+          "end_line": 63,
+          "kind": "unit",
+          "categories": [
+            "Integration"
+          ],
+          "evidence_level": "V2",
+          "assertion_lines": [
+            52,
+            55,
+            56
+          ],
+          "assertion_summary": "Real Connection.OpenAsync against an unresolvable host; asserts TransportException with ErrorCode DnsResolutionFailed and an inner SocketException. Does not assert the 410/substatus the TransportClient then produces.",
+          "ci_jobs": [
+            {
+              "job_id": "pr.unit",
+              "selection": "declared-filter-match",
+              "compiled": "yes",
+              "advisory": false,
+              "execution": "unknown",
+              "required": "unknown"
+            },
+            {
+              "job_id": "pr.unit.coverage",
+              "selection": "declared-filter-match",
+              "compiled": "yes",
+              "advisory": false,
+              "execution": "unknown",
+              "required": "unknown"
+            },
+            {
+              "job_id": "pr.preview.unit",
+              "selection": "declared-filter-match",
+              "compiled": "yes",
+              "advisory": false,
+              "execution": "unknown",
+              "required": "unknown"
+            }
+          ],
+          "transport": "direct",
+          "covers_cells": [
+            "DNS failure classification"
+          ]
+        },
+        {
+          "test_id": "Microsoft.Azure.Cosmos.Tests::Microsoft.Azure.Documents.DirectStoreReaderTests.StoreReaderGoneExceptionHasSubStatusCodeAsync",
+          "file": "Microsoft.Azure.Cosmos/tests/Microsoft.Azure.Cosmos.Tests/Direct/Store/DirectStoreReaderTests.cs",
+          "line": 66,
+          "end_line": 129,
+          "kind": "unit",
+          "categories": [],
+          "evidence_level": "V1",
+          "assertion_lines": [
+            125,
+            127,
+            128
+          ],
+          "assertion_summary": "Mock TransportClient throws the transport-generated GoneException; asserts the exception surfacing from StoreReader is a GoneException carrying TransportGenerated410. Exercises StoreReader propagation, not the TransportClient classification itself.",
+          "ci_jobs": [
+            {
+              "job_id": "pr.unit",
+              "selection": "declared-filter-match",
+              "compiled": "yes",
+              "advisory": false,
+              "execution": "unknown",
+              "required": "unknown"
+            },
+            {
+              "job_id": "pr.unit.coverage",
+              "selection": "declared-filter-match",
+              "compiled": "yes",
+              "advisory": false,
+              "execution": "unknown",
+              "required": "unknown"
+            },
+            {
+              "job_id": "pr.preview.unit",
+              "selection": "declared-filter-match",
+              "compiled": "yes",
+              "advisory": false,
+              "execution": "unknown",
+              "required": "unknown"
+            }
+          ],
+          "data_driven": true,
+          "transport": "mock",
+          "covers_cells": [
+            "read 410 propagation"
+          ]
+        }
+      ],
+      "gaps": [
+        {
+          "gap_id": "G-DIRECT-001-1",
+          "severity": "high",
+          "summary": "No test drives a sent write that times out (ReceiveTimeout/SendTimeout with userRequestSent=true) and asserts 408 RequestTimeoutException; a regression to 410 would let GoneAndRetry replay a possibly-applied non-idempotent write.",
+          "suggested_test": "TransportClient with mock IConnection throwing TransportException(ReceiveTimeout, userRequestSent:true) on a Create; assert RequestTimeoutException 408."
+        },
+        {
+          "gap_id": "G-DIRECT-001-2",
+          "severity": "medium",
+          "summary": "No test asserts a write whose payload was never sent (UserRequestSent=false, e.g. ConnectFailed before send) maps to 410 and is therefore safely retried.",
+          "suggested_test": "Mock IConnection throwing TransportException(ConnectFailed, userRequestSent:false) on a Create; assert GoneException/TransportGenerated410."
+        }
+      ],
+      "peer_sdk_refs": []
+    },
+    {
+      "behavior_id": "B-DIRECT-002",
+      "title": "RNTBD connection health: idle, receive-hang and transit-timeout detection mark a connection unhealthy",
+      "lane_ids": [
+        "F-13"
+      ],
+      "component_ids": [
+        "core.direct-transport"
+      ],
+      "source_refs": [
+        "Microsoft.Azure.Cosmos/Direct/src/Transport/Rntbd/ConnectionHealthChecker.cs:253-296",
+        "Microsoft.Azure.Cosmos/Direct/src/Transport/Rntbd/ConnectionHealthChecker.cs:362-420",
+        "Microsoft.Azure.Cosmos/Direct/src/Transport/Rntbd/ConnectionHealthChecker.cs:536-541"
+      ],
+      "statement": "ConnectionHealthChecker reports a connection unhealthy when it has been idle beyond the idle timeout, when sends have gone unanswered beyond the receive-hang/send-hang grace periods, when transit-timeout thresholds (read/write counts within a window, when detection is enabled) are crossed, or when the socket probe fails; Dispatcher.Healthy reflects this.",
+      "cells": {
+        "transport": "direct (TCP RNTBD)",
+        "signal": "idle, receive hang, send hang, transit timeouts, socket probe"
+      },
+      "authority": "SDK source at pin 417ca338 is current behavior, not a contract. Direct source lives at Microsoft.Azure.Cosmos/Direct/src (Microsoft.Azure.Cosmos.Direct.csproj, IsPackable=false) and is compiled into the SDK via ProjectReference (Microsoft.Azure.Cosmos.csproj:123-125, packed by IncludeDirectProjectOutput 210-224) for OSS builds; with ProjectRef=True the csproj errors (Direct csproj:67-69) and internal builds use the original closed Direct project, so the migration is ongoing and shipped bits may come from a different source of truth.",
+      "cosmos_concept_refs": [
+        "cosmosdb-design-docs:src/content/docs/06-transport-layer-rntbd.mdx#key-classes",
+        "cosmosdb-design-docs:src/content/docs/06-transport-layer-rntbd.mdx#failure-and-retry-boundaries"
+      ],
+      "interacts_with": [
+        "B-DIRECT-003"
+      ],
+      "tests": [
+        {
+          "test_id": "Microsoft.Azure.Cosmos.Tests::Microsoft.Azure.Cosmos.Test.ConnectionHealthCheckerTest.IsHealthy_WhenDataReceivedRecently_ShouldMarkTheConnectionHealthy",
+          "file": "Microsoft.Azure.Cosmos/tests/Microsoft.Azure.Cosmos.Tests/Direct/Transport/ConnectionHealthCheckerTest.cs",
+          "line": 21,
+          "end_line": 54,
+          "kind": "unit",
+          "categories": [],
+          "evidence_level": "V2",
+          "assertion_lines": [
+            53
+          ],
+          "assertion_summary": "Pure ConnectionHealthChecker: recent receive -> IsHealthy true.",
+          "ci_jobs": [
+            {
+              "job_id": "pr.unit",
+              "selection": "declared-filter-match",
+              "compiled": "yes",
+              "advisory": false,
+              "execution": "unknown",
+              "required": "unknown"
+            },
+            {
+              "job_id": "pr.unit.coverage",
+              "selection": "declared-filter-match",
+              "compiled": "yes",
+              "advisory": false,
+              "execution": "unknown",
+              "required": "unknown"
+            },
+            {
+              "job_id": "pr.preview.unit",
+              "selection": "declared-filter-match",
+              "compiled": "yes",
+              "advisory": false,
+              "execution": "unknown",
+              "required": "unknown"
+            }
+          ],
+          "transport": "none",
+          "covers_cells": [
+            "recent receive"
+          ]
+        },
+        {
+          "test_id": "Microsoft.Azure.Cosmos.Tests::Microsoft.Azure.Cosmos.Test.ConnectionHealthCheckerTest.IsHealthy_WhenIdleConnectionDetected_ShouldMarkTheConnectionUnHealthy",
+          "file": "Microsoft.Azure.Cosmos/tests/Microsoft.Azure.Cosmos.Tests/Direct/Transport/ConnectionHealthCheckerTest.cs",
+          "line": 60,
+          "end_line": 92,
+          "kind": "unit",
+          "categories": [],
+          "evidence_level": "V2",
+          "assertion_lines": [
+            91
+          ],
+          "assertion_summary": "Pure ConnectionHealthChecker: last receive older than idle timeout -> IsHealthy false.",
+          "ci_jobs": [
+            {
+              "job_id": "pr.unit",
+              "selection": "declared-filter-match",
+              "compiled": "yes",
+              "advisory": false,
+              "execution": "unknown",
+              "required": "unknown"
+            },
+            {
+              "job_id": "pr.unit.coverage",
+              "selection": "declared-filter-match",
+              "compiled": "yes",
+              "advisory": false,
+              "execution": "unknown",
+              "required": "unknown"
+            },
+            {
+              "job_id": "pr.preview.unit",
+              "selection": "declared-filter-match",
+              "compiled": "yes",
+              "advisory": false,
+              "execution": "unknown",
+              "required": "unknown"
+            }
+          ],
+          "transport": "none",
+          "covers_cells": [
+            "idle"
+          ]
+        },
+        {
+          "test_id": "Microsoft.Azure.Cosmos.Tests::Microsoft.Azure.Cosmos.Test.ConnectionHealthCheckerTest.IsHealthy_WhenDifferentTransitTimeoutsDetected_ShouldMarkTheConnectionUnHealthy",
+          "file": "Microsoft.Azure.Cosmos/tests/Microsoft.Azure.Cosmos.Tests/Direct/Transport/ConnectionHealthCheckerTest.cs",
+          "line": 118,
+          "end_line": 187,
+          "kind": "unit",
+          "categories": [],
+          "evidence_level": "V2",
+          "assertion_lines": [
+            180
+          ],
+          "assertion_summary": "Data-driven over read/write transit-timeout counts with transit timeout detection enabled via a process-wide environment variable; asserts IsHealthy false once thresholds are crossed. Mutates a global env var (parallel-test hazard).",
+          "ci_jobs": [
+            {
+              "job_id": "pr.unit",
+              "selection": "declared-filter-match",
+              "compiled": "yes",
+              "advisory": false,
+              "execution": "unknown",
+              "required": "unknown"
+            },
+            {
+              "job_id": "pr.unit.coverage",
+              "selection": "declared-filter-match",
+              "compiled": "yes",
+              "advisory": false,
+              "execution": "unknown",
+              "required": "unknown"
+            },
+            {
+              "job_id": "pr.preview.unit",
+              "selection": "declared-filter-match",
+              "compiled": "yes",
+              "advisory": false,
+              "execution": "unknown",
+              "required": "unknown"
+            }
+          ],
+          "data_driven": true,
+          "transport": "none",
+          "covers_cells": [
+            "transit timeouts"
+          ]
+        },
+        {
+          "test_id": "Microsoft.Azure.Cosmos.Tests::Microsoft.Azure.Cosmos.Test.ConnectionHealthCheckerTest.IsHealthy_WhenTransitTimeoutDetectionDisabledAndSocketConnectionFails_ShouldMarkTheConnectionUnHealthy",
+          "file": "Microsoft.Azure.Cosmos/tests/Microsoft.Azure.Cosmos.Tests/Direct/Transport/ConnectionHealthCheckerTest.cs",
+          "line": 194,
+          "end_line": 236,
+          "kind": "unit",
+          "categories": [],
+          "evidence_level": "V2",
+          "assertion_lines": [
+            235
+          ],
+          "assertion_summary": "Transit timeout detection disabled + failing socket probe -> IsHealthy false.",
+          "ci_jobs": [
+            {
+              "job_id": "pr.unit",
+              "selection": "declared-filter-match",
+              "compiled": "yes",
+              "advisory": false,
+              "execution": "unknown",
+              "required": "unknown"
+            },
+            {
+              "job_id": "pr.unit.coverage",
+              "selection": "declared-filter-match",
+              "compiled": "yes",
+              "advisory": false,
+              "execution": "unknown",
+              "required": "unknown"
+            },
+            {
+              "job_id": "pr.preview.unit",
+              "selection": "declared-filter-match",
+              "compiled": "yes",
+              "advisory": false,
+              "execution": "unknown",
+              "required": "unknown"
+            }
+          ],
+          "transport": "none",
+          "covers_cells": [
+            "socket probe"
+          ]
+        },
+        {
+          "test_id": "Microsoft.Azure.Cosmos.Tests::Microsoft.Azure.Cosmos.Test.ConnectionTests.HealthyTest_WhenNowAndLastSendTimeExceedsReceiveHangGracePeriodAndResponseReceived_ShouldMarkTheConnectionUnHealthyAndHealthySequentially",
+          "file": "Microsoft.Azure.Cosmos/tests/Microsoft.Azure.Cosmos.Tests/Direct/Transport/ConnectionTests.cs",
+          "line": 107,
+          "end_line": 219,
+          "kind": "unit",
+          "categories": [],
+          "evidence_level": "V2",
+          "assertion_lines": [
+            165,
+            170,
+            187,
+            199,
+            204
+          ],
+          "assertion_summary": "Real Connection to a local TCP listener; asserts receive-hang grace period makes Healthy false and a later receive restores Healthy; open-connection counter returns to 0.",
+          "ci_jobs": [
+            {
+              "job_id": "pr.unit",
+              "selection": "declared-filter-match",
+              "compiled": "yes",
+              "advisory": false,
+              "execution": "unknown",
+              "required": "unknown"
+            },
+            {
+              "job_id": "pr.unit.coverage",
+              "selection": "declared-filter-match",
+              "compiled": "yes",
+              "advisory": false,
+              "execution": "unknown",
+              "required": "unknown"
+            },
+            {
+              "job_id": "pr.preview.unit",
+              "selection": "declared-filter-match",
+              "compiled": "yes",
+              "advisory": false,
+              "execution": "unknown",
+              "required": "unknown"
+            }
+          ],
+          "transport": "direct",
+          "covers_cells": [
+            "receive hang"
+          ]
+        },
+        {
+          "test_id": "Microsoft.Azure.Cosmos.Tests::Microsoft.Azure.Cosmos.Test.ConnectionTests.HealthyTest_WhenNowAndLastSendTimeAndFirstSendSinceLastReceivedTimeExceedsReceiveHangGracePeriod_ShouldMarkTheConnectionUnHealthy",
+          "file": "Microsoft.Azure.Cosmos/tests/Microsoft.Azure.Cosmos.Tests/Direct/Transport/ConnectionTests.cs",
+          "line": 287,
+          "end_line": 402,
+          "kind": "unit",
+          "categories": [],
+          "evidence_level": "V2",
+          "assertion_lines": [
+            381,
+            382,
+            387
+          ],
+          "assertion_summary": "Real local TCP Connection; asserts Healthy false when first send since last receive exceeds the receive-hang grace period.",
+          "ci_jobs": [
+            {
+              "job_id": "pr.unit",
+              "selection": "declared-filter-match",
+              "compiled": "yes",
+              "advisory": false,
+              "execution": "unknown",
+              "required": "unknown"
+            },
+            {
+              "job_id": "pr.unit.coverage",
+              "selection": "declared-filter-match",
+              "compiled": "yes",
+              "advisory": false,
+              "execution": "unknown",
+              "required": "unknown"
+            },
+            {
+              "job_id": "pr.preview.unit",
+              "selection": "declared-filter-match",
+              "compiled": "yes",
+              "advisory": false,
+              "execution": "unknown",
+              "required": "unknown"
+            }
+          ],
+          "data_driven": true,
+          "transport": "direct",
+          "covers_cells": [
+            "receive hang"
+          ]
+        },
+        {
+          "test_id": "Microsoft.Azure.Cosmos.Tests::Microsoft.Azure.Cosmos.Test.ConnectionTests.HealthyTest_WhenTransitTimeoutsDetected_ShouldMarkTheConnectionUnHealthy",
+          "file": "Microsoft.Azure.Cosmos/tests/Microsoft.Azure.Cosmos.Tests/Direct/Transport/ConnectionTests.cs",
+          "line": 442,
+          "end_line": 570,
+          "kind": "unit",
+          "categories": [],
+          "evidence_level": "V2",
+          "assertion_lines": [
+            545,
+            547,
+            553
+          ],
+          "assertion_summary": "Real local TCP Connection; injected transit timeouts make Healthy false.",
+          "ci_jobs": [
+            {
+              "job_id": "pr.unit",
+              "selection": "declared-filter-match",
+              "compiled": "yes",
+              "advisory": false,
+              "execution": "unknown",
+              "required": "unknown"
+            },
+            {
+              "job_id": "pr.unit.coverage",
+              "selection": "declared-filter-match",
+              "compiled": "yes",
+              "advisory": false,
+              "execution": "unknown",
+              "required": "unknown"
+            },
+            {
+              "job_id": "pr.preview.unit",
+              "selection": "declared-filter-match",
+              "compiled": "yes",
+              "advisory": false,
+              "execution": "unknown",
+              "required": "unknown"
+            }
+          ],
+          "data_driven": true,
+          "transport": "direct",
+          "covers_cells": [
+            "transit timeouts"
+          ]
+        },
+        {
+          "test_id": "Microsoft.Azure.Cosmos.Tests::Microsoft.Azure.Documents.Tests.Rntbd.DispatcherTests.Dispatcher_Connection_Unhealthy_WhenConnectionMultipleTimeouts",
+          "file": "Microsoft.Azure.Cosmos/tests/Microsoft.Azure.Cosmos.Tests/Direct/Transport/DispatcherTests.cs",
+          "line": 36,
+          "end_line": 139,
+          "kind": "unit",
+          "categories": [],
+          "evidence_level": "V2",
+          "assertion_lines": [
+            99,
+            121
+          ],
+          "assertion_summary": "Dispatcher over a real local TLS listener; after repeated transit-timeout events asserts dispatcher.Healthy is false. Does not assert that the channel is then closed/replaced.",
+          "ci_jobs": [
+            {
+              "job_id": "pr.unit",
+              "selection": "declared-filter-match",
+              "compiled": "yes",
+              "advisory": false,
+              "execution": "unknown",
+              "required": "unknown"
+            },
+            {
+              "job_id": "pr.unit.coverage",
+              "selection": "declared-filter-match",
+              "compiled": "yes",
+              "advisory": false,
+              "execution": "unknown",
+              "required": "unknown"
+            },
+            {
+              "job_id": "pr.preview.unit",
+              "selection": "declared-filter-match",
+              "compiled": "yes",
+              "advisory": false,
+              "execution": "unknown",
+              "required": "unknown"
+            }
+          ],
+          "transport": "direct",
+          "covers_cells": [
+            "dispatcher health"
+          ]
+        }
+      ],
+      "gaps": [
+        {
+          "gap_id": "G-DIRECT-002-1",
+          "severity": "medium",
+          "summary": "No test shows that an unhealthy connection is actually closed and replaced by the Channel/LoadBalancingPartition on the next request (health check is asserted only as a boolean).",
+          "suggested_test": "LoadBalancingPartition with a channel whose Dispatcher reports Healthy=false after transit timeouts; send a request; assert a new channel is opened and the old one disposed."
+        }
+      ],
+      "peer_sdk_refs": []
+    },
+    {
+      "behavior_id": "B-DIRECT-003",
+      "title": "Channel lifecycle: open with concurrency limit, unhealthy channel cleanup, idle-timer shutdown and dispose",
+      "lane_ids": [
+        "F-13"
+      ],
+      "component_ids": [
+        "core.direct-transport"
+      ],
+      "source_refs": [
+        "Microsoft.Azure.Cosmos/Direct/src/Transport/Rntbd/LoadBalancingPartition.cs:235-365",
+        "Microsoft.Azure.Cosmos/Direct/src/Transport/Rntbd/Dispatcher.cs:454-588",
+        "Microsoft.Azure.Cosmos/Direct/src/Transport/Rntbd/TransportClient.cs:289-302"
+      ],
+      "statement": "Channels are opened per server endpoint (bounded concurrency for open-connections), unhealthy channel states are closed and removed on OpenChannelAsync, the Dispatcher's idle timer closes a connection that has been idle past IdleTcpConnectionTimeout when no calls are pending, and disposing the TransportClient disposes the channel dictionary and timer pools.",
+      "cells": {
+        "transport": "direct (TCP RNTBD)",
+        "phase": "open, steady, idle, dispose"
+      },
+      "authority": "SDK source at pin 417ca338 is current behavior, not a contract. Direct source lives at Microsoft.Azure.Cosmos/Direct/src (Microsoft.Azure.Cosmos.Direct.csproj, IsPackable=false) and is compiled into the SDK via ProjectReference (Microsoft.Azure.Cosmos.csproj:123-125, packed by IncludeDirectProjectOutput 210-224) for OSS builds; with ProjectRef=True the csproj errors (Direct csproj:67-69) and internal builds use the original closed Direct project, so the migration is ongoing and shipped bits may come from a different source of truth.",
+      "cosmos_concept_refs": [
+        "cosmosdb-design-docs:src/content/docs/06-transport-layer-rntbd.mdx#key-classes"
+      ],
+      "interacts_with": [
+        "B-DIRECT-002",
+        "B-DIRECT-004"
+      ],
+      "tests": [
+        {
+          "test_id": "Microsoft.Azure.Cosmos.Tests::Microsoft.Azure.Cosmos.Test.LoadBalancingPartitionTests.OpenChannelAsync_WhenChannelStateUnhealthy_ShouldCleanupUnhealthyChannelStates",
+          "file": "Microsoft.Azure.Cosmos/tests/Microsoft.Azure.Cosmos.Tests/Direct/Transport/LoadBalancingPartitionTests.cs",
+          "line": 168,
+          "end_line": 224,
+          "kind": "unit",
+          "categories": [],
+          "evidence_level": "V2",
+          "assertion_lines": [
+            221,
+            222,
+            223
+          ],
+          "assertion_summary": "LoadBalancingPartition with mocked channels; an unhealthy channel state is closed and removed and a new channel is opened (open channel count/health asserted).",
+          "ci_jobs": [
+            {
+              "job_id": "pr.unit",
+              "selection": "declared-filter-match",
+              "compiled": "yes",
+              "advisory": false,
+              "execution": "unknown",
+              "required": "unknown"
+            },
+            {
+              "job_id": "pr.unit.coverage",
+              "selection": "declared-filter-match",
+              "compiled": "yes",
+              "advisory": false,
+              "execution": "unknown",
+              "required": "unknown"
+            },
+            {
+              "job_id": "pr.preview.unit",
+              "selection": "declared-filter-match",
+              "compiled": "yes",
+              "advisory": false,
+              "execution": "unknown",
+              "required": "unknown"
+            }
+          ],
+          "transport": "mock",
+          "covers_cells": [
+            "unhealthy channel cleanup"
+          ]
+        },
+        {
+          "test_id": "Microsoft.Azure.Cosmos.Tests::Microsoft.Azure.Cosmos.Test.LoadBalancingPartitionTests.OpenChannelAsync_WithParallelInvocationsAndNoDalayInOpenChannel_ShouldOpenChannelsAndDisposeTheClient",
+          "file": "Microsoft.Azure.Cosmos/tests/Microsoft.Azure.Cosmos.Tests/Direct/Transport/LoadBalancingPartitionTests.cs",
+          "line": 99,
+          "end_line": 162,
+          "kind": "unit",
+          "categories": [],
+          "evidence_level": "V1",
+          "assertion_lines": [
+            139,
+            159,
+            160,
+            161
+          ],
+          "assertion_summary": "Parallel OpenChannelAsync on mocked channels opens the expected number of channels and the partition disposes; asserts counts, not that pending requests fail on dispose.",
+          "ci_jobs": [
+            {
+              "job_id": "pr.unit",
+              "selection": "declared-filter-match",
+              "compiled": "yes",
+              "advisory": false,
+              "execution": "unknown",
+              "required": "unknown"
+            },
+            {
+              "job_id": "pr.unit.coverage",
+              "selection": "declared-filter-match",
+              "compiled": "yes",
+              "advisory": false,
+              "execution": "unknown",
+              "required": "unknown"
+            },
+            {
+              "job_id": "pr.preview.unit",
+              "selection": "declared-filter-match",
+              "compiled": "yes",
+              "advisory": false,
+              "execution": "unknown",
+              "required": "unknown"
+            }
+          ],
+          "data_driven": true,
+          "transport": "mock",
+          "covers_cells": [
+            "open/dispose"
+          ]
+        },
+        {
+          "test_id": "Microsoft.Azure.Cosmos.Tests::Microsoft.Azure.Cosmos.Direct.Test.RntbdOpenConnectionHandlerTests.TryOpenRntbdChannelsAsync_WithHealthyAndUnhealthyAddressUri_ShouldMarkTransportAddressAccordinly",
+          "file": "Microsoft.Azure.Cosmos/tests/Microsoft.Azure.Cosmos.Tests/Direct/Transport/RntbdOpenConnectionHandlerTests.cs",
+          "line": 31,
+          "end_line": 65,
+          "kind": "unit",
+          "categories": [],
+          "evidence_level": "V2",
+          "assertion_lines": [
+            62,
+            63,
+            64
+          ],
+          "assertion_summary": "Open-connection handler marks the TransportAddressUri Connected on success and Unhealthy on failure.",
+          "ci_jobs": [
+            {
+              "job_id": "pr.unit",
+              "selection": "declared-filter-match",
+              "compiled": "yes",
+              "advisory": false,
+              "execution": "unknown",
+              "required": "unknown"
+            },
+            {
+              "job_id": "pr.unit.coverage",
+              "selection": "declared-filter-match",
+              "compiled": "yes",
+              "advisory": false,
+              "execution": "unknown",
+              "required": "unknown"
+            },
+            {
+              "job_id": "pr.preview.unit",
+              "selection": "declared-filter-match",
+              "compiled": "yes",
+              "advisory": false,
+              "execution": "unknown",
+              "required": "unknown"
+            }
+          ],
+          "transport": "mock",
+          "covers_cells": [
+            "open connections"
+          ]
+        },
+        {
+          "test_id": "Microsoft.Azure.Cosmos.Tests::Microsoft.Azure.Cosmos.Direct.Test.RntbdOpenConnectionHandlerTests.TryOpenRntbdChannelsAsync_WithHighDegreeOfParallelInvocation_ShouldLimitTCPConnectionsAndOpenTheChannelsSuccessfully",
+          "file": "Microsoft.Azure.Cosmos/tests/Microsoft.Azure.Cosmos.Tests/Direct/Transport/RntbdOpenConnectionHandlerTests.cs",
+          "line": 120,
+          "end_line": 246,
+          "kind": "unit",
+          "categories": [],
+          "evidence_level": "V1",
+          "assertion_lines": [
+            238,
+            239,
+            240,
+            241,
+            245
+          ],
+          "assertion_summary": "High-parallel open: asserts the concurrency limit on TCP opens and that channels are opened.",
+          "ci_jobs": [
+            {
+              "job_id": "pr.unit",
+              "selection": "declared-filter-match",
+              "compiled": "yes",
+              "advisory": false,
+              "execution": "unknown",
+              "required": "unknown"
+            },
+            {
+              "job_id": "pr.unit.coverage",
+              "selection": "declared-filter-match",
+              "compiled": "yes",
+              "advisory": false,
+              "execution": "unknown",
+              "required": "unknown"
+            },
+            {
+              "job_id": "pr.preview.unit",
+              "selection": "declared-filter-match",
+              "compiled": "yes",
+              "advisory": false,
+              "execution": "unknown",
+              "required": "unknown"
+            }
+          ],
+          "data_driven": true,
+          "transport": "mock",
+          "covers_cells": [
+            "open concurrency"
+          ]
+        },
+        {
+          "test_id": "Microsoft.Azure.Cosmos.Tests::Microsoft.Azure.Cosmos.Direct.Test.ChannelTests.HandleTaskTimeout_ObservesCanceledTasks",
+          "file": "Microsoft.Azure.Cosmos/tests/Microsoft.Azure.Cosmos.Tests/Direct/Transport/ChannelTests.cs",
+          "line": 20,
+          "end_line": 77,
+          "kind": "unit",
+          "categories": [],
+          "evidence_level": "V1",
+          "assertion_lines": [
+            70
+          ],
+          "assertion_summary": "Channel timeout handler observes canceled tasks (no unobserved task exceptions). Narrow.",
+          "ci_jobs": [
+            {
+              "job_id": "pr.unit",
+              "selection": "declared-filter-match",
+              "compiled": "yes",
+              "advisory": false,
+              "execution": "unknown",
+              "required": "unknown"
+            },
+            {
+              "job_id": "pr.unit.coverage",
+              "selection": "declared-filter-match",
+              "compiled": "yes",
+              "advisory": false,
+              "execution": "unknown",
+              "required": "unknown"
+            },
+            {
+              "job_id": "pr.preview.unit",
+              "selection": "declared-filter-match",
+              "compiled": "yes",
+              "advisory": false,
+              "execution": "unknown",
+              "required": "unknown"
+            }
+          ],
+          "transport": "mock",
+          "covers_cells": [
+            "timeout task observation"
+          ]
+        }
+      ],
+      "gaps": [
+        {
+          "gap_id": "G-DIRECT-003-1",
+          "severity": "medium",
+          "summary": "No behavioral test of the idle timer: an idle connection with no pending calls is closed after the idle timeout, and one with pending calls is not (DispatcherIdleTimerFixTests only checks method signatures via reflection).",
+          "suggested_test": "Dispatcher over a local listener with a short idleTimeout; assert connection closed and NumberOfOpenTcpConnections back to 0 after timeout, and kept open while a call is pending."
+        },
+        {
+          "gap_id": "G-DIRECT-003-2",
+          "severity": "low",
+          "summary": "No test asserts that disposing TransportClient/LoadBalancingPartition fails in-flight requests promptly and closes sockets.",
+          "suggested_test": "Start a request held by a local listener, dispose the TransportClient, assert the request faults (ObjectDisposed/Transport) and open TCP count returns to 0."
+        }
+      ],
+      "peer_sdk_refs": []
+    },
+    {
+      "behavior_id": "B-DIRECT-004",
+      "title": "Server-closed connection (ReadEof/ReadFailure) notifies the connection-state listener, which marks that endpoint's addresses unhealthy",
+      "lane_ids": [
+        "F-13"
+      ],
+      "component_ids": [
+        "core.direct-transport",
+        "core.direct-consistency"
+      ],
+      "source_refs": [
+        "Microsoft.Azure.Cosmos/Direct/src/Transport/Rntbd/Dispatcher.cs:975-1037",
+        "Microsoft.Azure.Cosmos/Direct/src/Transport/ConnectionStateMuxListener.cs",
+        "Microsoft.Azure.Cosmos/src/Routing/GatewayAddressCache.cs:538-588"
+      ],
+      "statement": "When the receive loop observes EOF or a read failure with no pending calls, Dispatcher fires the connection-state listener (fire-and-forget); ConnectionStateMuxListener dispatches to callbacks registered for that ServerKey when TCP endpoint rediscovery is enabled; GatewayAddressCache's callback marks every cached address for that server Unhealthy so later lookups deprioritize/revalidate it.",
+      "cells": {
+        "transport": "direct (TCP RNTBD)",
+        "setting": "EnableTcpConnectionEndpointRediscovery on/off"
+      },
+      "authority": "SDK source at pin 417ca338 is current behavior, not a contract. Direct source lives at Microsoft.Azure.Cosmos/Direct/src (Microsoft.Azure.Cosmos.Direct.csproj, IsPackable=false) and is compiled into the SDK via ProjectReference (Microsoft.Azure.Cosmos.csproj:123-125, packed by IncludeDirectProjectOutput 210-224) for OSS builds; with ProjectRef=True the csproj errors (Direct csproj:67-69) and internal builds use the original closed Direct project, so the migration is ongoing and shipped bits may come from a different source of truth.",
+      "cosmos_concept_refs": [
+        "cosmosdb-design-docs:src/content/docs/06-transport-layer-rntbd.mdx#failure-and-retry-boundaries"
+      ],
+      "interacts_with": [
+        "B-DIRECT-006",
+        "B-DIRECT-007"
+      ],
+      "tests": [
+        {
+          "test_id": "Microsoft.Azure.Cosmos.Tests::Microsoft.Azure.Cosmos.Tests.ConnectionStateMuxListenerTests.RegisterUnregisterNotifyAsync",
+          "file": "Microsoft.Azure.Cosmos/tests/Microsoft.Azure.Cosmos.Tests/ConnectionStateMuxListenerTests.cs",
+          "line": 55,
+          "end_line": 95,
+          "kind": "unit",
+          "categories": [],
+          "evidence_level": "V2",
+          "assertion_lines": [
+            72,
+            73,
+            74,
+            77,
+            84,
+            85,
+            92,
+            93,
+            94
+          ],
+          "assertion_summary": "ReadEof notification invokes the registered callback for an equivalent ServerKey and stops after UnRegister.",
+          "ci_jobs": [
+            {
+              "job_id": "pr.unit",
+              "selection": "declared-filter-match",
+              "compiled": "yes",
+              "advisory": false,
+              "execution": "unknown",
+              "required": "unknown"
+            },
+            {
+              "job_id": "pr.unit.coverage",
+              "selection": "declared-filter-match",
+              "compiled": "yes",
+              "advisory": false,
+              "execution": "unknown",
+              "required": "unknown"
+            },
+            {
+              "job_id": "pr.preview.unit",
+              "selection": "declared-filter-match",
+              "compiled": "yes",
+              "advisory": false,
+              "execution": "unknown",
+              "required": "unknown"
+            }
+          ],
+          "transport": "none",
+          "covers_cells": [
+            "listener notify"
+          ]
+        },
+        {
+          "test_id": "Microsoft.Azure.Cosmos.Tests::Microsoft.Azure.Cosmos.Tests.ConnectionStateMuxListenerTests.DisableEndpointRediscoveryAsync",
+          "file": "Microsoft.Azure.Cosmos/tests/Microsoft.Azure.Cosmos.Tests/ConnectionStateMuxListenerTests.cs",
+          "line": 32,
+          "end_line": 53,
+          "kind": "unit",
+          "categories": [],
+          "evidence_level": "V2",
+          "assertion_lines": [
+            50,
+            51,
+            52
+          ],
+          "assertion_summary": "With endpoint rediscovery disabled, ReadEof does not invoke callbacks.",
+          "ci_jobs": [
+            {
+              "job_id": "pr.unit",
+              "selection": "declared-filter-match",
+              "compiled": "yes",
+              "advisory": false,
+              "execution": "unknown",
+              "required": "unknown"
+            },
+            {
+              "job_id": "pr.unit.coverage",
+              "selection": "declared-filter-match",
+              "compiled": "yes",
+              "advisory": false,
+              "execution": "unknown",
+              "required": "unknown"
+            },
+            {
+              "job_id": "pr.preview.unit",
+              "selection": "declared-filter-match",
+              "compiled": "yes",
+              "advisory": false,
+              "execution": "unknown",
+              "required": "unknown"
+            }
+          ],
+          "transport": "none",
+          "covers_cells": [
+            "rediscovery disabled"
+          ]
+        },
+        {
+          "test_id": "Microsoft.Azure.Cosmos.Tests::Microsoft.Azure.Cosmos.GatewayAddressCacheTests.TestGatewayAddressCacheAndConnectionStateListenerRegAndUnReg",
+          "file": "Microsoft.Azure.Cosmos/tests/Microsoft.Azure.Cosmos.Tests/GatewayAddressCacheTests.cs",
+          "line": 116,
+          "end_line": 149,
+          "kind": "unit",
+          "categories": [],
+          "evidence_level": "V2",
+          "assertion_lines": [
+            145,
+            147
+          ],
+          "assertion_summary": "Mock IConnectionStateListener; asserts Register/UnRegister are called for each resolved address server key.",
+          "ci_jobs": [
+            {
+              "job_id": "pr.unit",
+              "selection": "declared-filter-match",
+              "compiled": "yes",
+              "advisory": false,
+              "execution": "unknown",
+              "required": "unknown"
+            },
+            {
+              "job_id": "pr.unit.coverage",
+              "selection": "declared-filter-match",
+              "compiled": "yes",
+              "advisory": false,
+              "execution": "unknown",
+              "required": "unknown"
+            },
+            {
+              "job_id": "pr.preview.unit",
+              "selection": "declared-filter-match",
+              "compiled": "yes",
+              "advisory": false,
+              "execution": "unknown",
+              "required": "unknown"
+            }
+          ],
+          "transport": "mock",
+          "covers_cells": [
+            "listener registration"
+          ]
+        },
+        {
+          "test_id": "Microsoft.Azure.Cosmos.Tests::Microsoft.Azure.Cosmos.GatewayAddressCacheTests.TestGatewayAddressCacheUpdateOnConnectionResetAsync",
+          "file": "Microsoft.Azure.Cosmos/tests/Microsoft.Azure.Cosmos.Tests/GatewayAddressCacheTests.cs",
+          "line": 151,
+          "end_line": 201,
+          "kind": "unit",
+          "categories": [],
+          "evidence_level": "V1",
+          "assertion_lines": [
+            178,
+            200
+          ],
+          "assertion_summary": "Calls the address cache's connection-reset path directly for a server key and asserts the next TryGetAddresses returns refreshed addresses (line 178 is a weak IsNotNull on a Select; 200 compares the address). Does not start from a Dispatcher EOF.",
+          "ci_jobs": [
+            {
+              "job_id": "pr.unit",
+              "selection": "declared-filter-match",
+              "compiled": "yes",
+              "advisory": false,
+              "execution": "unknown",
+              "required": "unknown"
+            },
+            {
+              "job_id": "pr.unit.coverage",
+              "selection": "declared-filter-match",
+              "compiled": "yes",
+              "advisory": false,
+              "execution": "unknown",
+              "required": "unknown"
+            },
+            {
+              "job_id": "pr.preview.unit",
+              "selection": "declared-filter-match",
+              "compiled": "yes",
+              "advisory": false,
+              "execution": "unknown",
+              "required": "unknown"
+            }
+          ],
+          "transport": "mock",
+          "covers_cells": [
+            "listener->unhealthy/refresh"
+          ]
+        }
+      ],
+      "gaps": [
+        {
+          "gap_id": "G-DIRECT-004-1",
+          "severity": "medium",
+          "summary": "No test connects the Dispatcher receive-loop EOF to the listener (server closes socket -> OnConnectionEventAsync(ReadEof, serverKey)), nor the suppression when calls are pending.",
+          "suggested_test": "Local listener closes the socket after handshake; assert a mock IConnectionStateListener receives ReadEof for the ServerKey; repeat with a pending call and assert no notification."
+        }
+      ],
+      "peer_sdk_refs": []
+    },
+    {
+      "behavior_id": "B-DIRECT-005",
+      "title": "StoreReader 410 handling: failed replica is deprioritized, a background/forced address refresh is triggered, and Gone propagates to the retry policy",
+      "lane_ids": [
+        "F-13",
+        "F-10"
+      ],
+      "component_ids": [
+        "core.direct-consistency"
+      ],
+      "source_refs": [
+        "Microsoft.Azure.Cosmos/Direct/src/Store/StoreReader.cs:57-100",
+        "Microsoft.Azure.Cosmos/Direct/src/Store/StoreReader.cs:280-290",
+        "Microsoft.Azure.Cosmos/Direct/src/Store/StoreReader.cs:360-415",
+        "Microsoft.Azure.Cosmos/Direct/src/Store/StoreReader.cs:419-470"
+      ],
+      "statement": "On a 410 from a replica, StoreReader records it in the request's failed endpoints (moved last on the next enumeration), schedules a background address refresh, and when not enough replicas responded performs one more pass with ForceRefreshAddressCache=true; if PerformLocalRefreshOnGoneException is false it throws the GoneException to GoneAndRetryWithRequestRetryPolicy.",
+      "cells": {
+        "transport": "direct",
+        "operation": "reads (single and multi-replica), primary reads"
+      },
+      "authority": "SDK source at pin 417ca338 is current behavior, not a contract. Direct source lives at Microsoft.Azure.Cosmos/Direct/src (Microsoft.Azure.Cosmos.Direct.csproj, IsPackable=false) and is compiled into the SDK via ProjectReference (Microsoft.Azure.Cosmos.csproj:123-125, packed by IncludeDirectProjectOutput 210-224) for OSS builds; with ProjectRef=True the csproj errors (Direct csproj:67-69) and internal builds use the original closed Direct project, so the migration is ongoing and shipped bits may come from a different source of truth.",
+      "cosmos_concept_refs": [
+        "cosmosdb-design-docs:src/content/docs/05-replication-consistency.mdx#read-path--consistencyreader-internals",
+        "cosmosdb-design-docs:src/content/docs/17-status-codes-and-sdk-retries.mdx#410-identify-the-policy-layer"
+      ],
+      "interacts_with": [
+        "B-DIRECT-006",
+        "B-DIRECT-007",
+        "B-DIRECT-011",
+        "B-RETRY-002"
+      ],
+      "tests": [
+        {
+          "test_id": "Microsoft.Azure.Cosmos.Tests::Microsoft.Azure.Documents.DirectStoreReaderTests.StoreReaderFailedReplicasTestAsync",
+          "file": "Microsoft.Azure.Cosmos/tests/Microsoft.Azure.Cosmos.Tests/Direct/Store/DirectStoreReaderTests.cs",
+          "line": 192,
+          "end_line": 295,
+          "kind": "unit",
+          "categories": [],
+          "evidence_level": "V2",
+          "assertion_lines": [
+            282,
+            287,
+            289,
+            291,
+            293
+          ],
+          "assertion_summary": "Replica that failed (410) is recorded in failed endpoints and moved to the end of the next replica enumeration.",
+          "ci_jobs": [
+            {
+              "job_id": "pr.unit",
+              "selection": "declared-filter-match",
+              "compiled": "yes",
+              "advisory": false,
+              "execution": "unknown",
+              "required": "unknown"
+            },
+            {
+              "job_id": "pr.unit.coverage",
+              "selection": "declared-filter-match",
+              "compiled": "yes",
+              "advisory": false,
+              "execution": "unknown",
+              "required": "unknown"
+            },
+            {
+              "job_id": "pr.preview.unit",
+              "selection": "declared-filter-match",
+              "compiled": "yes",
+              "advisory": false,
+              "execution": "unknown",
+              "required": "unknown"
+            }
+          ],
+          "data_driven": true,
+          "transport": "mock",
+          "covers_cells": [
+            "failed replica deprioritized"
+          ]
+        },
+        {
+          "test_id": "Microsoft.Azure.Cosmos.Tests::Microsoft.Azure.Documents.DirectStoreReaderTests.VerifyStoreReaderBackgroundAddressRefreshFrom410IsThreadSafeAsync",
+          "file": "Microsoft.Azure.Cosmos/tests/Microsoft.Azure.Cosmos.Tests/Direct/Store/DirectStoreReaderTests.cs",
+          "line": 396,
+          "end_line": 493,
+          "kind": "unit",
+          "categories": [],
+          "evidence_level": "V1",
+          "assertion_lines": [
+            490,
+            491
+          ],
+          "assertion_summary": "Concurrent 410s trigger a background address refresh; asserts via a helper that refresh happened without exceptions. Thread-safety oriented; does not pin forceRefresh second-pass semantics.",
+          "ci_jobs": [
+            {
+              "job_id": "pr.unit",
+              "selection": "declared-filter-match",
+              "compiled": "yes",
+              "advisory": false,
+              "execution": "unknown",
+              "required": "unknown"
+            },
+            {
+              "job_id": "pr.unit.coverage",
+              "selection": "declared-filter-match",
+              "compiled": "yes",
+              "advisory": false,
+              "execution": "unknown",
+              "required": "unknown"
+            },
+            {
+              "job_id": "pr.preview.unit",
+              "selection": "declared-filter-match",
+              "compiled": "yes",
+              "advisory": false,
+              "execution": "unknown",
+              "required": "unknown"
+            }
+          ],
+          "data_driven": true,
+          "transport": "mock",
+          "covers_cells": [
+            "background refresh on 410"
+          ]
+        },
+        {
+          "test_id": "Microsoft.Azure.Cosmos.Tests::Microsoft.Azure.Documents.DirectStoreReaderTests.StoreReaderGoneExceptionHasSubStatusCodeAsync",
+          "file": "Microsoft.Azure.Cosmos/tests/Microsoft.Azure.Cosmos.Tests/Direct/Store/DirectStoreReaderTests.cs",
+          "line": 66,
+          "end_line": 129,
+          "kind": "unit",
+          "categories": [],
+          "evidence_level": "V1",
+          "assertion_lines": [
+            125,
+            127,
+            128
+          ],
+          "assertion_summary": "Mock TransportClient throws the transport-generated GoneException; asserts the exception surfacing from StoreReader is a GoneException carrying TransportGenerated410. Exercises StoreReader propagation, not the TransportClient classification itself.",
+          "ci_jobs": [
+            {
+              "job_id": "pr.unit",
+              "selection": "declared-filter-match",
+              "compiled": "yes",
+              "advisory": false,
+              "execution": "unknown",
+              "required": "unknown"
+            },
+            {
+              "job_id": "pr.unit.coverage",
+              "selection": "declared-filter-match",
+              "compiled": "yes",
+              "advisory": false,
+              "execution": "unknown",
+              "required": "unknown"
+            },
+            {
+              "job_id": "pr.preview.unit",
+              "selection": "declared-filter-match",
+              "compiled": "yes",
+              "advisory": false,
+              "execution": "unknown",
+              "required": "unknown"
+            }
+          ],
+          "data_driven": true,
+          "transport": "mock",
+          "covers_cells": [
+            "read 410 propagation"
+          ]
+        },
+        {
+          "test_id": "Microsoft.Azure.Cosmos.Tests::Microsoft.Azure.Cosmos.Tests.CosmosBadReplicaTests.TestGoneFromServiceScenarioAsync",
+          "file": "Microsoft.Azure.Cosmos/tests/Microsoft.Azure.Cosmos.Tests/CosmosBadReplicaTests.cs",
+          "line": 22,
+          "end_line": 233,
+          "kind": "unit",
+          "categories": [
+            "Flaky"
+          ],
+          "evidence_level": "V1",
+          "assertion_lines": [
+            168,
+            185,
+            203,
+            208
+          ],
+          "assertion_summary": "End-to-end CosmosClient over a mocked TransportClient: a replica returning 410 is avoided and the read succeeds; asserts address refresh counts/success. Marked Flaky in ci/flaky.json (#6235 fix), data-driven, and mutates environment variables.",
+          "ci_jobs": [
+            {
+              "job_id": "pr.unit",
+              "selection": "declared-filter-match",
+              "compiled": "yes",
+              "advisory": false,
+              "execution": "unknown",
+              "required": "unknown"
+            },
+            {
+              "job_id": "pr.unit.flaky",
+              "selection": "declared-filter-match",
+              "compiled": "yes",
+              "advisory": false,
+              "execution": "unknown",
+              "required": "unknown"
+            },
+            {
+              "job_id": "pr.unit.coverage",
+              "selection": "declared-filter-match",
+              "compiled": "yes",
+              "advisory": false,
+              "execution": "unknown",
+              "required": "unknown"
+            },
+            {
+              "job_id": "pr.preview.unit",
+              "selection": "declared-filter-match",
+              "compiled": "yes",
+              "advisory": false,
+              "execution": "unknown",
+              "required": "unknown"
+            },
+            {
+              "job_id": "pr.preview.unit.flaky",
+              "selection": "declared-filter-match",
+              "compiled": "yes",
+              "advisory": false,
+              "execution": "unknown",
+              "required": "unknown"
+            }
+          ],
+          "data_driven": true,
+          "transport": "mock",
+          "covers_cells": [
+            "410 -> replica avoided end to end"
+          ]
+        }
+      ],
+      "gaps": [
+        {
+          "gap_id": "G-DIRECT-005-1",
+          "severity": "high",
+          "summary": "No unit test asserts the force-refresh second pass: when the first replica pass returns fewer than the required responses, StoreReader re-resolves addresses with forceRefresh=true and retries.",
+          "suggested_test": "Mock IAddressResolver returning a stale 4-replica set that all 410; assert ResolveAsync called a second time with forceRefresh=true and the read succeeds on the refreshed set."
+        },
+        {
+          "gap_id": "G-DIRECT-005-2",
+          "severity": "medium",
+          "summary": "The only end-to-end witness (CosmosBadReplicaTests.TestGoneFromServiceScenarioAsync) is marked Flaky in ci/flaky.json and mutates process environment variables.",
+          "suggested_test": "Stabilize CosmosBadReplicaTests (remove env-var mutation, inject config) or add a deterministic mocked-transport equivalent."
+        }
+      ],
+      "peer_sdk_refs": []
+    },
+    {
+      "behavior_id": "B-DIRECT-006",
+      "title": "Replica ordering: AddressEnumerator shuffles replicas and deprioritizes failed/unhealthy URIs, with 1-minute health status expiry",
+      "lane_ids": [
+        "F-13",
+        "F-10"
+      ],
+      "component_ids": [
+        "core.direct-consistency",
+        "core.direct-transport"
+      ],
+      "source_refs": [
+        "Microsoft.Azure.Cosmos/Direct/src/Routing/Addressing/AddressEnumerator.cs:35-340",
+        "Microsoft.Azure.Cosmos/Direct/src/Transport/TransportAddressUri.cs:27-260"
+      ],
+      "statement": "AddressEnumerator randomizes replica order, then (replica validation enabled) orders Connected/Unknown before UnhealthyPending before Unhealthy, and always moves request-failed replicas to the end; TransportAddressUri health states expire after one minute (Unknown/UnhealthyPending -> treated healthy, Unhealthy -> flagged for refresh).",
+      "cells": {
+        "setting": "replica validation enabled/disabled",
+        "state": "Connected, Unknown, UnhealthyPending, Unhealthy, failed"
+      },
+      "authority": "SDK source at pin 417ca338 is current behavior, not a contract. Direct source lives at Microsoft.Azure.Cosmos/Direct/src (Microsoft.Azure.Cosmos.Direct.csproj, IsPackable=false) and is compiled into the SDK via ProjectReference (Microsoft.Azure.Cosmos.csproj:123-125, packed by IncludeDirectProjectOutput 210-224) for OSS builds; with ProjectRef=True the csproj errors (Direct csproj:67-69) and internal builds use the original closed Direct project, so the migration is ongoing and shipped bits may come from a different source of truth.",
+      "cosmos_concept_refs": [
+        "cosmosdb-design-docs:src/content/docs/05-replication-consistency.mdx#local-replication--within-a-region",
+        "cosmosdb-design-docs:src/content/docs/06-transport-layer-rntbd.mdx#key-classes"
+      ],
+      "interacts_with": [
+        "B-DIRECT-004",
+        "B-DIRECT-005",
+        "B-DIRECT-007"
+      ],
+      "tests": [
+        {
+          "test_id": "Microsoft.Azure.Cosmos.Tests::Microsoft.Azure.Documents.AddressEnumeratorTests.AddressEnumeratorWithFailedReplicasTest",
+          "file": "Microsoft.Azure.Cosmos/tests/Microsoft.Azure.Cosmos.Tests/Direct/Routing/AddressEnumeratorTests.cs",
+          "line": 127,
+          "end_line": 169,
+          "kind": "unit",
+          "categories": [],
+          "evidence_level": "V2",
+          "assertion_lines": [
+            151,
+            159,
+            163,
+            168
+          ],
+          "assertion_summary": "Failed replicas are moved to the end of the enumeration.",
+          "ci_jobs": [
+            {
+              "job_id": "pr.unit",
+              "selection": "declared-filter-match",
+              "compiled": "yes",
+              "advisory": false,
+              "execution": "unknown",
+              "required": "unknown"
+            },
+            {
+              "job_id": "pr.unit.coverage",
+              "selection": "declared-filter-match",
+              "compiled": "yes",
+              "advisory": false,
+              "execution": "unknown",
+              "required": "unknown"
+            },
+            {
+              "job_id": "pr.preview.unit",
+              "selection": "declared-filter-match",
+              "compiled": "yes",
+              "advisory": false,
+              "execution": "unknown",
+              "required": "unknown"
+            }
+          ],
+          "data_driven": true,
+          "transport": "none",
+          "covers_cells": [
+            "failed replicas"
+          ]
+        },
+        {
+          "test_id": "Microsoft.Azure.Cosmos.Tests::Microsoft.Azure.Documents.AddressEnumeratorTests.AddressEnumeratorWithUnhealthyUriTest",
+          "file": "Microsoft.Azure.Cosmos/tests/Microsoft.Azure.Cosmos.Tests/Direct/Routing/AddressEnumeratorTests.cs",
+          "line": 185,
+          "end_line": 224,
+          "kind": "unit",
+          "categories": [],
+          "evidence_level": "V2",
+          "assertion_lines": [
+            210,
+            219,
+            223
+          ],
+          "assertion_summary": "Unhealthy URIs are moved to the end.",
+          "ci_jobs": [
+            {
+              "job_id": "pr.unit",
+              "selection": "declared-filter-match",
+              "compiled": "yes",
+              "advisory": false,
+              "execution": "unknown",
+              "required": "unknown"
+            },
+            {
+              "job_id": "pr.unit.coverage",
+              "selection": "declared-filter-match",
+              "compiled": "yes",
+              "advisory": false,
+              "execution": "unknown",
+              "required": "unknown"
+            },
+            {
+              "job_id": "pr.preview.unit",
+              "selection": "declared-filter-match",
+              "compiled": "yes",
+              "advisory": false,
+              "execution": "unknown",
+              "required": "unknown"
+            }
+          ],
+          "data_driven": true,
+          "transport": "none",
+          "covers_cells": [
+            "unhealthy uri"
+          ]
+        },
+        {
+          "test_id": "Microsoft.Azure.Cosmos.Tests::Microsoft.Azure.Documents.AddressEnumeratorTests.TransportAddressUriUnHealthyTimeoutValidationTest",
+          "file": "Microsoft.Azure.Cosmos/tests/Microsoft.Azure.Cosmos.Tests/Direct/Routing/AddressEnumeratorTests.cs",
+          "line": 226,
+          "end_line": 282,
+          "kind": "unit",
+          "categories": [],
+          "evidence_level": "V2",
+          "assertion_lines": [
+            247,
+            254,
+            260,
+            264,
+            268,
+            280
+          ],
+          "assertion_summary": "Unhealthy status expires after the 1-minute window and the URI is reordered accordingly.",
+          "ci_jobs": [
+            {
+              "job_id": "pr.unit",
+              "selection": "declared-filter-match",
+              "compiled": "yes",
+              "advisory": false,
+              "execution": "unknown",
+              "required": "unknown"
+            },
+            {
+              "job_id": "pr.unit.coverage",
+              "selection": "declared-filter-match",
+              "compiled": "yes",
+              "advisory": false,
+              "execution": "unknown",
+              "required": "unknown"
+            },
+            {
+              "job_id": "pr.preview.unit",
+              "selection": "declared-filter-match",
+              "compiled": "yes",
+              "advisory": false,
+              "execution": "unknown",
+              "required": "unknown"
+            }
+          ],
+          "transport": "none",
+          "covers_cells": [
+            "unhealthy timeout"
+          ]
+        },
+        {
+          "test_id": "Microsoft.Azure.Cosmos.Tests::Microsoft.Azure.Documents.AddressEnumeratorTests.GetTransportAddresses_WithReplicaValidationEnabled_ShouldReorderAndDeprioritizeFailedReplicas",
+          "file": "Microsoft.Azure.Cosmos/tests/Microsoft.Azure.Cosmos.Tests/Direct/Routing/AddressEnumeratorTests.cs",
+          "line": 306,
+          "end_line": 380,
+          "kind": "unit",
+          "categories": [],
+          "evidence_level": "V2",
+          "assertion_lines": [
+            343,
+            344,
+            345,
+            354,
+            360,
+            366,
+            373
+          ],
+          "assertion_summary": "Replica validation on: Connected/Unknown first, UnhealthyPending next, Unhealthy and failed last.",
+          "ci_jobs": [
+            {
+              "job_id": "pr.unit",
+              "selection": "declared-filter-match",
+              "compiled": "yes",
+              "advisory": false,
+              "execution": "unknown",
+              "required": "unknown"
+            },
+            {
+              "job_id": "pr.unit.coverage",
+              "selection": "declared-filter-match",
+              "compiled": "yes",
+              "advisory": false,
+              "execution": "unknown",
+              "required": "unknown"
+            },
+            {
+              "job_id": "pr.preview.unit",
+              "selection": "declared-filter-match",
+              "compiled": "yes",
+              "advisory": false,
+              "execution": "unknown",
+              "required": "unknown"
+            }
+          ],
+          "data_driven": true,
+          "transport": "none",
+          "covers_cells": [
+            "validation enabled"
+          ]
+        },
+        {
+          "test_id": "Microsoft.Azure.Cosmos.Tests::Microsoft.Azure.Documents.AddressEnumeratorTests.GetTransportAddresses_WithReplicaValidationEnabledAndUriRemainUnknownForOneMinite_ShouldReorderAndDeprioritizeFailedReplicas",
+          "file": "Microsoft.Azure.Cosmos/tests/Microsoft.Azure.Cosmos.Tests/Direct/Routing/AddressEnumeratorTests.cs",
+          "line": 387,
+          "end_line": 446,
+          "kind": "unit",
+          "categories": [],
+          "evidence_level": "V2",
+          "assertion_lines": [
+            417,
+            418,
+            419,
+            420,
+            421,
+            422,
+            423,
+            443,
+            444,
+            445
+          ],
+          "assertion_summary": "Unknown status older than one minute is treated as healthy for ordering.",
+          "ci_jobs": [
+            {
+              "job_id": "pr.unit",
+              "selection": "declared-filter-match",
+              "compiled": "yes",
+              "advisory": false,
+              "execution": "unknown",
+              "required": "unknown"
+            },
+            {
+              "job_id": "pr.unit.coverage",
+              "selection": "declared-filter-match",
+              "compiled": "yes",
+              "advisory": false,
+              "execution": "unknown",
+              "required": "unknown"
+            },
+            {
+              "job_id": "pr.preview.unit",
+              "selection": "declared-filter-match",
+              "compiled": "yes",
+              "advisory": false,
+              "execution": "unknown",
+              "required": "unknown"
+            }
+          ],
+          "transport": "none",
+          "covers_cells": [
+            "validation enabled"
+          ]
+        },
+        {
+          "test_id": "Microsoft.Azure.Cosmos.Tests::Microsoft.Azure.Documents.AddressEnumeratorTests.GetTransportAddresses_WithReplicaValidationDisabled_ShouldDeprioritizeOnlyFailedReplicas",
+          "file": "Microsoft.Azure.Cosmos/tests/Microsoft.Azure.Cosmos.Tests/Direct/Routing/AddressEnumeratorTests.cs",
+          "line": 454,
+          "end_line": 521,
+          "kind": "unit",
+          "categories": [],
+          "evidence_level": "V2",
+          "assertion_lines": [
+            497,
+            498,
+            499,
+            507,
+            515
+          ],
+          "assertion_summary": "Replica validation off: only failed replicas are deprioritized.",
+          "ci_jobs": [
+            {
+              "job_id": "pr.unit",
+              "selection": "declared-filter-match",
+              "compiled": "yes",
+              "advisory": false,
+              "execution": "unknown",
+              "required": "unknown"
+            },
+            {
+              "job_id": "pr.unit.coverage",
+              "selection": "declared-filter-match",
+              "compiled": "yes",
+              "advisory": false,
+              "execution": "unknown",
+              "required": "unknown"
+            },
+            {
+              "job_id": "pr.preview.unit",
+              "selection": "declared-filter-match",
+              "compiled": "yes",
+              "advisory": false,
+              "execution": "unknown",
+              "required": "unknown"
+            }
+          ],
+          "data_driven": true,
+          "transport": "none",
+          "covers_cells": [
+            "validation disabled"
+          ]
+        },
+        {
+          "test_id": "Microsoft.Azure.Cosmos.Tests::Microsoft.Azure.Cosmos.Direct.Test.TransportAddressUriTests.GetEffectiveHealthStatus_WhenOneMinutePassesAfterUnknownOrUnhealthyPendingStatus_ShouldMarkUriAsHealthy",
+          "file": "Microsoft.Azure.Cosmos/tests/Microsoft.Azure.Cosmos.Tests/Direct/Transport/TransportAddressUriTests.cs",
+          "line": 82,
+          "end_line": 127,
+          "kind": "unit",
+          "categories": [],
+          "evidence_level": "V2",
+          "assertion_lines": [
+            91,
+            92,
+            93,
+            101,
+            106,
+            114
+          ],
+          "assertion_summary": "Effective status of Unknown/UnhealthyPending becomes Healthy after one minute.",
+          "ci_jobs": [
+            {
+              "job_id": "pr.unit",
+              "selection": "declared-filter-match",
+              "compiled": "yes",
+              "advisory": false,
+              "execution": "unknown",
+              "required": "unknown"
+            },
+            {
+              "job_id": "pr.unit.coverage",
+              "selection": "declared-filter-match",
+              "compiled": "yes",
+              "advisory": false,
+              "execution": "unknown",
+              "required": "unknown"
+            },
+            {
+              "job_id": "pr.preview.unit",
+              "selection": "declared-filter-match",
+              "compiled": "yes",
+              "advisory": false,
+              "execution": "unknown",
+              "required": "unknown"
+            }
+          ],
+          "transport": "none",
+          "covers_cells": [
+            "status expiry"
+          ]
+        },
+        {
+          "test_id": "Microsoft.Azure.Cosmos.Tests::Microsoft.Azure.Cosmos.Direct.Test.TransportAddressUriTests.GetEffectiveHealthStatus_WhenOneMinutePassesAfterUnhealthyStatus_ShouldMarkTheUriForRefresh",
+          "file": "Microsoft.Azure.Cosmos/tests/Microsoft.Azure.Cosmos.Tests/Direct/Transport/TransportAddressUriTests.cs",
+          "line": 133,
+          "end_line": 168,
+          "kind": "unit",
+          "categories": [],
+          "evidence_level": "V2",
+          "assertion_lines": [
+            142,
+            143,
+            144,
+            147,
+            155
+          ],
+          "assertion_summary": "Unhealthy older than one minute is flagged ShouldRefreshHealthStatus.",
+          "ci_jobs": [
+            {
+              "job_id": "pr.unit",
+              "selection": "declared-filter-match",
+              "compiled": "yes",
+              "advisory": false,
+              "execution": "unknown",
+              "required": "unknown"
+            },
+            {
+              "job_id": "pr.unit.coverage",
+              "selection": "declared-filter-match",
+              "compiled": "yes",
+              "advisory": false,
+              "execution": "unknown",
+              "required": "unknown"
+            },
+            {
+              "job_id": "pr.preview.unit",
+              "selection": "declared-filter-match",
+              "compiled": "yes",
+              "advisory": false,
+              "execution": "unknown",
+              "required": "unknown"
+            }
+          ],
+          "transport": "none",
+          "covers_cells": [
+            "refresh flag"
+          ]
+        }
+      ],
+      "gaps": [],
+      "peer_sdk_refs": []
+    },
+    {
+      "behavior_id": "B-DIRECT-007",
+      "title": "GatewayAddressCache refresh: forceRefresh dedupe, suboptimal-replica refresh, and replica validation of unhealthy addresses",
+      "lane_ids": [
+        "F-13",
+        "F-10"
+      ],
+      "component_ids": [
+        "core.direct-consistency"
+      ],
+      "source_refs": [
+        "Microsoft.Azure.Cosmos/src/Routing/GatewayAddressCache.cs:215-390",
+        "Microsoft.Azure.Cosmos/src/Routing/GatewayAddressCache.cs:649-720"
+      ],
+      "statement": "TryGetAddressesAsync with forceRefresh re-fetches only if the cached entry is the stale one seen by the caller, refreshes in the background when the replica set is suboptimal or contains Unhealthy URIs older than one minute, merges refreshed addresses preserving health state (SetRefreshedIfUnhealthy), and with replica validation enabled opens connections to Unknown/Unhealthy replicas to validate them.",
+      "cells": {
+        "setting": "replica validation enabled/disabled",
+        "trigger": "forceRefresh, suboptimal set, unhealthy > 1 min, listener-marked"
+      },
+      "authority": "SDK source at pin 417ca338 is current behavior, not a contract. Direct source lives at Microsoft.Azure.Cosmos/Direct/src (Microsoft.Azure.Cosmos.Direct.csproj, IsPackable=false) and is compiled into the SDK via ProjectReference (Microsoft.Azure.Cosmos.csproj:123-125, packed by IncludeDirectProjectOutput 210-224) for OSS builds; with ProjectRef=True the csproj errors (Direct csproj:67-69) and internal builds use the original closed Direct project, so the migration is ongoing and shipped bits may come from a different source of truth. GatewayAddressCache itself is in Microsoft.Azure.Cosmos/src (not Direct/src).",
+      "cosmos_concept_refs": [
+        "cosmosdb-design-docs:src/content/docs/06-transport-layer-rntbd.mdx#connectivity-routes",
+        "cosmosdb-design-docs:src/content/docs/05-replication-consistency.mdx#local-replication--within-a-region"
+      ],
+      "interacts_with": [
+        "B-DIRECT-004",
+        "B-DIRECT-005",
+        "B-DIRECT-006"
+      ],
+      "tests": [
+        {
+          "test_id": "Microsoft.Azure.Cosmos.Tests::Microsoft.Azure.Cosmos.GatewayAddressCacheTests.TestGatewayAddressCacheAvoidCacheRefresWhenAlreadyUpdatedAsync",
+          "file": "Microsoft.Azure.Cosmos/tests/Microsoft.Azure.Cosmos.Tests/GatewayAddressCacheTests.cs",
+          "line": 203,
+          "end_line": 283,
+          "kind": "unit",
+          "categories": [],
+          "evidence_level": "V2",
+          "assertion_lines": [
+            254,
+            255,
+            256,
+            257,
+            277,
+            278,
+            279,
+            280,
+            282
+          ],
+          "assertion_summary": "forceRefresh with a stale cached value does not re-fetch when another caller already refreshed; HTTP call counts verified.",
+          "ci_jobs": [
+            {
+              "job_id": "pr.unit",
+              "selection": "declared-filter-match",
+              "compiled": "yes",
+              "advisory": false,
+              "execution": "unknown",
+              "required": "unknown"
+            },
+            {
+              "job_id": "pr.unit.coverage",
+              "selection": "declared-filter-match",
+              "compiled": "yes",
+              "advisory": false,
+              "execution": "unknown",
+              "required": "unknown"
+            },
+            {
+              "job_id": "pr.preview.unit",
+              "selection": "declared-filter-match",
+              "compiled": "yes",
+              "advisory": false,
+              "execution": "unknown",
+              "required": "unknown"
+            }
+          ],
+          "data_driven": true,
+          "transport": "mock",
+          "covers_cells": [
+            "forceRefresh dedupe"
+          ]
+        },
+        {
+          "test_id": "Microsoft.Azure.Cosmos.Tests::Microsoft.Azure.Cosmos.GatewayAddressCacheTests.TestGatewayAddressCacheAutoRefreshOnSuboptimalPartition",
+          "file": "Microsoft.Azure.Cosmos/tests/Microsoft.Azure.Cosmos.Tests/GatewayAddressCacheTests.cs",
+          "line": 72,
+          "end_line": 113,
+          "kind": "unit",
+          "categories": [],
+          "evidence_level": "V1",
+          "assertion_lines": [
+            101,
+            112
+          ],
+          "assertion_summary": "Suboptimal (short) replica set triggers a background refresh; uses Task.Delay(3000) so it is timing-sensitive.",
+          "ci_jobs": [
+            {
+              "job_id": "pr.unit",
+              "selection": "declared-filter-match",
+              "compiled": "yes",
+              "advisory": false,
+              "execution": "unknown",
+              "required": "unknown"
+            },
+            {
+              "job_id": "pr.unit.coverage",
+              "selection": "declared-filter-match",
+              "compiled": "yes",
+              "advisory": false,
+              "execution": "unknown",
+              "required": "unknown"
+            },
+            {
+              "job_id": "pr.preview.unit",
+              "selection": "declared-filter-match",
+              "compiled": "yes",
+              "advisory": false,
+              "execution": "unknown",
+              "required": "unknown"
+            }
+          ],
+          "data_driven": true,
+          "transport": "mock",
+          "covers_cells": [
+            "suboptimal refresh"
+          ]
+        },
+        {
+          "test_id": "Microsoft.Azure.Cosmos.Tests::Microsoft.Azure.Cosmos.GatewayAddressCacheTests.TryGetAddressesAsync_WhenPartitionTargetReplicaSetSizeIsLowerThanAccountMax_ShouldNotForceRefreshTheReducedReplicaSet",
+          "file": "Microsoft.Azure.Cosmos/tests/Microsoft.Azure.Cosmos.Tests/GatewayAddressCacheTests.cs",
+          "line": 301,
+          "end_line": 377,
+          "kind": "unit",
+          "categories": [],
+          "evidence_level": "V2",
+          "assertion_lines": [
+            348,
+            349,
+            350,
+            365,
+            366,
+            367,
+            368,
+            374
+          ],
+          "assertion_summary": "A partition whose target replica set size is below the account max accepts a 3-replica set without repeated forced refresh.",
+          "ci_jobs": [
+            {
+              "job_id": "pr.unit",
+              "selection": "declared-filter-match",
+              "compiled": "yes",
+              "advisory": false,
+              "execution": "unknown",
+              "required": "unknown"
+            },
+            {
+              "job_id": "pr.unit.coverage",
+              "selection": "declared-filter-match",
+              "compiled": "yes",
+              "advisory": false,
+              "execution": "unknown",
+              "required": "unknown"
+            },
+            {
+              "job_id": "pr.preview.unit",
+              "selection": "declared-filter-match",
+              "compiled": "yes",
+              "advisory": false,
+              "execution": "unknown",
+              "required": "unknown"
+            }
+          ],
+          "transport": "mock",
+          "covers_cells": [
+            "reduced replica set"
+          ]
+        },
+        {
+          "test_id": "Microsoft.Azure.Cosmos.Tests::Microsoft.Azure.Cosmos.GatewayAddressCacheTests.TryGetAddressesAsync_WhenReplicaVlidationEnabled_ShouldValidateUnhealthyReplicasHealth",
+          "file": "Microsoft.Azure.Cosmos/tests/Microsoft.Azure.Cosmos.Tests/GatewayAddressCacheTests.cs",
+          "line": 1112,
+          "end_line": 1242,
+          "kind": "unit",
+          "categories": [],
+          "evidence_level": "V2",
+          "assertion_lines": [
+            1159,
+            1178,
+            1179,
+            1190,
+            1191,
+            1192,
+            1208,
+            1209,
+            1210,
+            1222,
+            1223,
+            1227
+          ],
+          "assertion_summary": "Replica validation enabled: unhealthy/unknown replicas returned from a refresh are validated by opening connections (open-connection handler calls and resulting status asserted).",
+          "ci_jobs": [
+            {
+              "job_id": "pr.unit",
+              "selection": "declared-filter-match",
+              "compiled": "yes",
+              "advisory": false,
+              "execution": "unknown",
+              "required": "unknown"
+            },
+            {
+              "job_id": "pr.unit.coverage",
+              "selection": "declared-filter-match",
+              "compiled": "yes",
+              "advisory": false,
+              "execution": "unknown",
+              "required": "unknown"
+            },
+            {
+              "job_id": "pr.preview.unit",
+              "selection": "declared-filter-match",
+              "compiled": "yes",
+              "advisory": false,
+              "execution": "unknown",
+              "required": "unknown"
+            }
+          ],
+          "data_driven": true,
+          "transport": "mock",
+          "covers_cells": [
+            "validation enabled"
+          ]
+        },
+        {
+          "test_id": "Microsoft.Azure.Cosmos.Tests::Microsoft.Azure.Cosmos.GatewayAddressCacheTests.TryGetAddressesAsync_WhenReplicaVlidationEnabledAndUnhealthyUriExistsForOneMinute_ShouldForceRefreshUnhealthyReplicas",
+          "file": "Microsoft.Azure.Cosmos/tests/Microsoft.Azure.Cosmos.Tests/GatewayAddressCacheTests.cs",
+          "line": 1249,
+          "end_line": 1451,
+          "kind": "unit",
+          "categories": [],
+          "evidence_level": "V2",
+          "assertion_lines": [
+            1304,
+            1337,
+            1338,
+            1342,
+            1343,
+            1344,
+            1360,
+            1361,
+            1362,
+            1376,
+            1377,
+            1414,
+            1436,
+            1437,
+            1438,
+            1439
+          ],
+          "assertion_summary": "An Unhealthy URI older than one minute forces a background refresh and revalidation.",
+          "ci_jobs": [
+            {
+              "job_id": "pr.unit",
+              "selection": "declared-filter-match",
+              "compiled": "yes",
+              "advisory": false,
+              "execution": "unknown",
+              "required": "unknown"
+            },
+            {
+              "job_id": "pr.unit.coverage",
+              "selection": "declared-filter-match",
+              "compiled": "yes",
+              "advisory": false,
+              "execution": "unknown",
+              "required": "unknown"
+            },
+            {
+              "job_id": "pr.preview.unit",
+              "selection": "declared-filter-match",
+              "compiled": "yes",
+              "advisory": false,
+              "execution": "unknown",
+              "required": "unknown"
+            }
+          ],
+          "data_driven": true,
+          "transport": "mock",
+          "covers_cells": [
+            "unhealthy >1 min refresh"
+          ]
+        },
+        {
+          "test_id": "Microsoft.Azure.Cosmos.Tests::Microsoft.Azure.Cosmos.GatewayAddressCacheTests.TryGetAddressesAsync_WhenReplicaVlidationEnabledAndCSListenerMarksReplicaUnhealthyWithParallelInvocation_ShouldValidateUnhealthyReplicasOnce",
+          "file": "Microsoft.Azure.Cosmos/tests/Microsoft.Azure.Cosmos.Tests/GatewayAddressCacheTests.cs",
+          "line": 1460,
+          "end_line": 1592,
+          "kind": "unit",
+          "categories": [],
+          "evidence_level": "V1",
+          "assertion_lines": [
+            1577
+          ],
+          "assertion_summary": "Connection-state listener marks a replica unhealthy; parallel lookups validate it once (single verify at 1577).",
+          "ci_jobs": [
+            {
+              "job_id": "pr.unit",
+              "selection": "declared-filter-match",
+              "compiled": "yes",
+              "advisory": false,
+              "execution": "unknown",
+              "required": "unknown"
+            },
+            {
+              "job_id": "pr.unit.coverage",
+              "selection": "declared-filter-match",
+              "compiled": "yes",
+              "advisory": false,
+              "execution": "unknown",
+              "required": "unknown"
+            },
+            {
+              "job_id": "pr.preview.unit",
+              "selection": "declared-filter-match",
+              "compiled": "yes",
+              "advisory": false,
+              "execution": "unknown",
+              "required": "unknown"
+            }
+          ],
+          "transport": "mock",
+          "covers_cells": [
+            "listener + validation"
+          ]
+        },
+        {
+          "test_id": "Microsoft.Azure.Cosmos.Tests::Microsoft.Azure.Cosmos.GatewayAddressCacheTests.TryGetAddressesAsync_WhenReplicaVlidationDisabled_ShouldNotValidateUnhealthyReplicas",
+          "file": "Microsoft.Azure.Cosmos/tests/Microsoft.Azure.Cosmos.Tests/GatewayAddressCacheTests.cs",
+          "line": 1598,
+          "end_line": 1687,
+          "kind": "unit",
+          "categories": [],
+          "evidence_level": "V2",
+          "assertion_lines": [
+            1640,
+            1648,
+            1649,
+            1650,
+            1666,
+            1667,
+            1668,
+            1675,
+            1676,
+            1680
+          ],
+          "assertion_summary": "Replica validation disabled: no open-connection validation calls.",
+          "ci_jobs": [
+            {
+              "job_id": "pr.unit",
+              "selection": "declared-filter-match",
+              "compiled": "yes",
+              "advisory": false,
+              "execution": "unknown",
+              "required": "unknown"
+            },
+            {
+              "job_id": "pr.unit.coverage",
+              "selection": "declared-filter-match",
+              "compiled": "yes",
+              "advisory": false,
+              "execution": "unknown",
+              "required": "unknown"
+            },
+            {
+              "job_id": "pr.preview.unit",
+              "selection": "declared-filter-match",
+              "compiled": "yes",
+              "advisory": false,
+              "execution": "unknown",
+              "required": "unknown"
+            }
+          ],
+          "data_driven": true,
+          "transport": "mock",
+          "covers_cells": [
+            "validation disabled"
+          ]
+        }
+      ],
+      "gaps": [
+        {
+          "gap_id": "G-DIRECT-007-1",
+          "severity": "low",
+          "summary": "TestGatewayAddressCacheAutoRefreshOnSuboptimalPartition relies on Task.Delay(3000) wall-clock timing for the background refresh.",
+          "suggested_test": "Replace the delay with a TaskCompletionSource signaled by the mocked HTTP handler and assert the refresh call count."
+        }
+      ],
+      "peer_sdk_refs": []
+    },
+    {
+      "behavior_id": "B-DIRECT-008",
+      "title": "QuorumReader: Strong/BoundedStaleness reads require a read quorum of replicas at the same LSN; otherwise retry, then Gone (ReadQuorumNotMet)",
+      "lane_ids": [
+        "F-09",
+        "F-10",
+        "F-13"
+      ],
+      "component_ids": [
+        "core.direct-consistency"
+      ],
+      "source_refs": [
+        "Microsoft.Azure.Cosmos/Direct/src/Store/QuorumReader.cs:52-57",
+        "Microsoft.Azure.Cosmos/Direct/src/Store/QuorumReader.cs:87-265",
+        "Microsoft.Azure.Cosmos/Direct/src/Store/QuorumReader.cs:303-460"
+      ],
+      "statement": "For Strong and BoundedStaleness reads QuorumReader reads a quorum (majority of the replica set, including the primary where needed), ignores responses with invalid LSN, selects the quorum LSN/GCLSN, and when the quorum is not met after its retries (and primary read fallback) throws GoneException with Server_ReadQuorumNotMet so the request retries.",
+      "cells": {
+        "consistency": "Strong, BoundedStaleness (LatestCommitted strategy)",
+        "replicas": "3 and 4"
+      },
+      "authority": "SDK source at pin 417ca338 is current behavior, not a contract. Direct source lives at Microsoft.Azure.Cosmos/Direct/src (Microsoft.Azure.Cosmos.Direct.csproj, IsPackable=false) and is compiled into the SDK via ProjectReference (Microsoft.Azure.Cosmos.csproj:123-125, packed by IncludeDirectProjectOutput 210-224) for OSS builds; with ProjectRef=True the csproj errors (Direct csproj:67-69) and internal builds use the original closed Direct project, so the migration is ongoing and shipped bits may come from a different source of truth.",
+      "cosmos_concept_refs": [
+        "cosmosdb-design-docs:src/content/docs/05-replication-consistency.mdx#read-path--consistencyreader-internals",
+        "cosmosdb-design-docs:src/content/docs/05-replication-consistency.mdx#strong-consistency-linearizable",
+        "cosmosdb-design-docs:src/content/docs/05-replication-consistency.mdx#bounded-staleness-consistency"
+      ],
+      "interacts_with": [
+        "B-DIRECT-009",
+        "B-SESSION-009"
+      ],
+      "tests": [
+        {
+          "test_id": "Microsoft.Azure.Cosmos.Tests::Microsoft.Azure.Documents.QuorumReaderTests.QuorumWithInvalidLSNResponses",
+          "file": "Microsoft.Azure.Cosmos/tests/Microsoft.Azure.Cosmos.Tests/Direct/Store/QuorumReaderTests.cs",
+          "line": 381,
+          "end_line": 448,
+          "kind": "unit",
+          "categories": [],
+          "evidence_level": "V2",
+          "assertion_lines": [
+            438,
+            440,
+            447
+          ],
+          "assertion_summary": "Replica responses with invalid (-1) LSN are not counted towards the quorum.",
+          "ci_jobs": [
+            {
+              "job_id": "pr.unit",
+              "selection": "declared-filter-match",
+              "compiled": "yes",
+              "advisory": false,
+              "execution": "unknown",
+              "required": "unknown"
+            },
+            {
+              "job_id": "pr.unit.coverage",
+              "selection": "declared-filter-match",
+              "compiled": "yes",
+              "advisory": false,
+              "execution": "unknown",
+              "required": "unknown"
+            },
+            {
+              "job_id": "pr.preview.unit",
+              "selection": "declared-filter-match",
+              "compiled": "yes",
+              "advisory": false,
+              "execution": "unknown",
+              "required": "unknown"
+            }
+          ],
+          "data_driven": true,
+          "transport": "mock",
+          "covers_cells": [
+            "invalid LSN"
+          ]
+        },
+        {
+          "test_id": "Microsoft.Azure.Cosmos.Tests::Microsoft.Azure.Documents.QuorumReaderTests.ReadStrong_ThreeReplicas_IncludesPrimaryInQuorumRead",
+          "file": "Microsoft.Azure.Cosmos/tests/Microsoft.Azure.Cosmos.Tests/Direct/Store/QuorumReaderTests.cs",
+          "line": 2298,
+          "end_line": 2359,
+          "kind": "unit",
+          "categories": [],
+          "evidence_level": "V2",
+          "assertion_lines": [
+            2347,
+            2348,
+            2356
+          ],
+          "assertion_summary": "Strong read with a 3-replica set includes the primary in the quorum read.",
+          "ci_jobs": [
+            {
+              "job_id": "pr.unit",
+              "selection": "declared-filter-match",
+              "compiled": "yes",
+              "advisory": false,
+              "execution": "unknown",
+              "required": "unknown"
+            },
+            {
+              "job_id": "pr.unit.coverage",
+              "selection": "declared-filter-match",
+              "compiled": "yes",
+              "advisory": false,
+              "execution": "unknown",
+              "required": "unknown"
+            },
+            {
+              "job_id": "pr.preview.unit",
+              "selection": "declared-filter-match",
+              "compiled": "yes",
+              "advisory": false,
+              "execution": "unknown",
+              "required": "unknown"
+            }
+          ],
+          "transport": "mock",
+          "covers_cells": [
+            "strong",
+            "3 replicas"
+          ]
+        },
+        {
+          "test_id": "Microsoft.Azure.Cosmos.Tests::Microsoft.Azure.Cosmos.StoreReaderTest.GlobalStrongConsistencyMockTest",
+          "file": "Microsoft.Azure.Cosmos/tests/Microsoft.Azure.Cosmos.Tests/StoreReaderTest.cs",
+          "line": 713,
+          "end_line": 893,
+          "kind": "unit",
+          "categories": [],
+          "evidence_level": "V2",
+          "assertion_lines": [
+            791,
+            796,
+            838,
+            845,
+            846,
+            886,
+            891
+          ],
+          "assertion_summary": "Strong read: quorum selects LSN 100 and global committed LSN; when replicas lag, ReadStrongAsync throws GoneException after barrier retries; with PerformLocalRefreshOnGoneException it recovers. Asserts selected LSNs.",
+          "ci_jobs": [
+            {
+              "job_id": "pr.unit",
+              "selection": "declared-filter-match",
+              "compiled": "yes",
+              "advisory": false,
+              "execution": "unknown",
+              "required": "unknown"
+            },
+            {
+              "job_id": "pr.unit.coverage",
+              "selection": "declared-filter-match",
+              "compiled": "yes",
+              "advisory": false,
+              "execution": "unknown",
+              "required": "unknown"
+            },
+            {
+              "job_id": "pr.preview.unit",
+              "selection": "declared-filter-match",
+              "compiled": "yes",
+              "advisory": false,
+              "execution": "unknown",
+              "required": "unknown"
+            }
+          ],
+          "transport": "mock",
+          "covers_cells": [
+            "strong",
+            "global strong",
+            "quorum not met -> Gone"
+          ]
+        },
+        {
+          "test_id": "Microsoft.Azure.Cosmos.Tests::Microsoft.Azure.Documents.QuorumReaderTests.ReadQuorum_WithLatestCommittedStrategy_PerformsQuorumReadAsync",
+          "file": "Microsoft.Azure.Cosmos/tests/Microsoft.Azure.Cosmos.Tests/Direct/Store/QuorumReaderTests.cs",
+          "line": 1423,
+          "end_line": 1488,
+          "kind": "unit",
+          "categories": [],
+          "evidence_level": "V1",
+          "assertion_lines": [
+            1484,
+            1485,
+            1486
+          ],
+          "assertion_summary": "LatestCommitted read strategy goes through a quorum read (call pattern asserted).",
+          "ci_jobs": [
+            {
+              "job_id": "pr.unit",
+              "selection": "declared-filter-match",
+              "compiled": "yes",
+              "advisory": false,
+              "execution": "unknown",
+              "required": "unknown"
+            },
+            {
+              "job_id": "pr.unit.coverage",
+              "selection": "declared-filter-match",
+              "compiled": "yes",
+              "advisory": false,
+              "execution": "unknown",
+              "required": "unknown"
+            },
+            {
+              "job_id": "pr.preview.unit",
+              "selection": "declared-filter-match",
+              "compiled": "yes",
+              "advisory": false,
+              "execution": "unknown",
+              "required": "unknown"
+            }
+          ],
+          "transport": "mock",
+          "covers_cells": [
+            "latest committed"
+          ]
+        },
+        {
+          "test_id": "Microsoft.Azure.Cosmos.Tests::Microsoft.Azure.Documents.QuorumReaderTests.ValidatesReadMultipleReplicaAsyncExcludesGoneReplicas",
+          "file": "Microsoft.Azure.Cosmos/tests/Microsoft.Azure.Cosmos.Tests/Direct/Store/QuorumReaderTests.cs",
+          "line": 30,
+          "end_line": 155,
+          "kind": "unit",
+          "categories": [],
+          "evidence_level": "V1",
+          "assertion_lines": [
+            145,
+            146,
+            147,
+            150,
+            151,
+            152
+          ],
+          "assertion_summary": "ReadMultipleReplicaAsync with one replica returning 410; asserts response counts. NOTE: line 152 asserts a Gone response IS present while its message says it should not be included - name and assert disagree.",
+          "ci_jobs": [
+            {
+              "job_id": "pr.unit",
+              "selection": "declared-filter-match",
+              "compiled": "yes",
+              "advisory": false,
+              "execution": "unknown",
+              "required": "unknown"
+            },
+            {
+              "job_id": "pr.unit.coverage",
+              "selection": "declared-filter-match",
+              "compiled": "yes",
+              "advisory": false,
+              "execution": "unknown",
+              "required": "unknown"
+            },
+            {
+              "job_id": "pr.preview.unit",
+              "selection": "declared-filter-match",
+              "compiled": "yes",
+              "advisory": false,
+              "execution": "unknown",
+              "required": "unknown"
+            }
+          ],
+          "transport": "mock",
+          "covers_cells": [
+            "multi-replica read with 410"
+          ]
+        }
+      ],
+      "gaps": [
+        {
+          "gap_id": "G-DIRECT-008-1",
+          "severity": "medium",
+          "summary": "No test references SubStatusCodes Server_ReadQuorumNotMet; the quorum-not-met -> Gone substatus is unasserted, and no test targets the BoundedStaleness (ReadMode.BoundedStaleness) quorum path specifically.",
+          "suggested_test": "QuorumReader with replicas returning divergent LSNs that never converge; ReadStrongAsync/ReadBoundedStaleness; assert GoneException with Server_ReadQuorumNotMet."
+        },
+        {
+          "gap_id": "G-DIRECT-008-2",
+          "severity": "low",
+          "summary": "ValidatesReadMultipleReplicaAsyncExcludesGoneReplicas asserts the opposite of its name/message (a Gone response IS included at line 152).",
+          "suggested_test": "Rename the test or fix the assertion to match the intended behavior after confirming with owners."
+        }
+      ],
+      "peer_sdk_refs": []
+    },
+    {
+      "behavior_id": "B-DIRECT-009",
+      "title": "Read barrier: retries until replicas reach the target LSN/GCLSN, falls back to primary on 410/1022, yields early on all-429, and fails Gone on timeout",
+      "lane_ids": [
+        "F-09",
+        "F-10",
+        "F-13"
+      ],
+      "component_ids": [
+        "core.direct-consistency"
+      ],
+      "source_refs": [
+        "Microsoft.Azure.Cosmos/Direct/src/Store/QuorumReader.cs:612-850"
+      ],
+      "statement": "WaitForReadBarrierAsync re-reads replicas (6 attempts, 5 ms delay; 30 for multi-region) until the barrier LSN and, for global strong, GCLSN are met; a replica 410/1022 LeaseNotFound triggers a primary-only barrier; when early-yield is enabled and all replicas return 429 the throttled response is returned; exceeding the time budget throws GoneException (Server_ReadBarrierFailed).",
+      "cells": {
+        "consistency": "Strong / global strong",
+        "failure": "410/1022, 429, timeout, insufficient GCLSN"
+      },
+      "authority": "SDK source at pin 417ca338 is current behavior, not a contract. Direct source lives at Microsoft.Azure.Cosmos/Direct/src (Microsoft.Azure.Cosmos.Direct.csproj, IsPackable=false) and is compiled into the SDK via ProjectReference (Microsoft.Azure.Cosmos.csproj:123-125, packed by IncludeDirectProjectOutput 210-224) for OSS builds; with ProjectRef=True the csproj errors (Direct csproj:67-69) and internal builds use the original closed Direct project, so the migration is ongoing and shipped bits may come from a different source of truth.",
+      "cosmos_concept_refs": [
+        "cosmosdb-design-docs:src/content/docs/05-replication-consistency.mdx#read-path--consistencyreader-internals",
+        "cosmosdb-design-docs:src/content/docs/05-replication-consistency.mdx#replication-and-acknowledgment-boundaries"
+      ],
+      "interacts_with": [
+        "B-DIRECT-008",
+        "B-RETRY-001"
+      ],
+      "tests": [
+        {
+          "test_id": "Microsoft.Azure.Cosmos.Tests::Microsoft.Azure.Documents.QuorumReaderTests.ReadBarrier_ReplicaGone1022_PrimarySuccess_ShouldSucceed",
+          "file": "Microsoft.Azure.Cosmos/tests/Microsoft.Azure.Cosmos.Tests/Direct/Store/QuorumReaderTests.cs",
+          "line": 805,
+          "end_line": 909,
+          "kind": "unit",
+          "categories": [],
+          "evidence_level": "V2",
+          "assertion_lines": [
+            907,
+            908
+          ],
+          "assertion_summary": "Read barrier: secondary returns 410/1022 LeaseNotFound, barrier is retried on the primary and succeeds.",
+          "ci_jobs": [
+            {
+              "job_id": "pr.unit",
+              "selection": "declared-filter-match",
+              "compiled": "yes",
+              "advisory": false,
+              "execution": "unknown",
+              "required": "unknown"
+            },
+            {
+              "job_id": "pr.unit.coverage",
+              "selection": "declared-filter-match",
+              "compiled": "yes",
+              "advisory": false,
+              "execution": "unknown",
+              "required": "unknown"
+            },
+            {
+              "job_id": "pr.preview.unit",
+              "selection": "declared-filter-match",
+              "compiled": "yes",
+              "advisory": false,
+              "execution": "unknown",
+              "required": "unknown"
+            }
+          ],
+          "transport": "mock",
+          "covers_cells": [
+            "410/1022 -> primary"
+          ]
+        },
+        {
+          "test_id": "Microsoft.Azure.Cosmos.Tests::Microsoft.Azure.Documents.QuorumReaderTests.ReadBarrier_ReplicaGone1022_PrimaryOtherError_ShouldThrowException",
+          "file": "Microsoft.Azure.Cosmos/tests/Microsoft.Azure.Cosmos.Tests/Direct/Store/QuorumReaderTests.cs",
+          "line": 913,
+          "end_line": 1014,
+          "kind": "unit",
+          "categories": [],
+          "evidence_level": "V2",
+          "assertion_lines": [
+            1010
+          ],
+          "assertion_summary": "Primary fallback failing with another error surfaces that error.",
+          "ci_jobs": [
+            {
+              "job_id": "pr.unit",
+              "selection": "declared-filter-match",
+              "compiled": "yes",
+              "advisory": false,
+              "execution": "unknown",
+              "required": "unknown"
+            },
+            {
+              "job_id": "pr.unit.coverage",
+              "selection": "declared-filter-match",
+              "compiled": "yes",
+              "advisory": false,
+              "execution": "unknown",
+              "required": "unknown"
+            },
+            {
+              "job_id": "pr.preview.unit",
+              "selection": "declared-filter-match",
+              "compiled": "yes",
+              "advisory": false,
+              "execution": "unknown",
+              "required": "unknown"
+            }
+          ],
+          "transport": "mock",
+          "covers_cells": [
+            "410/1022 -> primary error"
+          ]
+        },
+        {
+          "test_id": "Microsoft.Azure.Cosmos.Tests::Microsoft.Azure.Documents.QuorumReaderTests.ReadBarrier_ReplicaGone1022_PrimaryGone1022_ShouldThrowGoneException",
+          "file": "Microsoft.Azure.Cosmos/tests/Microsoft.Azure.Cosmos.Tests/Direct/Store/QuorumReaderTests.cs",
+          "line": 1016,
+          "end_line": 1103,
+          "kind": "unit",
+          "categories": [],
+          "evidence_level": "V2",
+          "assertion_lines": [
+            1099
+          ],
+          "assertion_summary": "Primary also 410/1022 -> GoneException.",
+          "ci_jobs": [
+            {
+              "job_id": "pr.unit",
+              "selection": "declared-filter-match",
+              "compiled": "yes",
+              "advisory": false,
+              "execution": "unknown",
+              "required": "unknown"
+            },
+            {
+              "job_id": "pr.unit.coverage",
+              "selection": "declared-filter-match",
+              "compiled": "yes",
+              "advisory": false,
+              "execution": "unknown",
+              "required": "unknown"
+            },
+            {
+              "job_id": "pr.preview.unit",
+              "selection": "declared-filter-match",
+              "compiled": "yes",
+              "advisory": false,
+              "execution": "unknown",
+              "required": "unknown"
+            }
+          ],
+          "transport": "mock",
+          "covers_cells": [
+            "410/1022 both"
+          ]
+        },
+        {
+          "test_id": "Microsoft.Azure.Cosmos.Tests::Microsoft.Azure.Documents.QuorumReaderTests.ReadBarrier_ReplicaGone1022_PrimaryInsufficientGCLSN_ShouldFail",
+          "file": "Microsoft.Azure.Cosmos/tests/Microsoft.Azure.Cosmos.Tests/Direct/Store/QuorumReaderTests.cs",
+          "line": 1105,
+          "end_line": 1207,
+          "kind": "unit",
+          "categories": [],
+          "evidence_level": "V2",
+          "assertion_lines": [
+            1203
+          ],
+          "assertion_summary": "Primary response below the required GCLSN does not satisfy the barrier.",
+          "ci_jobs": [
+            {
+              "job_id": "pr.unit",
+              "selection": "declared-filter-match",
+              "compiled": "yes",
+              "advisory": false,
+              "execution": "unknown",
+              "required": "unknown"
+            },
+            {
+              "job_id": "pr.unit.coverage",
+              "selection": "declared-filter-match",
+              "compiled": "yes",
+              "advisory": false,
+              "execution": "unknown",
+              "required": "unknown"
+            },
+            {
+              "job_id": "pr.preview.unit",
+              "selection": "declared-filter-match",
+              "compiled": "yes",
+              "advisory": false,
+              "execution": "unknown",
+              "required": "unknown"
+            }
+          ],
+          "transport": "mock",
+          "covers_cells": [
+            "insufficient GCLSN"
+          ]
+        },
+        {
+          "test_id": "Microsoft.Azure.Cosmos.Tests::Microsoft.Azure.Documents.QuorumReaderTests.ReadBarrier_NonFirstReplicaGone1022_PrimarySuccess_ShouldSucceed",
+          "file": "Microsoft.Azure.Cosmos/tests/Microsoft.Azure.Cosmos.Tests/Direct/Store/QuorumReaderTests.cs",
+          "line": 1226,
+          "end_line": 1349,
+          "kind": "unit",
+          "categories": [
+            "Integration"
+          ],
+          "evidence_level": "V2",
+          "assertion_lines": [
+            1321,
+            1345,
+            1346,
+            1347,
+            1348
+          ],
+          "assertion_summary": "LeaseNotFound from a non-first replica also triggers the primary fallback.",
+          "ci_jobs": [
+            {
+              "job_id": "pr.unit",
+              "selection": "declared-filter-match",
+              "compiled": "yes",
+              "advisory": false,
+              "execution": "unknown",
+              "required": "unknown"
+            },
+            {
+              "job_id": "pr.unit.coverage",
+              "selection": "declared-filter-match",
+              "compiled": "yes",
+              "advisory": false,
+              "execution": "unknown",
+              "required": "unknown"
+            },
+            {
+              "job_id": "pr.preview.unit",
+              "selection": "declared-filter-match",
+              "compiled": "yes",
+              "advisory": false,
+              "execution": "unknown",
+              "required": "unknown"
+            }
+          ],
+          "data_driven": true,
+          "transport": "mock",
+          "covers_cells": [
+            "410/1022 non-first"
+          ]
+        },
+        {
+          "test_id": "Microsoft.Azure.Cosmos.Tests::Microsoft.Azure.Documents.QuorumReaderTests.ReadBarrier_Timeout_ThrowsGoneExceptionWithReadBarrierSubStatus",
+          "file": "Microsoft.Azure.Cosmos/tests/Microsoft.Azure.Cosmos.Tests/Direct/Store/QuorumReaderTests.cs",
+          "line": 1824,
+          "end_line": 1888,
+          "kind": "unit",
+          "categories": [],
+          "evidence_level": "V2",
+          "assertion_lines": [
+            1882,
+            1887
+          ],
+          "assertion_summary": "Barrier exceeding its time budget throws GoneException with Server_ReadBarrierFailed-family substatus.",
+          "ci_jobs": [
+            {
+              "job_id": "pr.unit",
+              "selection": "declared-filter-match",
+              "compiled": "yes",
+              "advisory": false,
+              "execution": "unknown",
+              "required": "unknown"
+            },
+            {
+              "job_id": "pr.unit.coverage",
+              "selection": "declared-filter-match",
+              "compiled": "yes",
+              "advisory": false,
+              "execution": "unknown",
+              "required": "unknown"
+            },
+            {
+              "job_id": "pr.preview.unit",
+              "selection": "declared-filter-match",
+              "compiled": "yes",
+              "advisory": false,
+              "execution": "unknown",
+              "required": "unknown"
+            }
+          ],
+          "transport": "mock",
+          "covers_cells": [
+            "barrier timeout"
+          ]
+        },
+        {
+          "test_id": "Microsoft.Azure.Cosmos.Tests::Microsoft.Azure.Documents.QuorumReaderTests.ReadBarrier_All429_ReturnsThrottledResponseAsync",
+          "file": "Microsoft.Azure.Cosmos/tests/Microsoft.Azure.Cosmos.Tests/Direct/Store/QuorumReaderTests.cs",
+          "line": 450,
+          "end_line": 486,
+          "kind": "unit",
+          "categories": [],
+          "evidence_level": "V2",
+          "assertion_lines": [
+            484,
+            485
+          ],
+          "assertion_summary": "Early-yield on: all replicas 429 during the barrier -> throttled response returned instead of retrying.",
+          "ci_jobs": [
+            {
+              "job_id": "pr.unit",
+              "selection": "declared-filter-match",
+              "compiled": "yes",
+              "advisory": false,
+              "execution": "unknown",
+              "required": "unknown"
+            },
+            {
+              "job_id": "pr.unit.coverage",
+              "selection": "declared-filter-match",
+              "compiled": "yes",
+              "advisory": false,
+              "execution": "unknown",
+              "required": "unknown"
+            },
+            {
+              "job_id": "pr.preview.unit",
+              "selection": "declared-filter-match",
+              "compiled": "yes",
+              "advisory": false,
+              "execution": "unknown",
+              "required": "unknown"
+            }
+          ],
+          "transport": "mock",
+          "covers_cells": [
+            "429 early yield"
+          ]
+        },
+        {
+          "test_id": "Microsoft.Azure.Cosmos.Tests::Microsoft.Azure.Documents.QuorumReaderTests.ReadBarrier_FlagDisabled_All429_DoesNotYieldEarlyAsync",
+          "file": "Microsoft.Azure.Cosmos/tests/Microsoft.Azure.Cosmos.Tests/Direct/Store/QuorumReaderTests.cs",
+          "line": 736,
+          "end_line": 803,
+          "kind": "unit",
+          "categories": [],
+          "evidence_level": "V2",
+          "assertion_lines": [
+            791
+          ],
+          "assertion_summary": "Early-yield off: all-429 barrier does not yield early.",
+          "ci_jobs": [
+            {
+              "job_id": "pr.unit",
+              "selection": "declared-filter-match",
+              "compiled": "yes",
+              "advisory": false,
+              "execution": "unknown",
+              "required": "unknown"
+            },
+            {
+              "job_id": "pr.unit.coverage",
+              "selection": "declared-filter-match",
+              "compiled": "yes",
+              "advisory": false,
+              "execution": "unknown",
+              "required": "unknown"
+            },
+            {
+              "job_id": "pr.preview.unit",
+              "selection": "declared-filter-match",
+              "compiled": "yes",
+              "advisory": false,
+              "execution": "unknown",
+              "required": "unknown"
+            }
+          ],
+          "transport": "mock",
+          "covers_cells": [
+            "429 flag off"
+          ]
+        },
+        {
+          "test_id": "Microsoft.Azure.Cosmos.Tests::Microsoft.Azure.Cosmos.Client.Tests.BarrierEarlyYieldOn429Tests.ReadBarrierReturnsThrottledResponseWhenAllReplicas429AndEarlyYieldEnabled",
+          "file": "Microsoft.Azure.Cosmos/tests/Microsoft.Azure.Cosmos.Tests/BarrierEarlyYieldOn429Tests.cs",
+          "line": 433,
+          "end_line": 461,
+          "kind": "unit",
+          "categories": [],
+          "evidence_level": "V2",
+          "assertion_lines": [
+            458,
+            459,
+            460
+          ],
+          "assertion_summary": "Same early-yield semantics through the barrier helper.",
+          "ci_jobs": [
+            {
+              "job_id": "pr.unit",
+              "selection": "declared-filter-match",
+              "compiled": "yes",
+              "advisory": false,
+              "execution": "unknown",
+              "required": "unknown"
+            },
+            {
+              "job_id": "pr.unit.coverage",
+              "selection": "declared-filter-match",
+              "compiled": "yes",
+              "advisory": false,
+              "execution": "unknown",
+              "required": "unknown"
+            },
+            {
+              "job_id": "pr.preview.unit",
+              "selection": "declared-filter-match",
+              "compiled": "yes",
+              "advisory": false,
+              "execution": "unknown",
+              "required": "unknown"
+            }
+          ],
+          "transport": "mock",
+          "covers_cells": [
+            "429 early yield"
+          ]
+        },
+        {
+          "test_id": "Microsoft.Azure.Cosmos.EmulatorTests::Microsoft.Azure.Cosmos.SDK.EmulatorTests.BarrierRequestReplicaRetryTests.ReadBarrier_QuorumReplicaLeaseNotFound_RetriesOnPrimary",
+          "file": "Microsoft.Azure.Cosmos/tests/Microsoft.Azure.Cosmos.EmulatorTests/BarrierRequestReplicaRetryTests.cs",
+          "line": 182,
+          "end_line": 290,
+          "kind": "emulator",
+          "categories": [
+            "MultiRegion"
+          ],
+          "evidence_level": "I1",
+          "assertion_lines": [
+            266,
+            272,
+            273,
+            277,
+            288
+          ],
+          "assertion_summary": "Emulator Direct client with an interceptor injecting 410/1022 on barrier requests; asserts read success, >=2 barrier requests and ForceRefreshAddressCache seen. Calls Assert.Inconclusive when no barrier is triggered (needs a multi-region Strong account), so on a single-region emulator it is likely inconclusive.",
+          "ci_jobs": [
+            {
+              "job_id": "pr.emulator.multiregion",
+              "selection": "declared-filter-match",
+              "compiled": "yes",
+              "advisory": false,
+              "execution": "unknown",
+              "required": "unknown"
+            }
+          ],
+          "transport": "direct",
+          "covers_cells": [
+            "410/1022 barrier live"
+          ]
+        }
+      ],
+      "gaps": [
+        {
+          "gap_id": "G-DIRECT-009-1",
+          "severity": "low",
+          "summary": "The emulator witness (BarrierRequestReplicaRetryTests) is Assert.Inconclusive unless barriers fire, which needs a multi-region Strong account; no live Direct evidence of primary fallback.",
+          "suggested_test": "Run BarrierRequestReplicaRetryTests against a multi-region Strong live account in a scheduled job."
+        }
+      ],
+      "peer_sdk_refs": []
+    },
+    {
+      "behavior_id": "B-DIRECT-010",
+      "title": "ConsistencyWriter: global-strong / N-region write barrier until GCLSN catches up; 410 on retries exhausted, 408 on timeout or all-429",
+      "lane_ids": [
+        "F-09",
+        "F-10",
+        "F-13"
+      ],
+      "component_ids": [
+        "core.direct-consistency"
+      ],
+      "source_refs": [
+        "Microsoft.Azure.Cosmos/Direct/src/Store/ConsistencyWriter.cs:54-57",
+        "Microsoft.Azure.Cosmos/Direct/src/Store/ConsistencyWriter.cs:141-330",
+        "Microsoft.Azure.Cosmos/Direct/src/Store/ConsistencyWriter.cs:401-640"
+      ],
+      "statement": "For global strong (and N-region synchronous commit) writes, ConsistencyWriter issues barrier requests until GlobalCommittedLSN >= the write LSN (30 retries + 4 short), using primary fallback on 410/1022; exhausting retries throws GoneException (GlobalStrongWriteBarrierNotMet / N-region substatus); exceeding the time budget or all-429 barriers throw RequestTimeoutException (Server_WriteBarrierThrottled 21013); a write-region change mid barrier throws 408 WriteRegionBarrierChangedMidOperation.",
+      "cells": {
+        "consistency": "Strong multi-region (global strong), N-region commit",
+        "failure": "LSN lag, 410/1022, 429, timeout, region change"
+      },
+      "authority": "SDK source at pin 417ca338 is current behavior, not a contract. Direct source lives at Microsoft.Azure.Cosmos/Direct/src (Microsoft.Azure.Cosmos.Direct.csproj, IsPackable=false) and is compiled into the SDK via ProjectReference (Microsoft.Azure.Cosmos.csproj:123-125, packed by IncludeDirectProjectOutput 210-224) for OSS builds; with ProjectRef=True the csproj errors (Direct csproj:67-69) and internal builds use the original closed Direct project, so the migration is ongoing and shipped bits may come from a different source of truth.",
+      "cosmos_concept_refs": [
+        "cosmosdb-design-docs:src/content/docs/05-replication-consistency.mdx#write-path--consistencywriter-internals",
+        "cosmosdb-design-docs:src/content/docs/05-replication-consistency.mdx#strong-consistency-linearizable"
+      ],
+      "interacts_with": [
+        "B-005",
+        "B-DIRECT-009"
+      ],
+      "tests": [
+        {
+          "test_id": "Microsoft.Azure.Cosmos.Tests::Microsoft.Azure.Cosmos.Test.ConsistencyWriterTests.WriteBarrier_WithGlobalCommittedLSN_ShouldEnforceBarrierOnLsnMismatchAndSucceed",
+          "file": "Microsoft.Azure.Cosmos/tests/Microsoft.Azure.Cosmos.Tests/Direct/Store/ConsistencyWriterTests.cs",
+          "line": 365,
+          "end_line": 489,
+          "kind": "unit",
+          "categories": [],
+          "evidence_level": "V2",
+          "assertion_lines": [
+            486,
+            487,
+            488
+          ],
+          "assertion_summary": "Global-strong write: GCLSN behind LSN triggers write barrier requests until caught up (barrier call count asserted).",
+          "ci_jobs": [
+            {
+              "job_id": "pr.unit",
+              "selection": "declared-filter-match",
+              "compiled": "yes",
+              "advisory": false,
+              "execution": "unknown",
+              "required": "unknown"
+            },
+            {
+              "job_id": "pr.unit.coverage",
+              "selection": "declared-filter-match",
+              "compiled": "yes",
+              "advisory": false,
+              "execution": "unknown",
+              "required": "unknown"
+            },
+            {
+              "job_id": "pr.preview.unit",
+              "selection": "declared-filter-match",
+              "compiled": "yes",
+              "advisory": false,
+              "execution": "unknown",
+              "required": "unknown"
+            }
+          ],
+          "transport": "mock",
+          "covers_cells": [
+            "global strong write barrier"
+          ]
+        },
+        {
+          "test_id": "Microsoft.Azure.Cosmos.Tests::Microsoft.Azure.Cosmos.Test.ConsistencyWriterTests.WriteBarrier_ReplicaGone1022_PrimarySuccess_ShouldSucceed",
+          "file": "Microsoft.Azure.Cosmos/tests/Microsoft.Azure.Cosmos.Tests/Direct/Store/ConsistencyWriterTests.cs",
+          "line": 44,
+          "end_line": 126,
+          "kind": "unit",
+          "categories": [],
+          "evidence_level": "V2",
+          "assertion_lines": [
+            124,
+            125
+          ],
+          "assertion_summary": "Write barrier secondary 410/1022 -> primary fallback succeeds (200).",
+          "ci_jobs": [
+            {
+              "job_id": "pr.unit",
+              "selection": "declared-filter-match",
+              "compiled": "yes",
+              "advisory": false,
+              "execution": "unknown",
+              "required": "unknown"
+            },
+            {
+              "job_id": "pr.unit.coverage",
+              "selection": "declared-filter-match",
+              "compiled": "yes",
+              "advisory": false,
+              "execution": "unknown",
+              "required": "unknown"
+            },
+            {
+              "job_id": "pr.preview.unit",
+              "selection": "declared-filter-match",
+              "compiled": "yes",
+              "advisory": false,
+              "execution": "unknown",
+              "required": "unknown"
+            }
+          ],
+          "transport": "mock",
+          "covers_cells": [
+            "410/1022 -> primary"
+          ]
+        },
+        {
+          "test_id": "Microsoft.Azure.Cosmos.Tests::Microsoft.Azure.Cosmos.Test.ConsistencyWriterTests.WriteBarrier_GlobalStrong_RetriesExhausted_ThrowsGoneWithBarrierSubStatus",
+          "file": "Microsoft.Azure.Cosmos/tests/Microsoft.Azure.Cosmos.Tests/Direct/Store/ConsistencyWriterTests.cs",
+          "line": 2464,
+          "end_line": 2513,
+          "kind": "unit",
+          "categories": [],
+          "evidence_level": "V2",
+          "assertion_lines": [
+            2507,
+            2512
+          ],
+          "assertion_summary": "Barrier retries exhausted -> GoneException with GlobalStrongWriteBarrierNotMet.",
+          "ci_jobs": [
+            {
+              "job_id": "pr.unit",
+              "selection": "declared-filter-match",
+              "compiled": "yes",
+              "advisory": false,
+              "execution": "unknown",
+              "required": "unknown"
+            },
+            {
+              "job_id": "pr.unit.coverage",
+              "selection": "declared-filter-match",
+              "compiled": "yes",
+              "advisory": false,
+              "execution": "unknown",
+              "required": "unknown"
+            },
+            {
+              "job_id": "pr.preview.unit",
+              "selection": "declared-filter-match",
+              "compiled": "yes",
+              "advisory": false,
+              "execution": "unknown",
+              "required": "unknown"
+            }
+          ],
+          "transport": "mock",
+          "covers_cells": [
+            "retries exhausted"
+          ]
+        },
+        {
+          "test_id": "Microsoft.Azure.Cosmos.Tests::Microsoft.Azure.Cosmos.Test.ConsistencyWriterTests.WriteBarrier_NRegionCommit_RetriesExhausted_ThrowsGoneWithNRegionSubStatus",
+          "file": "Microsoft.Azure.Cosmos/tests/Microsoft.Azure.Cosmos.Tests/Direct/Store/ConsistencyWriterTests.cs",
+          "line": 2515,
+          "end_line": 2596,
+          "kind": "unit",
+          "categories": [],
+          "evidence_level": "V2",
+          "assertion_lines": [
+            2590,
+            2595
+          ],
+          "assertion_summary": "N-region commit barrier exhausted -> GoneException with the N-region substatus.",
+          "ci_jobs": [
+            {
+              "job_id": "pr.unit",
+              "selection": "declared-filter-match",
+              "compiled": "yes",
+              "advisory": false,
+              "execution": "unknown",
+              "required": "unknown"
+            },
+            {
+              "job_id": "pr.unit.coverage",
+              "selection": "declared-filter-match",
+              "compiled": "yes",
+              "advisory": false,
+              "execution": "unknown",
+              "required": "unknown"
+            },
+            {
+              "job_id": "pr.preview.unit",
+              "selection": "declared-filter-match",
+              "compiled": "yes",
+              "advisory": false,
+              "execution": "unknown",
+              "required": "unknown"
+            }
+          ],
+          "transport": "mock",
+          "covers_cells": [
+            "n-region commit"
+          ]
+        },
+        {
+          "test_id": "Microsoft.Azure.Cosmos.Tests::Microsoft.Azure.Cosmos.Test.ConsistencyWriterTests.WriteBarrier_GlobalStrong_TimeoutDuringBarrier_ThrowsRequestTimeoutWithBarrierSubStatus",
+          "file": "Microsoft.Azure.Cosmos/tests/Microsoft.Azure.Cosmos.Tests/Direct/Store/ConsistencyWriterTests.cs",
+          "line": 2598,
+          "end_line": 2647,
+          "kind": "unit",
+          "categories": [],
+          "evidence_level": "V2",
+          "assertion_lines": [
+            2641,
+            2646
+          ],
+          "assertion_summary": "Barrier time budget exceeded -> RequestTimeoutException with barrier substatus.",
+          "ci_jobs": [
+            {
+              "job_id": "pr.unit",
+              "selection": "declared-filter-match",
+              "compiled": "yes",
+              "advisory": false,
+              "execution": "unknown",
+              "required": "unknown"
+            },
+            {
+              "job_id": "pr.unit.coverage",
+              "selection": "declared-filter-match",
+              "compiled": "yes",
+              "advisory": false,
+              "execution": "unknown",
+              "required": "unknown"
+            },
+            {
+              "job_id": "pr.preview.unit",
+              "selection": "declared-filter-match",
+              "compiled": "yes",
+              "advisory": false,
+              "execution": "unknown",
+              "required": "unknown"
+            }
+          ],
+          "transport": "mock",
+          "covers_cells": [
+            "barrier timeout"
+          ]
+        },
+        {
+          "test_id": "Microsoft.Azure.Cosmos.Tests::Microsoft.Azure.Cosmos.Test.ConsistencyWriterTests.ConsistencyWriter_BarrierRetriesExhaustedWith429_Throws408Async",
+          "file": "Microsoft.Azure.Cosmos/tests/Microsoft.Azure.Cosmos.Tests/Direct/Store/ConsistencyWriterTests.cs",
+          "line": 1025,
+          "end_line": 1079,
+          "kind": "unit",
+          "categories": [],
+          "evidence_level": "V2",
+          "assertion_lines": [
+            1072,
+            1076,
+            1077
+          ],
+          "assertion_summary": "All barrier attempts 429 -> 408 Server_WriteBarrierThrottled after the expected number of barrier requests.",
+          "ci_jobs": [
+            {
+              "job_id": "pr.unit",
+              "selection": "declared-filter-match",
+              "compiled": "yes",
+              "advisory": false,
+              "execution": "unknown",
+              "required": "unknown"
+            },
+            {
+              "job_id": "pr.unit.coverage",
+              "selection": "declared-filter-match",
+              "compiled": "yes",
+              "advisory": false,
+              "execution": "unknown",
+              "required": "unknown"
+            },
+            {
+              "job_id": "pr.preview.unit",
+              "selection": "declared-filter-match",
+              "compiled": "yes",
+              "advisory": false,
+              "execution": "unknown",
+              "required": "unknown"
+            }
+          ],
+          "transport": "mock",
+          "covers_cells": [
+            "429 -> 408/21013"
+          ]
+        },
+        {
+          "test_id": "Microsoft.Azure.Cosmos.Tests::Microsoft.Azure.Cosmos.Direct.Test.ConsistentWriterTests.GlobalStrongWrite_ThrowsTimeoutOnRegionalFailoverAsync",
+          "file": "Microsoft.Azure.Cosmos/tests/Microsoft.Azure.Cosmos.Tests/Direct/Store/ConsistentWriterTests.cs",
+          "line": 22,
+          "end_line": 52,
+          "kind": "unit",
+          "categories": [],
+          "evidence_level": "V2",
+          "assertion_lines": [
+            43,
+            47,
+            48,
+            49,
+            50
+          ],
+          "assertion_summary": "Write region changes mid-barrier -> RequestTimeoutException (WriteRegionBarrierChangedMidOperation).",
+          "ci_jobs": [
+            {
+              "job_id": "pr.unit",
+              "selection": "declared-filter-match",
+              "compiled": "yes",
+              "advisory": false,
+              "execution": "unknown",
+              "required": "unknown"
+            },
+            {
+              "job_id": "pr.unit.coverage",
+              "selection": "declared-filter-match",
+              "compiled": "yes",
+              "advisory": false,
+              "execution": "unknown",
+              "required": "unknown"
+            },
+            {
+              "job_id": "pr.preview.unit",
+              "selection": "declared-filter-match",
+              "compiled": "yes",
+              "advisory": false,
+              "execution": "unknown",
+              "required": "unknown"
+            }
+          ],
+          "transport": "mock",
+          "covers_cells": [
+            "regional failover mid barrier"
+          ]
+        },
+        {
+          "test_id": "Microsoft.Azure.Cosmos.Tests::Microsoft.Azure.Cosmos.Direct.Test.ConsistentWriterTests.RequestTimeoutException_RetainsSubStatusCodeOnBarrierFailureAsync",
+          "file": "Microsoft.Azure.Cosmos/tests/Microsoft.Azure.Cosmos.Tests/Direct/Store/ConsistentWriterTests.cs",
+          "line": 110,
+          "end_line": 141,
+          "kind": "unit",
+          "categories": [],
+          "evidence_level": "V2",
+          "assertion_lines": [
+            136,
+            137,
+            138,
+            139
+          ],
+          "assertion_summary": "The 408 keeps substatus WriteRegionBarrierChangedMidOperation and the message names both endpoints.",
+          "ci_jobs": [
+            {
+              "job_id": "pr.unit",
+              "selection": "declared-filter-match",
+              "compiled": "yes",
+              "advisory": false,
+              "execution": "unknown",
+              "required": "unknown"
+            },
+            {
+              "job_id": "pr.unit.coverage",
+              "selection": "declared-filter-match",
+              "compiled": "yes",
+              "advisory": false,
+              "execution": "unknown",
+              "required": "unknown"
+            },
+            {
+              "job_id": "pr.preview.unit",
+              "selection": "declared-filter-match",
+              "compiled": "yes",
+              "advisory": false,
+              "execution": "unknown",
+              "required": "unknown"
+            }
+          ],
+          "transport": "mock",
+          "covers_cells": [
+            "substatus retained"
+          ]
+        },
+        {
+          "test_id": "Microsoft.Azure.Cosmos.EmulatorTests::Microsoft.Azure.Cosmos.SDK.EmulatorTests.BarrierRequestReplicaRetryTests.WriteBarrier_SecondaryReplicaLeaseNotFound_RetriesOnPrimary",
+          "file": "Microsoft.Azure.Cosmos/tests/Microsoft.Azure.Cosmos.EmulatorTests/BarrierRequestReplicaRetryTests.cs",
+          "line": 73,
+          "end_line": 180,
+          "kind": "emulator",
+          "categories": [
+            "MultiRegion"
+          ],
+          "evidence_level": "I1",
+          "assertion_lines": [
+            166,
+            172,
+            173,
+            177
+          ],
+          "assertion_summary": "Emulator Direct client injecting 410/1022 on write-barrier requests; like the read variant it is Inconclusive unless barriers fire (multi-region Strong).",
+          "ci_jobs": [
+            {
+              "job_id": "pr.emulator.multiregion",
+              "selection": "declared-filter-match",
+              "compiled": "yes",
+              "advisory": false,
+              "execution": "unknown",
+              "required": "unknown"
+            }
+          ],
+          "transport": "direct",
+          "covers_cells": [
+            "410/1022 barrier live"
+          ]
+        },
+        {
+          "test_id": "Microsoft.Azure.Cosmos.Tests::Microsoft.Azure.Cosmos.Test.ConsistencyWriterTests.ConsistencyWriter_BarrierRequest_PropagatesExceptionlessFlagsAsync",
+          "file": "Microsoft.Azure.Cosmos/tests/Microsoft.Azure.Cosmos.Tests/Direct/Store/ConsistencyWriterTests.cs",
+          "line": 1241,
+          "end_line": 1297,
+          "kind": "unit",
+          "categories": [],
+          "evidence_level": "I0",
+          "assertion_lines": [
+            1294,
+            1295,
+            1296
+          ],
+          "assertion_summary": "[Ignore]d at the pin (ci/flaky.json IgnoreAttribute); would assert UseStatusCodeFor429/UseStatusCodeForFailures propagate to barrier requests, but never executes.",
+          "ci_jobs": [],
+          "ignored": true,
+          "transport": "mock",
+          "covers_cells": [
+            "exceptionless flags"
+          ]
+        }
+      ],
+      "gaps": [
+        {
+          "gap_id": "G-DIRECT-010-1",
+          "severity": "medium",
+          "summary": "Two ConsistencyWriterTests asserting propagation of exceptionless flags (UseStatusCodeFor429/UseStatusCodeForFailures) to barrier requests are [Ignore]d, so that propagation is unverified in CI.",
+          "suggested_test": "Fix and un-ignore ConsistencyWriter_BarrierRequest_PropagatesExceptionlessFlagsAsync and ...PropagatesAllExceptionlessFlagsAsync."
+        },
+        {
+          "gap_id": "G-DIRECT-010-2",
+          "severity": "low",
+          "summary": "Live Direct evidence of the write barrier is Inconclusive on single-region emulators (needs multi-region Strong).",
+          "suggested_test": "Run BarrierRequestReplicaRetryTests write variant against a live multi-region Strong account."
+        }
+      ],
+      "peer_sdk_refs": []
+    },
+    {
+      "behavior_id": "B-DIRECT-011",
+      "title": "GoneAndRetryWithRequestRetryPolicy: Direct 410/449 retries with exponential backoff inside a 30 s budget, then 503 with the original substatus",
+      "lane_ids": [
+        "F-13",
+        "F-10"
+      ],
+      "component_ids": [
+        "core.direct-consistency"
+      ],
+      "source_refs": [
+        "Microsoft.Azure.Cosmos/Direct/src/Retry/GoneAndRetryWithRequestRetryPolicy.cs:50-61",
+        "Microsoft.Azure.Cosmos/Direct/src/Retry/GoneAndRetryWithRequestRetryPolicy.cs:136-300",
+        "Microsoft.Azure.Cosmos/Direct/src/Store/ReplicatedResourceClient.cs:260-275"
+      ],
+      "statement": "ReplicatedResourceClient wraps Direct requests in GoneAndRetryWithRequestRetryPolicy: 410s (and partition-key-range-gone/invalid-partition variants) are retried with ForceRefreshAddressCache and backoff starting at 1 s doubling to 15 s, 449 RetryWith retried starting at 10 ms doubling to 1 s with 5 ms salt, all within a 30 s budget; when the budget is exhausted the policy throws 503 carrying the original substatus (or connectivity-derived substatus), or the last RetryWith exception.",
+      "cells": {
+        "transport": "direct",
+        "status": "410 variants, 449 RetryWith, budget exhaustion"
+      },
+      "authority": "SDK source at pin 417ca338 is current behavior, not a contract. Direct source lives at Microsoft.Azure.Cosmos/Direct/src (Microsoft.Azure.Cosmos.Direct.csproj, IsPackable=false) and is compiled into the SDK via ProjectReference (Microsoft.Azure.Cosmos.csproj:123-125, packed by IncludeDirectProjectOutput 210-224) for OSS builds; with ProjectRef=True the csproj errors (Direct csproj:67-69) and internal builds use the original closed Direct project, so the migration is ongoing and shipped bits may come from a different source of truth. The non-Request GoneAndRetryWithRetryPolicy has no production caller at the pin and no tests.",
+      "cosmos_concept_refs": [
+        "cosmosdb-design-docs:src/content/docs/17-status-codes-and-sdk-retries.mdx#410-identify-the-policy-layer",
+        "cosmosdb-design-docs:src/content/docs/17-status-codes-and-sdk-retries.mdx#449-compare-scoped-source-paths"
+      ],
+      "interacts_with": [
+        "B-DIRECT-001",
+        "B-DIRECT-005",
+        "B-RETRY-002"
+      ],
+      "tests": [
+        {
+          "test_id": "Microsoft.Azure.Cosmos.Tests::Microsoft.Azure.Documents.GoneAndRetryWithRequestRetryPolicyTests.ConnectivityDetectionUsesResolvedReplicaSetSize",
+          "file": "Microsoft.Azure.Cosmos/tests/Microsoft.Azure.Cosmos.Tests/Direct/Retry/GoneAndRetryWithRequestRetryPolicyTests.cs",
+          "line": 21,
+          "end_line": 75,
+          "kind": "unit",
+          "categories": [],
+          "evidence_level": "V2",
+          "assertion_lines": [
+            55,
+            60,
+            65,
+            70,
+            71,
+            72
+          ],
+          "assertion_summary": "Connectivity-issue detection after exhausting the budget uses the resolved replica set size to choose the 503 substatus.",
+          "ci_jobs": [
+            {
+              "job_id": "pr.unit",
+              "selection": "declared-filter-match",
+              "compiled": "yes",
+              "advisory": false,
+              "execution": "unknown",
+              "required": "unknown"
+            },
+            {
+              "job_id": "pr.unit.coverage",
+              "selection": "declared-filter-match",
+              "compiled": "yes",
+              "advisory": false,
+              "execution": "unknown",
+              "required": "unknown"
+            },
+            {
+              "job_id": "pr.preview.unit",
+              "selection": "declared-filter-match",
+              "compiled": "yes",
+              "advisory": false,
+              "execution": "unknown",
+              "required": "unknown"
+            }
+          ],
+          "data_driven": true,
+          "transport": "mock",
+          "covers_cells": [
+            "connectivity detection"
+          ]
+        },
+        {
+          "test_id": "Microsoft.Azure.Cosmos.Tests::Microsoft.Azure.Documents.GoneAndRetryWithRequestRetryPolicyTests.ServiceUnavailableExceptionHasSubStatus",
+          "file": "Microsoft.Azure.Cosmos/tests/Microsoft.Azure.Cosmos.Tests/Direct/Retry/GoneAndRetryWithRequestRetryPolicyTests.cs",
+          "line": 77,
+          "end_line": 117,
+          "kind": "unit",
+          "categories": [],
+          "evidence_level": "V2",
+          "assertion_lines": [
+            88,
+            89,
+            91,
+            96,
+            101,
+            106,
+            111,
+            116
+          ],
+          "assertion_summary": "Budget exhausted on Gone -> 503 carrying the original/derived substatus.",
+          "ci_jobs": [
+            {
+              "job_id": "pr.unit",
+              "selection": "declared-filter-match",
+              "compiled": "yes",
+              "advisory": false,
+              "execution": "unknown",
+              "required": "unknown"
+            },
+            {
+              "job_id": "pr.unit.coverage",
+              "selection": "declared-filter-match",
+              "compiled": "yes",
+              "advisory": false,
+              "execution": "unknown",
+              "required": "unknown"
+            },
+            {
+              "job_id": "pr.preview.unit",
+              "selection": "declared-filter-match",
+              "compiled": "yes",
+              "advisory": false,
+              "execution": "unknown",
+              "required": "unknown"
+            }
+          ],
+          "transport": "mock",
+          "covers_cells": [
+            "budget exhausted -> 503"
+          ]
+        },
+        {
+          "test_id": "Microsoft.Azure.Cosmos.Tests::Microsoft.Azure.Documents.GoneAndRetryWithRequestRetryPolicyTests.PreviousExceptionThrownOnTimeout",
+          "file": "Microsoft.Azure.Cosmos/tests/Microsoft.Azure.Cosmos.Tests/Direct/Retry/GoneAndRetryWithRequestRetryPolicyTests.cs",
+          "line": 119,
+          "end_line": 134,
+          "kind": "unit",
+          "categories": [],
+          "evidence_level": "V1",
+          "assertion_lines": [
+            133
+          ],
+          "assertion_summary": "With a short budget, the previous exception is rethrown on timeout. Budget is overridden (not the 30 s default).",
+          "ci_jobs": [
+            {
+              "job_id": "pr.unit",
+              "selection": "declared-filter-match",
+              "compiled": "yes",
+              "advisory": false,
+              "execution": "unknown",
+              "required": "unknown"
+            },
+            {
+              "job_id": "pr.unit.coverage",
+              "selection": "declared-filter-match",
+              "compiled": "yes",
+              "advisory": false,
+              "execution": "unknown",
+              "required": "unknown"
+            },
+            {
+              "job_id": "pr.preview.unit",
+              "selection": "declared-filter-match",
+              "compiled": "yes",
+              "advisory": false,
+              "execution": "unknown",
+              "required": "unknown"
+            }
+          ],
+          "transport": "mock",
+          "covers_cells": [
+            "budget exhausted"
+          ]
+        },
+        {
+          "test_id": "Microsoft.Azure.Cosmos.Tests::Microsoft.Azure.Documents.GoneAndRetryWithRequestRetryPolicyTests.ArchivalPartitionNotPresentRetryBehavior",
+          "file": "Microsoft.Azure.Cosmos/tests/Microsoft.Azure.Cosmos.Tests/Direct/Retry/GoneAndRetryWithRequestRetryPolicyTests.cs",
+          "line": 136,
+          "end_line": 175,
+          "kind": "unit",
+          "categories": [],
+          "evidence_level": "V2",
+          "assertion_lines": [
+            155,
+            164,
+            165,
+            167,
+            171,
+            173
+          ],
+          "assertion_summary": "Archival-partition-not-present Gone is retried / surfaced per policy.",
+          "ci_jobs": [
+            {
+              "job_id": "pr.unit",
+              "selection": "declared-filter-match",
+              "compiled": "yes",
+              "advisory": false,
+              "execution": "unknown",
+              "required": "unknown"
+            },
+            {
+              "job_id": "pr.unit.coverage",
+              "selection": "declared-filter-match",
+              "compiled": "yes",
+              "advisory": false,
+              "execution": "unknown",
+              "required": "unknown"
+            },
+            {
+              "job_id": "pr.preview.unit",
+              "selection": "declared-filter-match",
+              "compiled": "yes",
+              "advisory": false,
+              "execution": "unknown",
+              "required": "unknown"
+            }
+          ],
+          "data_driven": true,
+          "transport": "mock",
+          "covers_cells": [
+            "archival partition"
+          ]
+        }
+      ],
+      "gaps": [
+        {
+          "gap_id": "G-DIRECT-011-1",
+          "severity": "high",
+          "summary": "No Direct-path test for 449 RetryWith: backoff (10 ms -> 1 s, salt) and budget exhaustion returning the last RetryWithException are unasserted (only gateway RetryWith is tested, in the retry lane).",
+          "suggested_test": "Drive GoneAndRetryWithRequestRetryPolicy with repeated RetryWithException under a fake clock; assert backoff sequence and the final exception."
+        },
+        {
+          "gap_id": "G-DIRECT-011-2",
+          "severity": "medium",
+          "summary": "No test asserts the 410 backoff progression (1, 2, 4 ... 15 s) or the 30 s default budget; tests override the budget to short values.",
+          "suggested_test": "Assert backoff values returned for successive GoneExceptions and that a default-constructed policy uses a 30 s budget."
+        }
+      ],
+      "peer_sdk_refs": []
+    }
+  ]
+}

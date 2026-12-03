@@ -1,0 +1,59 @@
+{
+  "schema_version": "0.1.0",
+  "kind": "dotnet-traceability-pin",
+  "sdk": {
+    "repository": "Azure/azure-cosmos-dotnet-v3",
+    "branch": "main",
+    "commit": "417ca338e09e7174c3f4d1a701ff2932d65aa844",
+    "commit_date": "2026-12-01T19:15:43-08:00"
+  },
+  "previous_pins": [
+    {
+      "commit": "5e78c41197e04597945276e40c49db7559146068",
+      "source": "first-slice map (v0.1.0)",
+      "note": "Re-pinned after #6193 (in-memory emulator CI scenarios), #6190 (local HTTP/2 disposal fixture) and #6235 (flaky replica, address cache, ETW and PK range cache test fixes). See repin_log."
+    },
+    {
+      "commit": "52ff1383",
+      "source": "docs/dotnet/design-baseline.md (A-01 historical pin)",
+      "note": "Earlier design evidence was recorded at this commit; claims carried forward from it were re-read at the current pin before reuse."
+    }
+  ],
+  "concept_reference": {
+    "repository": "tvaron3/cosmosdb-design-docs",
+    "commit": "224841039b00500f72c19f1339fcd5f78b3fec0e",
+    "path_prefix": "src/content/docs/"
+  },
+  "drift_policy": "Every behavior, test location and CI job is valid only at sdk.commit. A reviewer comparing a PR whose base differs must treat line numbers as approximate and report pin drift; re-pinning requires re-running validate.py --sdk and re-reading the assertions of every V-level mapping in changed test files.",
+  "repin_procedure": [
+    "git -C SDK checkout NEW_COMMIT",
+    "python3 tools/dotnet-traceability/inventory.py --sdk SDK --out /tmp/inventory.json --summary",
+    "python3 tools/dotnet-traceability/validate.py --sdk SDK --inventory /tmp/inventory.json --write-owners",
+    "python3 tools/dotnet-traceability/generate.py test-status --inventory /tmp/inventory.json",
+    "Fix every ERROR (moved tests, changed jobs, unmapped files), re-read changed assertions, then update this file and every sdk_commit field."
+  ],
+  "repin_log": [
+    {
+      "from": "5e78c41197e04597945276e40c49db7559146068",
+      "to": "417ca338e09e7174c3f4d1a701ff2932d65aa844",
+      "sdk_prs": [
+        "Azure/azure-cosmos-dotnet-v3#6193",
+        "Azure/azure-cosmos-dotnet-v3#6190",
+        "Azure/azure-cosmos-dotnet-v3#6235"
+      ],
+      "drift": {
+        "changed_files": 32,
+        "mapped_tests_moved": 0,
+        "summary": [
+          "In-memory emulator PR CI (#6193) is now a matrix (ScenarioGroup Items and Reads). run_ci.py runs an exact manifest from InMemoryEmulatorTests/ci-scenarios.json, covering host tests and shared EmulatorTests methods against the in-memory host. Modelled as jobs pr.inmemory.items and pr.inmemory.reads with selection_mode manifest-exact, replacing pr.inmemory.",
+          "New in-memory host tests: PartitionTopologyTests (manual split/merge preserves partition-scoped continuation) and ReplicationRoutingTests (Reads group). New fixture EmulatorControlFixture drives the emulator management API.",
+          "New EmulatorTests: BinaryNumericWireTests, HierarchicalBatchIsolationTests, ResourceValidationTests, plus Utils/EmulatorTestEnvironment.cs.",
+          "#6190 adds LocalHttp2DisposalFixtureTests and fixtures to the unit project.",
+          "#6235 stabilises CosmosBadReplicaTests, GatewayAddressCacheTests, PartitionKeyRangeCacheTests and EtwTraceListenerTests; test-status categories are unchanged.",
+          "Pipeline templates switch the .NET 6 install from runtime to SDK; no test filter changed."
+        ],
+        "evidence_effect": "Mapped test locations, assertion lines and declared-filter job selections are unchanged (validate.py --sdk passes). E1 receipts recorded at the previous pin are stale until run_receipts.py re-runs them at this pin."
+      }
+    }
+  ]
+}

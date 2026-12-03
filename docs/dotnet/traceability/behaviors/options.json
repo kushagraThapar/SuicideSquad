@@ -1,0 +1,2037 @@
+{
+  "schema_version": "0.1.0",
+  "kind": "dotnet-traceability-behaviors",
+  "sdk_commit": "417ca338e09e7174c3f4d1a701ff2932d65aa844",
+  "lane": "options",
+  "title": "F-02 options: defaults, validation, precedence and environment flags",
+  "scope": "CosmosClientOptions defaults and setter validation, CosmosClientBuilder mapping, GetConnectionPolicy mapping, client-vs-request option precedence in RequestInvokerHandler, options snapshot at client construction, and environment-variable flag precedence.",
+  "not_covered": [
+    "Retry policy runtime behavior beyond option mapping (retry lane)",
+    "Availability strategy / hedging option precedence (hedging lane)",
+    "Partition-level failover/circuit breaker runtime behavior",
+    "User-agent composition and telemetry option behavior",
+    "Aborted-transaction (DTX) retry options",
+    "Excluded-regions request option routing effects (routing lane)"
+  ],
+  "behaviors": [
+    {
+      "behavior_id": "B-OPTIONS-001",
+      "title": "CosmosClientOptions defaults: Direct/TCP, ConnectionPolicy-sourced timeout and connection limit, endpoint discovery on, throttle retry budget from RetryOptions",
+      "lane_ids": [
+        "options"
+      ],
+      "component_ids": [
+        "core.client-options",
+        "core.gateway-transport"
+      ],
+      "statement": "A default-constructed CosmosClientOptions uses ConnectionMode.Direct with Protocol.Tcp, RequestTimeout and GatewayModeMaxConnectionLimit copied from ConnectionPolicy.Default (6s, 50), LimitToEndpoint=false (so EnableEndpointDiscovery=true), Direct TCP tuning knobs null, and null MaxRetryAttemptsOnRateLimitedRequests/MaxRetryWaitTimeOnRateLimitedRequests so the ConnectionPolicy keeps RetryOptions defaults (9 attempts, 30s).",
+      "authority": "SDK source at pin + public XML docs on CosmosClientOptions (documented defaults).",
+      "source_refs": [
+        "Microsoft.Azure.Cosmos/src/CosmosClientOptions.cs:46",
+        "Microsoft.Azure.Cosmos/src/CosmosClientOptions.cs:51",
+        "Microsoft.Azure.Cosmos/src/CosmosClientOptions.cs:89-100",
+        "Microsoft.Azure.Cosmos/src/CosmosClientOptions.cs:1390-1398",
+        "Microsoft.Azure.Cosmos/src/ConnectionPolicy.cs:21-49",
+        "Microsoft.Azure.Cosmos/src/RetryOptions.cs:21-35"
+      ],
+      "cosmos_concept_refs": [
+        "cosmosdb-design-docs:src/content/docs/17-status-codes-and-sdk-retries.mdx#429-evaluate-the-wait-budget"
+      ],
+      "cells": {
+        "mode": "default options only",
+        "numeric_defaults": "6s/50/9/30s not pinned by any test"
+      },
+      "tests": [
+        {
+          "test_id": "Microsoft.Azure.Cosmos.Tests::Microsoft.Azure.Cosmos.Tests.CosmosClientOptionsUnitTests.VerifyCosmosConfigurationPropertiesGetUpdated",
+          "file": "Microsoft.Azure.Cosmos/tests/Microsoft.Azure.Cosmos.Tests/CosmosClientOptionsUnitTests.cs",
+          "line": 191,
+          "end_line": 387,
+          "kind": "unit",
+          "categories": [],
+          "evidence_level": "V1",
+          "assertion_lines": [
+            256,
+            257,
+            258,
+            259,
+            260,
+            261,
+            262,
+            263,
+            264,
+            265,
+            266
+          ],
+          "assertion_summary": "Default options produce a policy with Direct/Tcp, null TCP knobs and EnableEndpointDiscovery=true; timeout and connection limit only asserted equal to the options values (not absolute 6s/50); retry defaults 9/30s never asserted.",
+          "ci_jobs": [
+            {
+              "job_id": "pr.unit",
+              "selection": "declared-filter-match",
+              "compiled": "yes",
+              "advisory": false,
+              "execution": "unknown",
+              "required": "unknown"
+            },
+            {
+              "job_id": "pr.unit.coverage",
+              "selection": "declared-filter-match",
+              "compiled": "yes",
+              "advisory": false,
+              "execution": "unknown",
+              "required": "unknown"
+            },
+            {
+              "job_id": "pr.preview.unit",
+              "selection": "declared-filter-match",
+              "compiled": "yes",
+              "advisory": false,
+              "execution": "unknown",
+              "required": "unknown"
+            }
+          ],
+          "transport": "mock"
+        },
+        {
+          "test_id": "Microsoft.Azure.Cosmos.Tests::Microsoft.Azure.Cosmos.Tests.CosmosClientOptionsUnitTests.VerifyCorrectProtocolIsSet",
+          "file": "Microsoft.Azure.Cosmos/tests/Microsoft.Azure.Cosmos.Tests/CosmosClientOptionsUnitTests.cs",
+          "line": 1424,
+          "end_line": 1432,
+          "kind": "unit",
+          "categories": [],
+          "evidence_level": "E1",
+          "assertion_lines": [
+            1428,
+            1431
+          ],
+          "assertion_summary": "Setting ConnectionMode Gateway forces Https; Direct forces Tcp.",
+          "ci_jobs": [
+            {
+              "job_id": "pr.unit",
+              "selection": "declared-filter-match",
+              "compiled": "yes",
+              "advisory": false,
+              "execution": "unknown",
+              "required": "unknown"
+            },
+            {
+              "job_id": "pr.unit.coverage",
+              "selection": "declared-filter-match",
+              "compiled": "yes",
+              "advisory": false,
+              "execution": "unknown",
+              "required": "unknown"
+            },
+            {
+              "job_id": "pr.preview.unit",
+              "selection": "declared-filter-match",
+              "compiled": "yes",
+              "advisory": false,
+              "execution": "unknown",
+              "required": "unknown"
+            }
+          ],
+          "transport": "none",
+          "run_receipt": {
+            "command": "dotnet test Microsoft.Azure.Cosmos/tests/Microsoft.Azure.Cosmos.Tests/Microsoft.Azure.Cosmos.Tests.csproj -c Release -f net6.0 --filter FullyQualifiedName=Microsoft.Azure.Cosmos.Tests.CosmosClientOptionsUnitTests.VerifyCorrectProtocolIsSet",
+            "result": "passed (1 row)",
+            "sdk_commit": "417ca338e09e7174c3f4d1a701ff2932d65aa844",
+            "dotnet_sdk": "dotnet SDK 9.0.304; net6.0 test assembly run with DOTNET_ROLL_FORWARD=Major on Microsoft.NETCore.App 9.0.8 (darwin); CI runs net6.0 on hosted Windows",
+            "date": "2026-12-02"
+          }
+        }
+      ],
+      "gaps": [
+        {
+          "gap_id": "G-OPTIONS-001-01",
+          "severity": "medium",
+          "summary": "No test asserts the absolute documented defaults RequestTimeout=6s, GatewayModeMaxConnectionLimit=50, MaxRetryAttemptsOnThrottledRequests=9, MaxRetryWaitTimeInSeconds=30 on a default-built client's ConnectionPolicy; a silent default change would pass the existing equality-based asserts.",
+          "suggested_test": "Unit: new CosmosClientOptions().GetConnectionPolicy(0) asserts RequestTimeout==6s, MaxConnectionLimit==50, RetryOptions 9/30; plus a CosmosClientBuilder.Build(MockDocumentClient) variant."
+        },
+        {
+          "gap_id": "G-OPTIONS-001-02",
+          "severity": "low",
+          "summary": "Sub-second truncation of MaxRetryWaitTimeOnRateLimitedRequests ((int)TotalSeconds) is only exercised with a whole-second value.",
+          "suggested_test": "Unit: wait time 1.9s maps to MaxRetryWaitTimeInSeconds==1; 500ms maps to 0 and document the effect."
+        }
+      ],
+      "interacts_with": [
+        "B-OPTIONS-005"
+      ]
+    },
+    {
+      "behavior_id": "B-001",
+      "title": "Mutually exclusive serializer selections reject with ArgumentException",
+      "lane_ids": [
+        "options"
+      ],
+      "component_ids": [
+        "core.client-options",
+        "core.serializer"
+      ],
+      "statement": "Setting any two of Serializer, SerializerOptions and UseSystemTextJsonSerializerWithOptions on CosmosClientOptions throws ArgumentException from the second setter, in either order.",
+      "authority": "SDK source (setters) and XML docs at pin.",
+      "source_refs": [
+        "Microsoft.Azure.Cosmos/src/CosmosClientOptions.cs:884-896",
+        "Microsoft.Azure.Cosmos/src/CosmosClientOptions.cs:919-929",
+        "Microsoft.Azure.Cosmos/src/CosmosClientOptions.cs:958-969"
+      ],
+      "cosmos_concept_refs": [],
+      "concept_ref_waiver": "Pure .NET public-API option validation; no Cosmos service concept applies.",
+      "pr11_row": "B-001",
+      "tests": [
+        {
+          "test_id": "Microsoft.Azure.Cosmos.Tests::Microsoft.Azure.Cosmos.Tests.CosmosClientOptionsUnitTests.ThrowOnSerializerOptionsWithCustomSerializer",
+          "file": "Microsoft.Azure.Cosmos/tests/Microsoft.Azure.Cosmos.Tests/CosmosClientOptionsUnitTests.cs",
+          "line": 1050,
+          "end_line": 1059,
+          "kind": "unit",
+          "categories": [],
+          "evidence_level": "V1",
+          "assertion_lines": [
+            1051
+          ],
+          "assertion_summary": "[ExpectedException(ArgumentException)] for Serializer then SerializerOptions; does not check which setter/param threw or state after rejection.",
+          "ci_jobs": [
+            {
+              "job_id": "pr.unit",
+              "selection": "declared-filter-match",
+              "compiled": "yes",
+              "advisory": false,
+              "execution": "unknown",
+              "required": "unknown"
+            },
+            {
+              "job_id": "pr.unit.coverage",
+              "selection": "declared-filter-match",
+              "compiled": "yes",
+              "advisory": false,
+              "execution": "unknown",
+              "required": "unknown"
+            },
+            {
+              "job_id": "pr.preview.unit",
+              "selection": "declared-filter-match",
+              "compiled": "yes",
+              "advisory": false,
+              "execution": "unknown",
+              "required": "unknown"
+            }
+          ],
+          "transport": "none"
+        },
+        {
+          "test_id": "Microsoft.Azure.Cosmos.Tests::Microsoft.Azure.Cosmos.Tests.CosmosClientOptionsUnitTests.ThrowOnCustomSerializerWithSerializerOptions",
+          "file": "Microsoft.Azure.Cosmos/tests/Microsoft.Azure.Cosmos.Tests/CosmosClientOptionsUnitTests.cs",
+          "line": 1061,
+          "end_line": 1070,
+          "kind": "unit",
+          "categories": [],
+          "evidence_level": "V1",
+          "assertion_lines": [
+            1062
+          ],
+          "assertion_summary": "[ExpectedException(ArgumentException)] for reverse order.",
+          "ci_jobs": [
+            {
+              "job_id": "pr.unit",
+              "selection": "declared-filter-match",
+              "compiled": "yes",
+              "advisory": false,
+              "execution": "unknown",
+              "required": "unknown"
+            },
+            {
+              "job_id": "pr.unit.coverage",
+              "selection": "declared-filter-match",
+              "compiled": "yes",
+              "advisory": false,
+              "execution": "unknown",
+              "required": "unknown"
+            },
+            {
+              "job_id": "pr.preview.unit",
+              "selection": "declared-filter-match",
+              "compiled": "yes",
+              "advisory": false,
+              "execution": "unknown",
+              "required": "unknown"
+            }
+          ],
+          "transport": "none"
+        },
+        {
+          "test_id": "Microsoft.Azure.Cosmos.Tests::Microsoft.Azure.Cosmos.Tests.CosmosClientOptionsUnitTests.ThrowOnCustomSerializerWithSTJSerializerEnabled",
+          "file": "Microsoft.Azure.Cosmos/tests/Microsoft.Azure.Cosmos.Tests/CosmosClientOptionsUnitTests.cs",
+          "line": 1072,
+          "end_line": 1090,
+          "kind": "unit",
+          "categories": [],
+          "evidence_level": "V1",
+          "assertion_lines": [
+            1075
+          ],
+          "assertion_summary": "DataRow both orders of Serializer + STJ options throw ArgumentException (attribute-only).",
+          "ci_jobs": [
+            {
+              "job_id": "pr.unit",
+              "selection": "declared-filter-match",
+              "compiled": "yes",
+              "advisory": false,
+              "execution": "unknown",
+              "required": "unknown"
+            },
+            {
+              "job_id": "pr.unit.coverage",
+              "selection": "declared-filter-match",
+              "compiled": "yes",
+              "advisory": false,
+              "execution": "unknown",
+              "required": "unknown"
+            },
+            {
+              "job_id": "pr.preview.unit",
+              "selection": "declared-filter-match",
+              "compiled": "yes",
+              "advisory": false,
+              "execution": "unknown",
+              "required": "unknown"
+            }
+          ],
+          "data_driven": true,
+          "transport": "none"
+        },
+        {
+          "test_id": "Microsoft.Azure.Cosmos.Tests::Microsoft.Azure.Cosmos.Tests.CosmosClientOptionsUnitTests.ThrowOnSerializerOptionsWithSTJSerializerEnabled",
+          "file": "Microsoft.Azure.Cosmos/tests/Microsoft.Azure.Cosmos.Tests/CosmosClientOptionsUnitTests.cs",
+          "line": 1092,
+          "end_line": 1110,
+          "kind": "unit",
+          "categories": [],
+          "evidence_level": "V1",
+          "assertion_lines": [
+            1095
+          ],
+          "assertion_summary": "DataRow both orders of SerializerOptions + STJ options throw ArgumentException (attribute-only).",
+          "ci_jobs": [
+            {
+              "job_id": "pr.unit",
+              "selection": "declared-filter-match",
+              "compiled": "yes",
+              "advisory": false,
+              "execution": "unknown",
+              "required": "unknown"
+            },
+            {
+              "job_id": "pr.unit.coverage",
+              "selection": "declared-filter-match",
+              "compiled": "yes",
+              "advisory": false,
+              "execution": "unknown",
+              "required": "unknown"
+            },
+            {
+              "job_id": "pr.preview.unit",
+              "selection": "declared-filter-match",
+              "compiled": "yes",
+              "advisory": false,
+              "execution": "unknown",
+              "required": "unknown"
+            }
+          ],
+          "data_driven": true,
+          "transport": "none"
+        }
+      ],
+      "gaps": [
+        {
+          "gap_id": "G-B001-01",
+          "severity": "low",
+          "summary": "ExpectedException tests do not verify the exception originates from the conflicting setter (vs any ArgumentException in the initializer), nor that the first selection is preserved after rejection, nor null/reset re-selection.",
+          "suggested_test": "Assert.ThrowsException on the second setter only, check ParamName/message, assert first selection unchanged, then set the first to null and verify the second is accepted."
+        }
+      ]
+    },
+    {
+      "behavior_id": "B-002",
+      "title": "Builder WithReadConsistencyStrategy preserves the selected strategy without setting legacy ConsistencyLevel",
+      "lane_ids": [
+        "options"
+      ],
+      "component_ids": [
+        "core.client-options",
+        "core.request-options"
+      ],
+      "statement": "CosmosClientBuilder.WithReadConsistencyStrategy assigns CosmosClientOptions.ReadConsistencyStrategy for every enum value; default is null and ConsistencyLevel stays null.",
+      "authority": "SDK source (builder) at pin.",
+      "source_refs": [
+        "Microsoft.Azure.Cosmos/src/Fluent/CosmosClientBuilder.cs:865-867"
+      ],
+      "cosmos_concept_refs": [
+        "cosmosdb-design-docs:src/content/docs/05-replication-consistency.mdx#guarantees-before-implementation"
+      ],
+      "pr11_row": "B-002",
+      "tests": [
+        {
+          "test_id": "Microsoft.Azure.Cosmos.Tests::Microsoft.Azure.Cosmos.Tests.CosmosClientOptionsUnitTests.VerifyReadConsistencyStrategyBuilderProperties",
+          "file": "Microsoft.Azure.Cosmos/tests/Microsoft.Azure.Cosmos.Tests/CosmosClientOptionsUnitTests.cs",
+          "line": 389,
+          "end_line": 438,
+          "kind": "unit",
+          "categories": [],
+          "evidence_level": "E1",
+          "assertion_lines": [
+            403,
+            404,
+            417,
+            418,
+            419,
+            433,
+            435
+          ],
+          "assertion_summary": "Default null strategy/level; LatestCommitted preserved with legacy level null; enum loop preserves each value with legacy level null.",
+          "ci_jobs": [
+            {
+              "job_id": "pr.unit",
+              "selection": "declared-filter-match",
+              "compiled": "yes",
+              "advisory": false,
+              "execution": "unknown",
+              "required": "unknown"
+            },
+            {
+              "job_id": "pr.unit.coverage",
+              "selection": "declared-filter-match",
+              "compiled": "yes",
+              "advisory": false,
+              "execution": "unknown",
+              "required": "unknown"
+            },
+            {
+              "job_id": "pr.preview.unit",
+              "selection": "declared-filter-match",
+              "compiled": "yes",
+              "advisory": false,
+              "execution": "unknown",
+              "required": "unknown"
+            }
+          ],
+          "transport": "mock",
+          "run_receipt": {
+            "command": "dotnet test Microsoft.Azure.Cosmos/tests/Microsoft.Azure.Cosmos.Tests/Microsoft.Azure.Cosmos.Tests.csproj -c Release -f net6.0 --filter FullyQualifiedName=Microsoft.Azure.Cosmos.Tests.CosmosClientOptionsUnitTests.VerifyReadConsistencyStrategyBuilderProperties",
+            "result": "passed (1 row)",
+            "sdk_commit": "417ca338e09e7174c3f4d1a701ff2932d65aa844",
+            "dotnet_sdk": "dotnet SDK 9.0.304; net6.0 test assembly run with DOTNET_ROLL_FORWARD=Major on Microsoft.NETCore.App 9.0.8 (darwin); CI runs net6.0 on hosted Windows",
+            "date": "2026-12-02"
+          }
+        }
+      ],
+      "gaps": []
+    },
+    {
+      "behavior_id": "B-003",
+      "title": "Request-level ReadConsistencyStrategy overrides client-level strategy with correct header/hub mapping",
+      "lane_ids": [
+        "options"
+      ],
+      "component_ids": [
+        "core.request-options",
+        "core.client-options"
+      ],
+      "statement": "RequestInvokerHandler uses RequestOptions.ReadConsistencyStrategy over the client value for Document requests; LastCommittedSingleWriteRegion is sent as LatestCommitted with the hub-region header (and rejected on multi-write accounts); no legacy ConsistencyLevel header is added.",
+      "authority": "SDK source RequestInvokerHandler at pin.",
+      "source_refs": [
+        "Microsoft.Azure.Cosmos/src/Handler/RequestInvokerHandler.cs:540-593"
+      ],
+      "cosmos_concept_refs": [
+        "cosmosdb-design-docs:src/content/docs/05-replication-consistency.mdx#guarantees-before-implementation"
+      ],
+      "pr11_row": "B-003",
+      "cells": {
+        "request_strategy": "Session, LastCommittedSingleWriteRegion",
+        "client_strategy": "Eventual",
+        "transport": "mock handler + Direct emulator"
+      },
+      "tests": [
+        {
+          "test_id": "Microsoft.Azure.Cosmos.Tests::Microsoft.Azure.Cosmos.Tests.HandlerTests.ReadConsistencyStrategyRequestLevelOverridesClientLevel",
+          "file": "Microsoft.Azure.Cosmos/tests/Microsoft.Azure.Cosmos.Tests/HandlerTests.cs",
+          "line": 1176,
+          "end_line": 1233,
+          "kind": "unit",
+          "categories": [],
+          "evidence_level": "E1",
+          "assertion_lines": [
+            1194,
+            1198,
+            1203,
+            1204,
+            1208
+          ],
+          "assertion_summary": "DataRows: request Session over client Eventual sets Session header and no hub header; request LastCommittedSingleWriteRegion maps to LatestCommitted + hub header; no ConsistencyLevel header.",
+          "ci_jobs": [
+            {
+              "job_id": "pr.unit",
+              "selection": "declared-filter-match",
+              "compiled": "yes",
+              "advisory": false,
+              "execution": "unknown",
+              "required": "unknown"
+            },
+            {
+              "job_id": "pr.unit.coverage",
+              "selection": "declared-filter-match",
+              "compiled": "yes",
+              "advisory": false,
+              "execution": "unknown",
+              "required": "unknown"
+            },
+            {
+              "job_id": "pr.preview.unit",
+              "selection": "declared-filter-match",
+              "compiled": "yes",
+              "advisory": false,
+              "execution": "unknown",
+              "required": "unknown"
+            }
+          ],
+          "data_driven": true,
+          "transport": "mock",
+          "run_receipt": {
+            "command": "dotnet test Microsoft.Azure.Cosmos/tests/Microsoft.Azure.Cosmos.Tests/Microsoft.Azure.Cosmos.Tests.csproj -c Release -f net6.0 --filter FullyQualifiedName=Microsoft.Azure.Cosmos.Tests.HandlerTests.ReadConsistencyStrategyRequestLevelOverridesClientLevel",
+            "result": "passed (2 rows)",
+            "sdk_commit": "417ca338e09e7174c3f4d1a701ff2932d65aa844",
+            "dotnet_sdk": "dotnet SDK 9.0.304; net6.0 test assembly run with DOTNET_ROLL_FORWARD=Major on Microsoft.NETCore.App 9.0.8 (darwin); CI runs net6.0 on hosted Windows",
+            "date": "2026-12-02"
+          }
+        },
+        {
+          "test_id": "Microsoft.Azure.Cosmos.EmulatorTests::Microsoft.Azure.Cosmos.SDK.EmulatorTests.ReadConsistencyStrategyTests.ReadConsistencyStrategyRequestLevelOverridesClientLevel",
+          "file": "Microsoft.Azure.Cosmos/tests/Microsoft.Azure.Cosmos.EmulatorTests/ReadConsistencyStrategyTests.cs",
+          "line": 116,
+          "end_line": 160,
+          "kind": "emulator",
+          "categories": [],
+          "evidence_level": "V2",
+          "assertion_lines": [
+            153,
+            157
+          ],
+          "assertion_summary": "Emulator Direct client with client Eventual; request Session observed in custom handler header; no ConsistencyLevel header. Header observed post-RequestInvokerHandler, not on the RNTBD wire.",
+          "ci_jobs": [
+            {
+              "job_id": "pr.emulator.2",
+              "selection": "declared-filter-match",
+              "compiled": "yes",
+              "advisory": false,
+              "execution": "unknown",
+              "required": "unknown"
+            }
+          ],
+          "transport": "direct"
+        }
+      ],
+      "gaps": [
+        {
+          "gap_id": "G-B003-01",
+          "severity": "low",
+          "summary": "Gateway-mode end-to-end witness and on-wire (RNTBD/HTTP) header observation absent; emulator test observes headers in a custom handler.",
+          "suggested_test": "Emulator Gateway variant plus transport-level interceptor asserting serialized header."
+        }
+      ]
+    },
+    {
+      "behavior_id": "B-004",
+      "title": "Request-level ThroughputBucket is rejected for bulk point operations",
+      "lane_ids": [
+        "options"
+      ],
+      "component_ids": [
+        "core.request-options",
+        "core.batch-bulk"
+      ],
+      "statement": "BatchAsyncContainerExecutor.ValidateOperationAsync throws InvalidOperationException (UnsupportedBulkRequestOptions) when ItemRequestOptions.ThroughputBucket is set for a bulk point operation, before materialization; a null bucket is accepted. Non-bulk paths through RequestInvokerHandler honor the request bucket even when AllowBulkExecution is true.",
+      "authority": "SDK source and XML docs (ThroughputBucket remarks) at pin.",
+      "source_refs": [
+        "Microsoft.Azure.Cosmos/src/Batch/BatchAsyncContainerExecutor.cs:165-186",
+        "Microsoft.Azure.Cosmos/src/CosmosClientOptions.cs:1287-1296",
+        "Microsoft.Azure.Cosmos/src/Handler/RequestInvokerHandler.cs:624-637"
+      ],
+      "cosmos_concept_refs": [
+        "cosmosdb-design-docs:src/content/docs/11-request-units-throttling.mdx#allocation-depends-on-topology-and-policy"
+      ],
+      "pr11_row": "B-004",
+      "tests": [
+        {
+          "test_id": "Microsoft.Azure.Cosmos.Tests::Microsoft.Azure.Cosmos.Tests.BatchAsyncContainerExecutorTests.ValidateThroughputBucketRequestOptionThrows",
+          "file": "Microsoft.Azure.Cosmos/tests/Microsoft.Azure.Cosmos.Tests/Batch/BatchAsyncContainerExecutorTests.cs",
+          "line": 480,
+          "end_line": 508,
+          "kind": "unit",
+          "categories": [],
+          "evidence_level": "E1",
+          "assertion_lines": [
+            500
+          ],
+          "assertion_summary": "ValidateOperationAsync throws InvalidOperationException for ThroughputBucket=1; null bucket call completes without exception.",
+          "ci_jobs": [
+            {
+              "job_id": "pr.unit",
+              "selection": "declared-filter-match",
+              "compiled": "yes",
+              "advisory": false,
+              "execution": "unknown",
+              "required": "unknown"
+            },
+            {
+              "job_id": "pr.unit.coverage",
+              "selection": "declared-filter-match",
+              "compiled": "yes",
+              "advisory": false,
+              "execution": "unknown",
+              "required": "unknown"
+            },
+            {
+              "job_id": "pr.preview.unit",
+              "selection": "declared-filter-match",
+              "compiled": "yes",
+              "advisory": false,
+              "execution": "unknown",
+              "required": "unknown"
+            }
+          ],
+          "transport": "mock",
+          "run_receipt": {
+            "command": "dotnet test Microsoft.Azure.Cosmos/tests/Microsoft.Azure.Cosmos.Tests/Microsoft.Azure.Cosmos.Tests.csproj -c Release -f net6.0 --filter FullyQualifiedName=Microsoft.Azure.Cosmos.Tests.BatchAsyncContainerExecutorTests.ValidateThroughputBucketRequestOptionThrows",
+            "result": "passed (1 row)",
+            "sdk_commit": "417ca338e09e7174c3f4d1a701ff2932d65aa844",
+            "dotnet_sdk": "dotnet SDK 9.0.304; net6.0 test assembly run with DOTNET_ROLL_FORWARD=Major on Microsoft.NETCore.App 9.0.8 (darwin); CI runs net6.0 on hosted Windows",
+            "date": "2026-12-02"
+          }
+        },
+        {
+          "test_id": "Microsoft.Azure.Cosmos.Tests::Microsoft.Azure.Cosmos.Tests.HandlerTests.TestRequestThroughputBucketWithBulkExecution",
+          "file": "Microsoft.Azure.Cosmos/tests/Microsoft.Azure.Cosmos.Tests/HandlerTests.cs",
+          "line": 610,
+          "end_line": 654,
+          "kind": "unit",
+          "categories": [],
+          "evidence_level": "E1",
+          "assertion_lines": [
+            628
+          ],
+          "assertion_summary": "With AllowBulkExecution=true, a non-bulk request through RequestInvokerHandler carries the request bucket header instead of throwing.",
+          "ci_jobs": [
+            {
+              "job_id": "pr.unit",
+              "selection": "declared-filter-match",
+              "compiled": "yes",
+              "advisory": false,
+              "execution": "unknown",
+              "required": "unknown"
+            },
+            {
+              "job_id": "pr.unit.coverage",
+              "selection": "declared-filter-match",
+              "compiled": "yes",
+              "advisory": false,
+              "execution": "unknown",
+              "required": "unknown"
+            },
+            {
+              "job_id": "pr.preview.unit",
+              "selection": "declared-filter-match",
+              "compiled": "yes",
+              "advisory": false,
+              "execution": "unknown",
+              "required": "unknown"
+            }
+          ],
+          "transport": "mock",
+          "run_receipt": {
+            "command": "dotnet test Microsoft.Azure.Cosmos/tests/Microsoft.Azure.Cosmos.Tests/Microsoft.Azure.Cosmos.Tests.csproj -c Release -f net6.0 --filter FullyQualifiedName=Microsoft.Azure.Cosmos.Tests.HandlerTests.TestRequestThroughputBucketWithBulkExecution",
+            "result": "passed (1 row)",
+            "sdk_commit": "417ca338e09e7174c3f4d1a701ff2932d65aa844",
+            "dotnet_sdk": "dotnet SDK 9.0.304; net6.0 test assembly run with DOTNET_ROLL_FORWARD=Major on Microsoft.NETCore.App 9.0.8 (darwin); CI runs net6.0 on hosted Windows",
+            "date": "2026-12-02"
+          }
+        }
+      ],
+      "gaps": [
+        {
+          "gap_id": "G-B004-01",
+          "severity": "medium",
+          "summary": "Rejection is only tested by calling ValidateOperationAsync directly; no test drives Container.CreateItemAsync under AllowBulkExecution with a request bucket to prove the public entry path rejects before any batch dispatch.",
+          "suggested_test": "Mock-transport bulk client: CreateItemAsync with ItemRequestOptions{ThroughputBucket=1} throws InvalidOperationException and zero transport requests are recorded."
+        }
+      ]
+    },
+    {
+      "behavior_id": "B-OPTIONS-002",
+      "title": "Direct-only TCP settings are rejected under Gateway mode",
+      "lane_ids": [
+        "options"
+      ],
+      "component_ids": [
+        "core.client-options"
+      ],
+      "statement": "IdleTcpConnectionTimeout, OpenTcpConnectionTimeout, MaxRequestsPerTcpConnection, MaxTcpConnectionsPerEndpoint and PortReuseMode throw ArgumentException when set (or when GetConnectionPolicy runs) while ConnectionMode is Gateway.",
+      "authority": "SDK source ValidateDirectTCPSettings at pin.",
+      "source_refs": [
+        "Microsoft.Azure.Cosmos/src/CosmosClientOptions.cs:375-387",
+        "Microsoft.Azure.Cosmos/src/CosmosClientOptions.cs:1497-1527"
+      ],
+      "cosmos_concept_refs": [],
+      "concept_ref_waiver": "Pure .NET option validation for connection-mode-specific knobs; no Cosmos concept doc covers SDK option validation.",
+      "cells": {
+        "setter_validation": "Idle/Open timeout, MaxRequestsPerTcp, MaxTcpConnPerEndpoint under Gateway",
+        "port_reuse_mode": "not covered",
+        "get_connection_policy_revalidation": "not covered"
+      },
+      "tests": [
+        {
+          "test_id": "Microsoft.Azure.Cosmos.Tests::Microsoft.Azure.Cosmos.Tests.CosmosClientOptionsUnitTests.VerifyGetConnectionPolicyThrowIfDirectTcpSettingAreUsedInGatewayMode",
+          "file": "Microsoft.Azure.Cosmos/tests/Microsoft.Azure.Cosmos.Tests/CosmosClientOptionsUnitTests.cs",
+          "line": 1194,
+          "end_line": 1211,
+          "kind": "unit",
+          "categories": [],
+          "evidence_level": "E1",
+          "assertion_lines": [
+            1207,
+            1208,
+            1209,
+            1210
+          ],
+          "assertion_summary": "Under Gateway, setting Idle/Open timeout, MaxRequestsPerTcpConnection and MaxTcpConnectionsPerEndpoint each throws ArgumentException.",
+          "ci_jobs": [
+            {
+              "job_id": "pr.unit",
+              "selection": "declared-filter-match",
+              "compiled": "yes",
+              "advisory": false,
+              "execution": "unknown",
+              "required": "unknown"
+            },
+            {
+              "job_id": "pr.unit.coverage",
+              "selection": "declared-filter-match",
+              "compiled": "yes",
+              "advisory": false,
+              "execution": "unknown",
+              "required": "unknown"
+            },
+            {
+              "job_id": "pr.preview.unit",
+              "selection": "declared-filter-match",
+              "compiled": "yes",
+              "advisory": false,
+              "execution": "unknown",
+              "required": "unknown"
+            }
+          ],
+          "transport": "none",
+          "covers_cells": [
+            "setter_validation"
+          ],
+          "run_receipt": {
+            "command": "dotnet test Microsoft.Azure.Cosmos/tests/Microsoft.Azure.Cosmos.Tests/Microsoft.Azure.Cosmos.Tests.csproj -c Release -f net6.0 --filter FullyQualifiedName=Microsoft.Azure.Cosmos.Tests.CosmosClientOptionsUnitTests.VerifyGetConnectionPolicyThrowIfDirectTcpSettingAreUsedInGatewayMode",
+            "result": "passed (1 row)",
+            "sdk_commit": "417ca338e09e7174c3f4d1a701ff2932d65aa844",
+            "dotnet_sdk": "dotnet SDK 9.0.304; net6.0 test assembly run with DOTNET_ROLL_FORWARD=Major on Microsoft.NETCore.App 9.0.8 (darwin); CI runs net6.0 on hosted Windows",
+            "date": "2026-12-02"
+          }
+        }
+      ],
+      "gaps": [
+        {
+          "gap_id": "G-OPTIONS-002-01",
+          "severity": "low",
+          "summary": "PortReuseMode under Gateway is not tested; despite its name the test never calls GetConnectionPolicy, so the construction-time re-validation (settings set under Direct then mode switched to Gateway) is untested.",
+          "suggested_test": "Set PortReuseMode in Gateway -> throws; set Idle timeout under Direct, switch ConnectionMode to Gateway via setter and assert the setter/GetConnectionPolicy throws."
+        }
+      ]
+    },
+    {
+      "behavior_id": "B-OPTIONS-003",
+      "title": "Region and endpoint-pinning option conflicts are rejected when the connection policy is built",
+      "lane_ids": [
+        "options"
+      ],
+      "component_ids": [
+        "core.client-options",
+        "core.regional-routing"
+      ],
+      "statement": "ApplicationRegion with LimitToEndpoint, ApplicationPreferredRegions with LimitToEndpoint, and ApplicationRegion with ApplicationPreferredRegions each throw ArgumentException from GetConnectionPolicy (client construction), not from the setters; an unrecognized ApplicationRegion also throws.",
+      "authority": "SDK source ValidateLimitToEndpointSettings / GetConnectionPolicy at pin.",
+      "source_refs": [
+        "Microsoft.Azure.Cosmos/src/CosmosClientOptions.cs:1313-1407",
+        "Microsoft.Azure.Cosmos/src/CosmosClientOptions.cs:1479-1495"
+      ],
+      "cosmos_concept_refs": [
+        "cosmosdb-design-docs:src/content/docs/09-global-distribution.mdx#scoped-multi-write-eligibility"
+      ],
+      "tests": [
+        {
+          "test_id": "Microsoft.Azure.Cosmos.Tests::Microsoft.Azure.Cosmos.Tests.CosmosClientOptionsUnitTests.VerifyLimitToEndpointSettings",
+          "file": "Microsoft.Azure.Cosmos/tests/Microsoft.Azure.Cosmos.Tests/CosmosClientOptionsUnitTests.cs",
+          "line": 1434,
+          "end_line": 1442,
+          "kind": "unit",
+          "categories": [],
+          "evidence_level": "V1",
+          "assertion_lines": [
+            1435
+          ],
+          "assertion_summary": "ExpectedException(ArgumentException) for ApplicationRegion+LimitToEndpoint at GetConnectionPolicy; message/branch not checked.",
+          "ci_jobs": [
+            {
+              "job_id": "pr.unit",
+              "selection": "declared-filter-match",
+              "compiled": "yes",
+              "advisory": false,
+              "execution": "unknown",
+              "required": "unknown"
+            },
+            {
+              "job_id": "pr.unit.coverage",
+              "selection": "declared-filter-match",
+              "compiled": "yes",
+              "advisory": false,
+              "execution": "unknown",
+              "required": "unknown"
+            },
+            {
+              "job_id": "pr.preview.unit",
+              "selection": "declared-filter-match",
+              "compiled": "yes",
+              "advisory": false,
+              "execution": "unknown",
+              "required": "unknown"
+            }
+          ],
+          "transport": "none"
+        },
+        {
+          "test_id": "Microsoft.Azure.Cosmos.Tests::Microsoft.Azure.Cosmos.Tests.CosmosClientOptionsUnitTests.VerifyLimitToEndpointSettingsWithPreferredRegions",
+          "file": "Microsoft.Azure.Cosmos/tests/Microsoft.Azure.Cosmos.Tests/CosmosClientOptionsUnitTests.cs",
+          "line": 1444,
+          "end_line": 1452,
+          "kind": "unit",
+          "categories": [],
+          "evidence_level": "V1",
+          "assertion_lines": [
+            1445
+          ],
+          "assertion_summary": "ExpectedException(ArgumentException) for PreferredRegions+LimitToEndpoint; message/branch not checked.",
+          "ci_jobs": [
+            {
+              "job_id": "pr.unit",
+              "selection": "declared-filter-match",
+              "compiled": "yes",
+              "advisory": false,
+              "execution": "unknown",
+              "required": "unknown"
+            },
+            {
+              "job_id": "pr.unit.coverage",
+              "selection": "declared-filter-match",
+              "compiled": "yes",
+              "advisory": false,
+              "execution": "unknown",
+              "required": "unknown"
+            },
+            {
+              "job_id": "pr.preview.unit",
+              "selection": "declared-filter-match",
+              "compiled": "yes",
+              "advisory": false,
+              "execution": "unknown",
+              "required": "unknown"
+            }
+          ],
+          "transport": "none"
+        },
+        {
+          "test_id": "Microsoft.Azure.Cosmos.Tests::Microsoft.Azure.Cosmos.Tests.CosmosClientOptionsUnitTests.VerifyApplicationRegionSettingsWithPreferredRegions",
+          "file": "Microsoft.Azure.Cosmos/tests/Microsoft.Azure.Cosmos.Tests/CosmosClientOptionsUnitTests.cs",
+          "line": 1454,
+          "end_line": 1462,
+          "kind": "unit",
+          "categories": [],
+          "evidence_level": "V1",
+          "assertion_lines": [
+            1455
+          ],
+          "assertion_summary": "ExpectedException(ArgumentException) for ApplicationRegion+PreferredRegions; message/branch not checked.",
+          "ci_jobs": [
+            {
+              "job_id": "pr.unit",
+              "selection": "declared-filter-match",
+              "compiled": "yes",
+              "advisory": false,
+              "execution": "unknown",
+              "required": "unknown"
+            },
+            {
+              "job_id": "pr.unit.coverage",
+              "selection": "declared-filter-match",
+              "compiled": "yes",
+              "advisory": false,
+              "execution": "unknown",
+              "required": "unknown"
+            },
+            {
+              "job_id": "pr.preview.unit",
+              "selection": "declared-filter-match",
+              "compiled": "yes",
+              "advisory": false,
+              "execution": "unknown",
+              "required": "unknown"
+            }
+          ],
+          "transport": "none"
+        }
+      ],
+      "gaps": [
+        {
+          "gap_id": "G-OPTIONS-003-01",
+          "severity": "low",
+          "summary": "Tests accept any ArgumentException (e.g. from region-name mapping) so the specific conflict branch is not proven; no test pins that setters accept the conflicting combination and only construction fails.",
+          "suggested_test": "Assert.ThrowsException on GetConnectionPolicy with message/ParamName check per conflict; also assert setters do not throw."
+        }
+      ]
+    },
+    {
+      "behavior_id": "B-OPTIONS-004",
+      "title": "HttpClientFactory is mutually exclusive with WebProxy and a non-default GatewayModeMaxConnectionLimit",
+      "lane_ids": [
+        "options"
+      ],
+      "component_ids": [
+        "core.client-options",
+        "core.gateway-transport"
+      ],
+      "statement": "Setting HttpClientFactory when WebProxy is set or GatewayModeMaxConnectionLimit differs from the default throws ArgumentException, and vice versa; GatewayModeMaxConnectionLimit<=0 throws ArgumentOutOfRangeException; a valid HttpClientFactory flows to ConnectionPolicy.",
+      "authority": "SDK source setters at pin.",
+      "source_refs": [
+        "Microsoft.Azure.Cosmos/src/CosmosClientOptions.cs:299-315",
+        "Microsoft.Azure.Cosmos/src/CosmosClientOptions.cs:851-860",
+        "Microsoft.Azure.Cosmos/src/CosmosClientOptions.cs:995-1010"
+      ],
+      "cosmos_concept_refs": [],
+      "concept_ref_waiver": "Pure .NET HTTP configuration validation; no Cosmos concept doc applies.",
+      "tests": [
+        {
+          "test_id": "Microsoft.Azure.Cosmos.Tests::Microsoft.Azure.Cosmos.Tests.CosmosClientOptionsUnitTests.VerifyHttpClientFactoryBlockedWithConnectionLimit",
+          "file": "Microsoft.Azure.Cosmos/tests/Microsoft.Azure.Cosmos.Tests/CosmosClientOptionsUnitTests.cs",
+          "line": 1380,
+          "end_line": 1396,
+          "kind": "unit",
+          "categories": [],
+          "evidence_level": "E1",
+          "assertion_lines": [
+            1388,
+            1395
+          ],
+          "assertion_summary": "Both orders of HttpClientFactory and GatewayModeMaxConnectionLimit=42 throw ArgumentException from the second setter.",
+          "ci_jobs": [
+            {
+              "job_id": "pr.unit",
+              "selection": "declared-filter-match",
+              "compiled": "yes",
+              "advisory": false,
+              "execution": "unknown",
+              "required": "unknown"
+            },
+            {
+              "job_id": "pr.unit.coverage",
+              "selection": "declared-filter-match",
+              "compiled": "yes",
+              "advisory": false,
+              "execution": "unknown",
+              "required": "unknown"
+            },
+            {
+              "job_id": "pr.preview.unit",
+              "selection": "declared-filter-match",
+              "compiled": "yes",
+              "advisory": false,
+              "execution": "unknown",
+              "required": "unknown"
+            }
+          ],
+          "transport": "none",
+          "run_receipt": {
+            "command": "dotnet test Microsoft.Azure.Cosmos/tests/Microsoft.Azure.Cosmos.Tests/Microsoft.Azure.Cosmos.Tests.csproj -c Release -f net6.0 --filter FullyQualifiedName=Microsoft.Azure.Cosmos.Tests.CosmosClientOptionsUnitTests.VerifyHttpClientFactoryBlockedWithConnectionLimit",
+            "result": "passed (1 row)",
+            "sdk_commit": "417ca338e09e7174c3f4d1a701ff2932d65aa844",
+            "dotnet_sdk": "dotnet SDK 9.0.304; net6.0 test assembly run with DOTNET_ROLL_FORWARD=Major on Microsoft.NETCore.App 9.0.8 (darwin); CI runs net6.0 on hosted Windows",
+            "date": "2026-12-02"
+          },
+          "cross_check": {
+            "reviewer": "independent-crosscheck-agent",
+            "result": "agree",
+            "note": "1388 and 1395 Assert.ThrowsException<ArgumentException> for both setter orders with GatewayModeMaxConnectionLimit=42. Direct for that clause; WebProxy, <=0 and factory flow are not covered (summary omits this)."
+          }
+        },
+        {
+          "test_id": "Microsoft.Azure.Cosmos.Tests::Microsoft.Azure.Cosmos.Tests.CosmosClientOptionsUnitTests.VerifyWebProxyHttpClientFactorySet",
+          "file": "Microsoft.Azure.Cosmos/tests/Microsoft.Azure.Cosmos.Tests/CosmosClientOptionsUnitTests.cs",
+          "line": 1488,
+          "end_line": 1497,
+          "kind": "unit",
+          "categories": [],
+          "evidence_level": "V1",
+          "assertion_lines": [
+            1489
+          ],
+          "assertion_summary": "ExpectedException(ArgumentException) WebProxy then HttpClientFactory.",
+          "ci_jobs": [
+            {
+              "job_id": "pr.unit",
+              "selection": "declared-filter-match",
+              "compiled": "yes",
+              "advisory": false,
+              "execution": "unknown",
+              "required": "unknown"
+            },
+            {
+              "job_id": "pr.unit.coverage",
+              "selection": "declared-filter-match",
+              "compiled": "yes",
+              "advisory": false,
+              "execution": "unknown",
+              "required": "unknown"
+            },
+            {
+              "job_id": "pr.preview.unit",
+              "selection": "declared-filter-match",
+              "compiled": "yes",
+              "advisory": false,
+              "execution": "unknown",
+              "required": "unknown"
+            }
+          ],
+          "transport": "none"
+        },
+        {
+          "test_id": "Microsoft.Azure.Cosmos.Tests::Microsoft.Azure.Cosmos.Tests.CosmosClientOptionsUnitTests.VerifyHttpClientFactoryWebProxySet",
+          "file": "Microsoft.Azure.Cosmos/tests/Microsoft.Azure.Cosmos.Tests/CosmosClientOptionsUnitTests.cs",
+          "line": 1499,
+          "end_line": 1508,
+          "kind": "unit",
+          "categories": [],
+          "evidence_level": "V1",
+          "assertion_lines": [
+            1500
+          ],
+          "assertion_summary": "ExpectedException(ArgumentException) HttpClientFactory then WebProxy.",
+          "ci_jobs": [
+            {
+              "job_id": "pr.unit",
+              "selection": "declared-filter-match",
+              "compiled": "yes",
+              "advisory": false,
+              "execution": "unknown",
+              "required": "unknown"
+            },
+            {
+              "job_id": "pr.unit.coverage",
+              "selection": "declared-filter-match",
+              "compiled": "yes",
+              "advisory": false,
+              "execution": "unknown",
+              "required": "unknown"
+            },
+            {
+              "job_id": "pr.preview.unit",
+              "selection": "declared-filter-match",
+              "compiled": "yes",
+              "advisory": false,
+              "execution": "unknown",
+              "required": "unknown"
+            }
+          ],
+          "transport": "none"
+        },
+        {
+          "test_id": "Microsoft.Azure.Cosmos.Tests::Microsoft.Azure.Cosmos.Tests.CosmosClientOptionsUnitTests.HttpClientFactoryBuildsConnectionPolicy",
+          "file": "Microsoft.Azure.Cosmos/tests/Microsoft.Azure.Cosmos.Tests/CosmosClientOptionsUnitTests.cs",
+          "line": 1510,
+          "end_line": 1524,
+          "kind": "unit",
+          "categories": [],
+          "evidence_level": "E1",
+          "assertion_lines": [
+            1521,
+            1523
+          ],
+          "assertion_summary": "Builder WithHttpClientFactory delegate is present on client options and on ConnectionPolicy.",
+          "ci_jobs": [
+            {
+              "job_id": "pr.unit",
+              "selection": "declared-filter-match",
+              "compiled": "yes",
+              "advisory": false,
+              "execution": "unknown",
+              "required": "unknown"
+            },
+            {
+              "job_id": "pr.unit.coverage",
+              "selection": "declared-filter-match",
+              "compiled": "yes",
+              "advisory": false,
+              "execution": "unknown",
+              "required": "unknown"
+            },
+            {
+              "job_id": "pr.preview.unit",
+              "selection": "declared-filter-match",
+              "compiled": "yes",
+              "advisory": false,
+              "execution": "unknown",
+              "required": "unknown"
+            }
+          ],
+          "transport": "mock",
+          "run_receipt": {
+            "command": "dotnet test Microsoft.Azure.Cosmos/tests/Microsoft.Azure.Cosmos.Tests/Microsoft.Azure.Cosmos.Tests.csproj -c Release -f net6.0 --filter FullyQualifiedName=Microsoft.Azure.Cosmos.Tests.CosmosClientOptionsUnitTests.HttpClientFactoryBuildsConnectionPolicy",
+            "result": "passed (1 row)",
+            "sdk_commit": "417ca338e09e7174c3f4d1a701ff2932d65aa844",
+            "dotnet_sdk": "dotnet SDK 9.0.304; net6.0 test assembly run with DOTNET_ROLL_FORWARD=Major on Microsoft.NETCore.App 9.0.8 (darwin); CI runs net6.0 on hosted Windows",
+            "date": "2026-12-02"
+          }
+        }
+      ],
+      "gaps": [
+        {
+          "gap_id": "G-OPTIONS-004-01",
+          "severity": "low",
+          "summary": "GatewayModeMaxConnectionLimit<=0 ArgumentOutOfRangeException is not tested; WithConnectionModeGateway(maxConnectionLimit, webProxy) combined with WithHttpClientFactory not tested.",
+          "suggested_test": "Assert ArgumentOutOfRangeException for 0 and -1; builder chain WithConnectionModeGateway(webProxy: proxy).WithHttpClientFactory(...) throws."
+        }
+      ]
+    },
+    {
+      "behavior_id": "B-OPTIONS-005",
+      "title": "Builder methods and option setters map into ConnectionPolicy (mode, limits, timeouts, retry budget, preferred regions, endpoint discovery, TCP knobs)",
+      "lane_ids": [
+        "options"
+      ],
+      "component_ids": [
+        "core.client-options",
+        "core.gateway-transport"
+      ],
+      "statement": "CosmosClientBuilder methods assign the same CosmosClientOptions properties as direct setters, and GetConnectionPolicy maps them: ApplicationRegion -> PreferredLocations[0], Gateway -> Https, GatewayModeMaxConnectionLimit, RequestTimeout, throttle retry attempts and whole-second wait, Direct TCP knobs, preferred regions, custom init endpoints, and EnableEndpointDiscovery = !LimitToEndpoint.",
+      "authority": "SDK source CosmosClientBuilder and GetConnectionPolicy at pin.",
+      "source_refs": [
+        "Microsoft.Azure.Cosmos/src/Fluent/CosmosClientBuilder.cs:472-596",
+        "Microsoft.Azure.Cosmos/src/CosmosClientOptions.cs:1313-1407"
+      ],
+      "cosmos_concept_refs": [
+        "cosmosdb-design-docs:src/content/docs/17-status-codes-and-sdk-retries.mdx#429-evaluate-the-wait-budget"
+      ],
+      "tests": [
+        {
+          "test_id": "Microsoft.Azure.Cosmos.Tests::Microsoft.Azure.Cosmos.Tests.CosmosClientOptionsUnitTests.VerifyCosmosConfigurationPropertiesGetUpdated",
+          "file": "Microsoft.Azure.Cosmos/tests/Microsoft.Azure.Cosmos.Tests/CosmosClientOptionsUnitTests.cs",
+          "line": 191,
+          "end_line": 387,
+          "kind": "unit",
+          "categories": [],
+          "evidence_level": "E1",
+          "assertion_lines": [
+            295,
+            297,
+            298,
+            299,
+            303,
+            304,
+            319,
+            320,
+            321,
+            322,
+            323,
+            326,
+            327,
+            365,
+            366,
+            367,
+            368,
+            369,
+            371,
+            379,
+            380,
+            381,
+            382,
+            383,
+            385,
+            386
+          ],
+          "assertion_summary": "Builder-set region, gateway mode, connection limit, timeout, throttle retry options, TCP knobs, preferred regions reach options and ConnectionPolicy (PreferredLocations[0], Https, limit, timeout, retry attempts, int-seconds wait, TCP knobs, preferred list).",
+          "ci_jobs": [
+            {
+              "job_id": "pr.unit",
+              "selection": "declared-filter-match",
+              "compiled": "yes",
+              "advisory": false,
+              "execution": "unknown",
+              "required": "unknown"
+            },
+            {
+              "job_id": "pr.unit.coverage",
+              "selection": "declared-filter-match",
+              "compiled": "yes",
+              "advisory": false,
+              "execution": "unknown",
+              "required": "unknown"
+            },
+            {
+              "job_id": "pr.preview.unit",
+              "selection": "declared-filter-match",
+              "compiled": "yes",
+              "advisory": false,
+              "execution": "unknown",
+              "required": "unknown"
+            }
+          ],
+          "transport": "mock",
+          "run_receipt": {
+            "command": "dotnet test Microsoft.Azure.Cosmos/tests/Microsoft.Azure.Cosmos.Tests/Microsoft.Azure.Cosmos.Tests.csproj -c Release -f net6.0 --filter FullyQualifiedName=Microsoft.Azure.Cosmos.Tests.CosmosClientOptionsUnitTests.VerifyCosmosConfigurationPropertiesGetUpdated",
+            "result": "passed (1 row)",
+            "sdk_commit": "417ca338e09e7174c3f4d1a701ff2932d65aa844",
+            "dotnet_sdk": "dotnet SDK 9.0.304; net6.0 test assembly run with DOTNET_ROLL_FORWARD=Major on Microsoft.NETCore.App 9.0.8 (darwin); CI runs net6.0 on hosted Windows",
+            "date": "2026-12-02"
+          }
+        },
+        {
+          "test_id": "Microsoft.Azure.Cosmos.Tests::Microsoft.Azure.Cosmos.Tests.CosmosClientOptionsUnitTests.WithLimitToEndpointAffectsEndpointDiscovery",
+          "file": "Microsoft.Azure.Cosmos/tests/Microsoft.Azure.Cosmos.Tests/CosmosClientOptionsUnitTests.cs",
+          "line": 1526,
+          "end_line": 1547,
+          "kind": "unit",
+          "categories": [],
+          "evidence_level": "E1",
+          "assertion_lines": [
+            1534,
+            1537,
+            1543,
+            1546
+          ],
+          "assertion_summary": "Default LimitToEndpoint=false yields EnableEndpointDiscovery=true; WithLimitToEndpoint(true) yields false.",
+          "ci_jobs": [
+            {
+              "job_id": "pr.unit",
+              "selection": "declared-filter-match",
+              "compiled": "yes",
+              "advisory": false,
+              "execution": "unknown",
+              "required": "unknown"
+            },
+            {
+              "job_id": "pr.unit.coverage",
+              "selection": "declared-filter-match",
+              "compiled": "yes",
+              "advisory": false,
+              "execution": "unknown",
+              "required": "unknown"
+            },
+            {
+              "job_id": "pr.preview.unit",
+              "selection": "declared-filter-match",
+              "compiled": "yes",
+              "advisory": false,
+              "execution": "unknown",
+              "required": "unknown"
+            }
+          ],
+          "transport": "mock",
+          "run_receipt": {
+            "command": "dotnet test Microsoft.Azure.Cosmos/tests/Microsoft.Azure.Cosmos.Tests/Microsoft.Azure.Cosmos.Tests.csproj -c Release -f net6.0 --filter FullyQualifiedName=Microsoft.Azure.Cosmos.Tests.CosmosClientOptionsUnitTests.WithLimitToEndpointAffectsEndpointDiscovery",
+            "result": "passed (1 row)",
+            "sdk_commit": "417ca338e09e7174c3f4d1a701ff2932d65aa844",
+            "dotnet_sdk": "dotnet SDK 9.0.304; net6.0 test assembly run with DOTNET_ROLL_FORWARD=Major on Microsoft.NETCore.App 9.0.8 (darwin); CI runs net6.0 on hosted Windows",
+            "date": "2026-12-02"
+          }
+        }
+      ],
+      "gaps": [
+        {
+          "gap_id": "G-OPTIONS-005-01",
+          "severity": "low",
+          "summary": "Test asserts the policy produced by calling GetConnectionPolicy on the client's options copy, not the ConnectionPolicy actually held by DocumentClient (MockDocumentClient is injected), so wiring into the live DocumentClient is not observed.",
+          "suggested_test": "Build a real client (no injected DocumentClient) and assert client.DocumentClient.ConnectionPolicy fields."
+        }
+      ]
+    },
+    {
+      "behavior_id": "B-OPTIONS-006",
+      "title": "Request options take precedence over client options for ConsistencyLevel, PriorityLevel and ThroughputBucket; consistency is validated against the account",
+      "lane_ids": [
+        "options"
+      ],
+      "component_ids": [
+        "core.request-options",
+        "core.client-options"
+      ],
+      "statement": "RequestInvokerHandler sets the ConsistencyLevel, PriorityLevel and ThroughputBucket headers from RequestOptions when present, else from client-level values; the chosen ConsistencyLevel must be a valid override of the account consistency (ValidationHelpers.IsValidConsistencyLevelOverwrite) or ArgumentException is thrown.",
+      "authority": "SDK source RequestInvokerHandler and builder remarks (WithPriorityLevel) at pin.",
+      "source_refs": [
+        "Microsoft.Azure.Cosmos/src/Handler/RequestInvokerHandler.cs:82-84",
+        "Microsoft.Azure.Cosmos/src/Handler/RequestInvokerHandler.cs:488-532",
+        "Microsoft.Azure.Cosmos/src/Handler/RequestInvokerHandler.cs:599-637",
+        "Microsoft.Azure.Cosmos/src/Resource/ClientContextCore.cs:116-162"
+      ],
+      "cosmos_concept_refs": [
+        "cosmosdb-design-docs:src/content/docs/05-replication-consistency.mdx#guarantees-before-implementation"
+      ],
+      "cells": {
+        "consistency": "request>client NOT directly tested (client arg null)",
+        "priority": "request>client tested",
+        "throughput_bucket": "request>client tested"
+      },
+      "tests": [
+        {
+          "test_id": "Microsoft.Azure.Cosmos.Tests::Microsoft.Azure.Cosmos.Tests.HandlerTests.TestRequestPriorityLevelTakesPrecedence",
+          "file": "Microsoft.Azure.Cosmos/tests/Microsoft.Azure.Cosmos.Tests/HandlerTests.cs",
+          "line": 486,
+          "end_line": 524,
+          "kind": "unit",
+          "categories": [],
+          "evidence_level": "E1",
+          "assertion_lines": [
+            498
+          ],
+          "assertion_summary": "Client Low, request High -> PriorityLevel header High.",
+          "ci_jobs": [
+            {
+              "job_id": "pr.unit",
+              "selection": "declared-filter-match",
+              "compiled": "yes",
+              "advisory": false,
+              "execution": "unknown",
+              "required": "unknown"
+            },
+            {
+              "job_id": "pr.unit.coverage",
+              "selection": "declared-filter-match",
+              "compiled": "yes",
+              "advisory": false,
+              "execution": "unknown",
+              "required": "unknown"
+            },
+            {
+              "job_id": "pr.preview.unit",
+              "selection": "declared-filter-match",
+              "compiled": "yes",
+              "advisory": false,
+              "execution": "unknown",
+              "required": "unknown"
+            }
+          ],
+          "transport": "mock",
+          "run_receipt": {
+            "command": "dotnet test Microsoft.Azure.Cosmos/tests/Microsoft.Azure.Cosmos.Tests/Microsoft.Azure.Cosmos.Tests.csproj -c Release -f net6.0 --filter FullyQualifiedName=Microsoft.Azure.Cosmos.Tests.HandlerTests.TestRequestPriorityLevelTakesPrecedence",
+            "result": "passed (1 row)",
+            "sdk_commit": "417ca338e09e7174c3f4d1a701ff2932d65aa844",
+            "dotnet_sdk": "dotnet SDK 9.0.304; net6.0 test assembly run with DOTNET_ROLL_FORWARD=Major on Microsoft.NETCore.App 9.0.8 (darwin); CI runs net6.0 on hosted Windows",
+            "date": "2026-12-02"
+          }
+        },
+        {
+          "test_id": "Microsoft.Azure.Cosmos.Tests::Microsoft.Azure.Cosmos.Tests.HandlerTests.PriorityLevelClient",
+          "file": "Microsoft.Azure.Cosmos/tests/Microsoft.Azure.Cosmos.Tests/HandlerTests.cs",
+          "line": 449,
+          "end_line": 484,
+          "kind": "unit",
+          "categories": [],
+          "evidence_level": "E1",
+          "assertion_lines": [
+            461
+          ],
+          "assertion_summary": "Client-level priority (each enum value) is sent when no request value is set.",
+          "ci_jobs": [
+            {
+              "job_id": "pr.unit",
+              "selection": "declared-filter-match",
+              "compiled": "yes",
+              "advisory": false,
+              "execution": "unknown",
+              "required": "unknown"
+            },
+            {
+              "job_id": "pr.unit.coverage",
+              "selection": "declared-filter-match",
+              "compiled": "yes",
+              "advisory": false,
+              "execution": "unknown",
+              "required": "unknown"
+            },
+            {
+              "job_id": "pr.preview.unit",
+              "selection": "declared-filter-match",
+              "compiled": "yes",
+              "advisory": false,
+              "execution": "unknown",
+              "required": "unknown"
+            }
+          ],
+          "transport": "mock",
+          "run_receipt": {
+            "command": "dotnet test Microsoft.Azure.Cosmos/tests/Microsoft.Azure.Cosmos.Tests/Microsoft.Azure.Cosmos.Tests.csproj -c Release -f net6.0 --filter FullyQualifiedName=Microsoft.Azure.Cosmos.Tests.HandlerTests.PriorityLevelClient",
+            "result": "passed (1 row)",
+            "sdk_commit": "417ca338e09e7174c3f4d1a701ff2932d65aa844",
+            "dotnet_sdk": "dotnet SDK 9.0.304; net6.0 test assembly run with DOTNET_ROLL_FORWARD=Major on Microsoft.NETCore.App 9.0.8 (darwin); CI runs net6.0 on hosted Windows",
+            "date": "2026-12-02"
+          }
+        },
+        {
+          "test_id": "Microsoft.Azure.Cosmos.Tests::Microsoft.Azure.Cosmos.Tests.HandlerTests.TestRequestThroughputBucketTakesPrecedence",
+          "file": "Microsoft.Azure.Cosmos/tests/Microsoft.Azure.Cosmos.Tests/HandlerTests.cs",
+          "line": 570,
+          "end_line": 608,
+          "kind": "unit",
+          "categories": [],
+          "evidence_level": "E1",
+          "assertion_lines": [
+            582
+          ],
+          "assertion_summary": "Client bucket 3, request bucket 5 -> header 5.",
+          "ci_jobs": [
+            {
+              "job_id": "pr.unit",
+              "selection": "declared-filter-match",
+              "compiled": "yes",
+              "advisory": false,
+              "execution": "unknown",
+              "required": "unknown"
+            },
+            {
+              "job_id": "pr.unit.coverage",
+              "selection": "declared-filter-match",
+              "compiled": "yes",
+              "advisory": false,
+              "execution": "unknown",
+              "required": "unknown"
+            },
+            {
+              "job_id": "pr.preview.unit",
+              "selection": "declared-filter-match",
+              "compiled": "yes",
+              "advisory": false,
+              "execution": "unknown",
+              "required": "unknown"
+            }
+          ],
+          "transport": "mock",
+          "run_receipt": {
+            "command": "dotnet test Microsoft.Azure.Cosmos/tests/Microsoft.Azure.Cosmos.Tests/Microsoft.Azure.Cosmos.Tests.csproj -c Release -f net6.0 --filter FullyQualifiedName=Microsoft.Azure.Cosmos.Tests.HandlerTests.TestRequestThroughputBucketTakesPrecedence",
+            "result": "passed (1 row)",
+            "sdk_commit": "417ca338e09e7174c3f4d1a701ff2932d65aa844",
+            "dotnet_sdk": "dotnet SDK 9.0.304; net6.0 test assembly run with DOTNET_ROLL_FORWARD=Major on Microsoft.NETCore.App 9.0.8 (darwin); CI runs net6.0 on hosted Windows",
+            "date": "2026-12-02"
+          }
+        },
+        {
+          "test_id": "Microsoft.Azure.Cosmos.Tests::Microsoft.Azure.Cosmos.Tests.HandlerTests.TestThroughputBucketClientOptions",
+          "file": "Microsoft.Azure.Cosmos/tests/Microsoft.Azure.Cosmos.Tests/HandlerTests.cs",
+          "line": 563,
+          "end_line": 568,
+          "kind": "unit",
+          "categories": [],
+          "evidence_level": "E1",
+          "assertion_lines": [
+            565,
+            566
+          ],
+          "assertion_summary": "Calls helper (assert at HandlerTests.cs:538) for bulk on/off: client-level bucket 1..5 sent as header when no request value is set.",
+          "ci_jobs": [
+            {
+              "job_id": "pr.unit",
+              "selection": "declared-filter-match",
+              "compiled": "yes",
+              "advisory": false,
+              "execution": "unknown",
+              "required": "unknown"
+            },
+            {
+              "job_id": "pr.unit.coverage",
+              "selection": "declared-filter-match",
+              "compiled": "yes",
+              "advisory": false,
+              "execution": "unknown",
+              "required": "unknown"
+            },
+            {
+              "job_id": "pr.preview.unit",
+              "selection": "declared-filter-match",
+              "compiled": "yes",
+              "advisory": false,
+              "execution": "unknown",
+              "required": "unknown"
+            }
+          ],
+          "transport": "mock",
+          "run_receipt": {
+            "command": "dotnet test Microsoft.Azure.Cosmos/tests/Microsoft.Azure.Cosmos.Tests/Microsoft.Azure.Cosmos.Tests.csproj -c Release -f net6.0 --filter FullyQualifiedName=Microsoft.Azure.Cosmos.Tests.HandlerTests.TestThroughputBucketClientOptions",
+            "result": "passed (1 row)",
+            "sdk_commit": "417ca338e09e7174c3f4d1a701ff2932d65aa844",
+            "dotnet_sdk": "dotnet SDK 9.0.304; net6.0 test assembly run with DOTNET_ROLL_FORWARD=Major on Microsoft.NETCore.App 9.0.8 (darwin); CI runs net6.0 on hosted Windows",
+            "date": "2026-12-02"
+          }
+        },
+        {
+          "test_id": "Microsoft.Azure.Cosmos.Tests::Microsoft.Azure.Cosmos.Tests.HandlerTests.ConsistencyLevelClient",
+          "file": "Microsoft.Azure.Cosmos/tests/Microsoft.Azure.Cosmos.Tests/HandlerTests.cs",
+          "line": 412,
+          "end_line": 447,
+          "kind": "unit",
+          "categories": [],
+          "evidence_level": "E1",
+          "assertion_lines": [
+            424
+          ],
+          "assertion_summary": "Client-level ConsistencyLevel (each enum, account Strong) sent as header when no request value.",
+          "ci_jobs": [
+            {
+              "job_id": "pr.unit",
+              "selection": "declared-filter-match",
+              "compiled": "yes",
+              "advisory": false,
+              "execution": "unknown",
+              "required": "unknown"
+            },
+            {
+              "job_id": "pr.unit.coverage",
+              "selection": "declared-filter-match",
+              "compiled": "yes",
+              "advisory": false,
+              "execution": "unknown",
+              "required": "unknown"
+            },
+            {
+              "job_id": "pr.preview.unit",
+              "selection": "declared-filter-match",
+              "compiled": "yes",
+              "advisory": false,
+              "execution": "unknown",
+              "required": "unknown"
+            }
+          ],
+          "transport": "mock",
+          "run_receipt": {
+            "command": "dotnet test Microsoft.Azure.Cosmos/tests/Microsoft.Azure.Cosmos.Tests/Microsoft.Azure.Cosmos.Tests.csproj -c Release -f net6.0 --filter FullyQualifiedName=Microsoft.Azure.Cosmos.Tests.HandlerTests.ConsistencyLevelClient",
+            "result": "passed (1 row)",
+            "sdk_commit": "417ca338e09e7174c3f4d1a701ff2932d65aa844",
+            "dotnet_sdk": "dotnet SDK 9.0.304; net6.0 test assembly run with DOTNET_ROLL_FORWARD=Major on Microsoft.NETCore.App 9.0.8 (darwin); CI runs net6.0 on hosted Windows",
+            "date": "2026-12-02"
+          }
+        },
+        {
+          "test_id": "Microsoft.Azure.Cosmos.Tests::Microsoft.Azure.Cosmos.Tests.HandlerTests.ConsistencyLevelClientAndRequestOption",
+          "file": "Microsoft.Azure.Cosmos/tests/Microsoft.Azure.Cosmos.Tests/HandlerTests.cs",
+          "line": 656,
+          "end_line": 689,
+          "kind": "unit",
+          "categories": [],
+          "evidence_level": "I1",
+          "assertion_lines": [
+            666
+          ],
+          "assertion_summary": "Builder sets client Eventual but handler is constructed with requestedClientConsistencyLevel:null, so only request BoundedStaleness header is observed; client-vs-request precedence is not exercised.",
+          "ci_jobs": [
+            {
+              "job_id": "pr.unit",
+              "selection": "declared-filter-match",
+              "compiled": "yes",
+              "advisory": false,
+              "execution": "unknown",
+              "required": "unknown"
+            },
+            {
+              "job_id": "pr.unit.coverage",
+              "selection": "declared-filter-match",
+              "compiled": "yes",
+              "advisory": false,
+              "execution": "unknown",
+              "required": "unknown"
+            },
+            {
+              "job_id": "pr.preview.unit",
+              "selection": "declared-filter-match",
+              "compiled": "yes",
+              "advisory": false,
+              "execution": "unknown",
+              "required": "unknown"
+            }
+          ],
+          "transport": "mock"
+        },
+        {
+          "test_id": "Microsoft.Azure.Cosmos.Tests::Microsoft.Azure.Cosmos.Tests.ValidationHelpersTest.TestIsValidConsistencyLevelOverwrite_BoundedPromotionsRejected",
+          "file": "Microsoft.Azure.Cosmos/tests/Microsoft.Azure.Cosmos.Tests/ValidationHelpersTests.cs",
+          "line": 46,
+          "end_line": 65,
+          "kind": "unit",
+          "categories": [],
+          "evidence_level": "V1",
+          "assertion_lines": [
+            62
+          ],
+          "assertion_summary": "Helper rejects BoundedStaleness over weaker account levels; handler ArgumentException path not exercised.",
+          "ci_jobs": [
+            {
+              "job_id": "pr.unit",
+              "selection": "declared-filter-match",
+              "compiled": "yes",
+              "advisory": false,
+              "execution": "unknown",
+              "required": "unknown"
+            },
+            {
+              "job_id": "pr.unit.coverage",
+              "selection": "declared-filter-match",
+              "compiled": "yes",
+              "advisory": false,
+              "execution": "unknown",
+              "required": "unknown"
+            },
+            {
+              "job_id": "pr.preview.unit",
+              "selection": "declared-filter-match",
+              "compiled": "yes",
+              "advisory": false,
+              "execution": "unknown",
+              "required": "unknown"
+            }
+          ],
+          "data_driven": true,
+          "transport": "none"
+        }
+      ],
+      "gaps": [
+        {
+          "gap_id": "G-OPTIONS-006-01",
+          "severity": "medium",
+          "summary": "No test passes a non-null client ConsistencyLevel together with a different request ConsistencyLevel to RequestInvokerHandler; ConsistencyLevelClientAndRequestOption passes null for the client value, so a client-wins regression would not fail.",
+          "suggested_test": "Construct handler with requestedClientConsistencyLevel: Eventual and request ConsistencyLevel: Session (account Strong); assert header Session."
+        },
+        {
+          "gap_id": "G-OPTIONS-006-02",
+          "severity": "medium",
+          "summary": "Handler-level ArgumentException for an invalid consistency override (e.g. request Strong on a Session account) is not tested; only the helper predicate is.",
+          "suggested_test": "Mock account consistency Session, request ConsistencyLevel Strong; assert ArgumentException from SendAsync and inner handler not invoked."
+        },
+        {
+          "gap_id": "G-OPTIONS-006-03",
+          "severity": "low",
+          "summary": "Precedence tests inject the client value directly into RequestInvokerHandler; the ClientContextCore/ClientPipelineBuilder wiring of client PriorityLevel/ThroughputBucket/ConsistencyLevel into the handler is not observed.",
+          "suggested_test": "Mock-transport client built with WithPriorityLevel/WithThroughputBucket issuing a real ReadItem; assert outbound headers."
+        }
+      ]
+    },
+    {
+      "behavior_id": "B-OPTIONS-007",
+      "title": "Client construction snapshots CosmosClientOptions via shallow Clone",
+      "lane_ids": [
+        "options"
+      ],
+      "component_ids": [
+        "core.client-options"
+      ],
+      "statement": "ClientContextCore.Create clones the caller's CosmosClientOptions (MemberwiseClone), so later scalar mutations of the caller's instance do not affect an existing client; reference-typed members (ApplicationPreferredRegions list, CustomHandlers collection, telemetry options) are shared with the caller.",
+      "authority": "SDK source Clone and ClientContextCore at pin.",
+      "source_refs": [
+        "Microsoft.Azure.Cosmos/src/CosmosClientOptions.cs:1307-1311",
+        "Microsoft.Azure.Cosmos/src/Resource/ClientContextCore.cs:71-107",
+        "Microsoft.Azure.Cosmos/src/Resource/ClientContextCore.cs:770-778"
+      ],
+      "cosmos_concept_refs": [],
+      "concept_ref_waiver": "Pure .NET object-lifetime semantics of options; no Cosmos concept doc applies.",
+      "cells": {
+        "scalar_fields": "snapshot per client",
+        "reference_fields": "shared via MemberwiseClone; untested"
+      },
+      "tests": [
+        {
+          "test_id": "Microsoft.Azure.Cosmos.Tests::Microsoft.Azure.Cosmos.Tests.CosmosClientOptionsUnitTests.FullTextStatisticsCacheSettingsAreClonedPerClient",
+          "file": "Microsoft.Azure.Cosmos/tests/Microsoft.Azure.Cosmos.Tests/CosmosClientOptionsUnitTests.cs",
+          "line": 104,
+          "end_line": 138,
+          "kind": "unit",
+          "categories": [],
+          "evidence_level": "E1",
+          "assertion_lines": [
+            123,
+            124,
+            125,
+            126,
+            127,
+            128,
+            129,
+            131,
+            132,
+            136,
+            137
+          ],
+          "assertion_summary": "Client options instance differs from caller's; scalar FullText cache settings snapshot at construction; mutating caller after first client affects only second; clone independent of original.",
+          "ci_jobs": [
+            {
+              "job_id": "pr.unit",
+              "selection": "declared-filter-match",
+              "compiled": "yes",
+              "advisory": false,
+              "execution": "unknown",
+              "required": "unknown"
+            },
+            {
+              "job_id": "pr.unit.coverage",
+              "selection": "declared-filter-match",
+              "compiled": "yes",
+              "advisory": false,
+              "execution": "unknown",
+              "required": "unknown"
+            },
+            {
+              "job_id": "pr.preview.unit",
+              "selection": "declared-filter-match",
+              "compiled": "yes",
+              "advisory": false,
+              "execution": "unknown",
+              "required": "unknown"
+            }
+          ],
+          "transport": "mock",
+          "covers_cells": [
+            "scalar_fields"
+          ],
+          "run_receipt": {
+            "command": "dotnet test Microsoft.Azure.Cosmos/tests/Microsoft.Azure.Cosmos.Tests/Microsoft.Azure.Cosmos.Tests.csproj -c Release -f net6.0 --filter FullyQualifiedName=Microsoft.Azure.Cosmos.Tests.CosmosClientOptionsUnitTests.FullTextStatisticsCacheSettingsAreClonedPerClient",
+            "result": "passed (1 row)",
+            "sdk_commit": "417ca338e09e7174c3f4d1a701ff2932d65aa844",
+            "dotnet_sdk": "dotnet SDK 9.0.304; net6.0 test assembly run with DOTNET_ROLL_FORWARD=Major on Microsoft.NETCore.App 9.0.8 (darwin); CI runs net6.0 on hosted Windows",
+            "date": "2026-12-02"
+          },
+          "cross_check": {
+            "reviewer": "independent-crosscheck-agent",
+            "result": "agree",
+            "note": "CosmosClient construction goes through ClientContextCore.Create -> CreateOrCloneClientOptions (Clone); 124/128-129 assert the first client keeps snapshot values after caller mutation and 131-132 the second sees new ones. Lines 123/126-127/136-137 test options.Clone() directly; reference-typed sharing untested."
+          }
+        }
+      ],
+      "gaps": [
+        {
+          "gap_id": "G-OPTIONS-007-01",
+          "severity": "medium",
+          "summary": "Shallow clone means mutating caller-owned ApplicationPreferredRegions list or CustomHandlers collection after construction may alter a live client's options view; no test pins either the intended snapshot or shared semantics for reference members.",
+          "suggested_test": "Build client with a preferred-regions List, mutate the list, assert client.ClientOptions.ApplicationPreferredRegions behavior (document shared vs snapshot) and that DocumentClient's PreferredLocations is unaffected."
+        }
+      ]
+    },
+    {
+      "behavior_id": "B-OPTIONS-008",
+      "title": "Option value validation for bounded numeric settings",
+      "lane_ids": [
+        "options"
+      ],
+      "component_ids": [
+        "core.client-options"
+      ],
+      "statement": "FullTextStatisticsCacheMaxEntries<=0 throws ArgumentOutOfRangeException (ParamName, ActualValue) and preserves the prior value; FullTextStatisticsCacheMaxAge<2min and GatewayModeMaxConnectionLimit<=0 also throw ArgumentOutOfRangeException.",
+      "authority": "SDK source setters at pin.",
+      "source_refs": [
+        "Microsoft.Azure.Cosmos/src/CosmosClientOptions.cs:299-315",
+        "Microsoft.Azure.Cosmos/src/CosmosClientOptions.cs:660-700"
+      ],
+      "cosmos_concept_refs": [],
+      "concept_ref_waiver": "Pure .NET option range validation; no Cosmos concept doc applies.",
+      "tests": [
+        {
+          "test_id": "Microsoft.Azure.Cosmos.Tests::Microsoft.Azure.Cosmos.Tests.CosmosClientOptionsUnitTests.FullTextStatisticsCacheSettingsRejectInvalidLimits",
+          "file": "Microsoft.Azure.Cosmos/tests/Microsoft.Azure.Cosmos.Tests/CosmosClientOptionsUnitTests.cs",
+          "line": 164,
+          "end_line": 189,
+          "kind": "unit",
+          "categories": [],
+          "evidence_level": "E1",
+          "assertion_lines": [
+            183,
+            185,
+            186,
+            187
+          ],
+          "assertion_summary": "0, -1, int.MinValue MaxEntries throw ArgumentOutOfRangeException with ParamName/ActualValue; prior value 4 preserved.",
+          "ci_jobs": [
+            {
+              "job_id": "pr.unit",
+              "selection": "declared-filter-match",
+              "compiled": "yes",
+              "advisory": false,
+              "execution": "unknown",
+              "required": "unknown"
+            },
+            {
+              "job_id": "pr.unit.coverage",
+              "selection": "declared-filter-match",
+              "compiled": "yes",
+              "advisory": false,
+              "execution": "unknown",
+              "required": "unknown"
+            },
+            {
+              "job_id": "pr.preview.unit",
+              "selection": "declared-filter-match",
+              "compiled": "yes",
+              "advisory": false,
+              "execution": "unknown",
+              "required": "unknown"
+            }
+          ],
+          "transport": "none",
+          "run_receipt": {
+            "command": "dotnet test Microsoft.Azure.Cosmos/tests/Microsoft.Azure.Cosmos.Tests/Microsoft.Azure.Cosmos.Tests.csproj -c Release -f net6.0 --filter FullyQualifiedName=Microsoft.Azure.Cosmos.Tests.CosmosClientOptionsUnitTests.FullTextStatisticsCacheSettingsRejectInvalidLimits",
+            "result": "passed (1 row)",
+            "sdk_commit": "417ca338e09e7174c3f4d1a701ff2932d65aa844",
+            "dotnet_sdk": "dotnet SDK 9.0.304; net6.0 test assembly run with DOTNET_ROLL_FORWARD=Major on Microsoft.NETCore.App 9.0.8 (darwin); CI runs net6.0 on hosted Windows",
+            "date": "2026-12-02"
+          },
+          "cross_check": {
+            "reviewer": "independent-crosscheck-agent",
+            "result": "agree",
+            "note": "183-187 assert ArgumentOutOfRangeException with ParamName, ActualValue and the prior value 4 preserved for 0, -1, int.MinValue. MaxAge and GatewayModeMaxConnectionLimit clauses not covered."
+          }
+        }
+      ],
+      "gaps": [
+        {
+          "gap_id": "G-OPTIONS-008-01",
+          "severity": "low",
+          "summary": "FullTextStatisticsCacheMaxAge lower bound and GatewayModeMaxConnectionLimit<=0 rejection not covered by tests in this lane.",
+          "suggested_test": "Assert ArgumentOutOfRangeException for MaxAge=1min59s and GatewayModeMaxConnectionLimit=0."
+        }
+      ]
+    },
+    {
+      "behavior_id": "B-OPTIONS-009",
+      "title": "Environment flags combine with options: env can only disable barrier early-yield; option overrides replica-validation env; batch size env is range-validated",
+      "lane_ids": [
+        "options"
+      ],
+      "component_ids": [
+        "core.client-options",
+        "core.direct-transport"
+      ],
+      "statement": "DocumentClient passes ConnectionPolicy.EnableBarrierEarlyYieldOn429 AND AZURE_COSMOS barrier env flag (default true) to the store layer, so the env var can only turn the feature off; EnableAdvancedReplicaSelectionForTcp when set wins over the replica-validation env var (default true); AZURE_COSMOS_MAX_OPERATIONS_IN_BATCH_REQUEST controls the bulk batch operation count and must parse to 1..100 else ArgumentException, unset or empty -> 100, cached with PublicationOnly so a failed read is retried; EnablePartitionLevelCircuitBreaker defaults from AZURE_COSMOS_CIRCUIT_BREAKER_ENABLED at options construction.",
+      "authority": "SDK source ConfigurationManager / DocumentClient at pin.",
+      "source_refs": [
+        "Microsoft.Azure.Cosmos/src/DocumentClient.cs:7009-7010",
+        "Microsoft.Azure.Cosmos/src/Util/ConfigurationManager.cs:231-271",
+        "Microsoft.Azure.Cosmos/Direct/src/ServiceModel/Constants/Constants.cs:24-25",
+        "Microsoft.Azure.Cosmos/src/Batch/BatchAsyncContainerExecutorCache.cs:36-40",
+        "Microsoft.Azure.Cosmos/src/Util/ConfigurationManager.cs:302-314",
+        "Microsoft.Azure.Cosmos/src/Util/ConfigurationManager.cs:668-674",
+        "Microsoft.Azure.Cosmos/src/CosmosClientOptions.cs:1065"
+      ],
+      "cosmos_concept_refs": [],
+      "concept_ref_waiver": "SDK process-level configuration precedence; no Cosmos concept doc covers environment flags.",
+      "tests": [
+        {
+          "test_id": "Microsoft.Azure.Cosmos.Tests::Microsoft.Azure.Cosmos.Client.Tests.BarrierEarlyYieldOn429Tests.EnvVarKillSwitchOverridesEnabledOption",
+          "file": "Microsoft.Azure.Cosmos/tests/Microsoft.Azure.Cosmos.Tests/BarrierEarlyYieldOn429Tests.cs",
+          "line": 603,
+          "end_line": 675,
+          "kind": "unit",
+          "categories": [],
+          "evidence_level": "V1",
+          "assertion_lines": [
+            619,
+            650,
+            667
+          ],
+          "assertion_summary": "Env 'false' makes IsBarrierEarlyYieldOn429Enabled false; the option AND env combination is recomputed in the test itself (not via DocumentClient), then injected into StoreClientFactory and observed on ConsistencyWriter/QuorumReader.",
+          "ci_jobs": [
+            {
+              "job_id": "pr.unit",
+              "selection": "declared-filter-match",
+              "compiled": "yes",
+              "advisory": false,
+              "execution": "unknown",
+              "required": "unknown"
+            },
+            {
+              "job_id": "pr.unit.coverage",
+              "selection": "declared-filter-match",
+              "compiled": "yes",
+              "advisory": false,
+              "execution": "unknown",
+              "required": "unknown"
+            },
+            {
+              "job_id": "pr.preview.unit",
+              "selection": "declared-filter-match",
+              "compiled": "yes",
+              "advisory": false,
+              "execution": "unknown",
+              "required": "unknown"
+            }
+          ],
+          "transport": "direct"
+        },
+        {
+          "test_id": "Microsoft.Azure.Cosmos.Tests::Microsoft.Azure.Cosmos.Client.Tests.BarrierEarlyYieldOn429Tests.CosmosClientOptionsFlowsEnableBarrierEarlyYieldToConnectionPolicy",
+          "file": "Microsoft.Azure.Cosmos/tests/Microsoft.Azure.Cosmos.Tests/BarrierEarlyYieldOn429Tests.cs",
+          "line": 178,
+          "end_line": 194,
+          "kind": "unit",
+          "categories": [],
+          "evidence_level": "V1",
+          "assertion_lines": [
+            190
+          ],
+          "assertion_summary": "Calls CosmosClientOptions.GetConnectionPolicy via reflection (188) and asserts the option value true/false is copied to ConnectionPolicy (190). Proxy only: does not exercise DocumentClient, the AND with the AZURE_COSMOS barrier env flag, or the value passed to the store layer.",
+          "ci_jobs": [
+            {
+              "job_id": "pr.unit",
+              "selection": "declared-filter-match",
+              "compiled": "yes",
+              "advisory": false,
+              "execution": "unknown",
+              "required": "unknown"
+            },
+            {
+              "job_id": "pr.unit.coverage",
+              "selection": "declared-filter-match",
+              "compiled": "yes",
+              "advisory": false,
+              "execution": "unknown",
+              "required": "unknown"
+            },
+            {
+              "job_id": "pr.preview.unit",
+              "selection": "declared-filter-match",
+              "compiled": "yes",
+              "advisory": false,
+              "execution": "unknown",
+              "required": "unknown"
+            }
+          ],
+          "transport": "none",
+          "cross_check": {
+            "reviewer": "independent-crosscheck-agent",
+            "result": "downgraded",
+            "note": "190 only asserts CosmosClientOptions.GetConnectionPolicy (invoked via reflection, 188) copies the flag to ConnectionPolicy. The behavior is DocumentClient ANDing that flag with the env var and passing it to the store layer, which is never exercised; this is a precondition proxy."
+          }
+        },
+        {
+          "test_id": "Microsoft.Azure.Cosmos.Tests::Microsoft.Azure.Cosmos.Client.Tests.BarrierEarlyYieldOn429Tests.CosmosClientOptionsDefaultsEnableBarrierEarlyYieldToTrue",
+          "file": "Microsoft.Azure.Cosmos/tests/Microsoft.Azure.Cosmos.Tests/BarrierEarlyYieldOn429Tests.cs",
+          "line": 151,
+          "end_line": 157,
+          "kind": "unit",
+          "categories": [],
+          "evidence_level": "E1",
+          "assertion_lines": [
+            156
+          ],
+          "assertion_summary": "Options default EnableBarrierEarlyYieldOn429 is true.",
+          "ci_jobs": [
+            {
+              "job_id": "pr.unit",
+              "selection": "declared-filter-match",
+              "compiled": "yes",
+              "advisory": false,
+              "execution": "unknown",
+              "required": "unknown"
+            },
+            {
+              "job_id": "pr.unit.coverage",
+              "selection": "declared-filter-match",
+              "compiled": "yes",
+              "advisory": false,
+              "execution": "unknown",
+              "required": "unknown"
+            },
+            {
+              "job_id": "pr.preview.unit",
+              "selection": "declared-filter-match",
+              "compiled": "yes",
+              "advisory": false,
+              "execution": "unknown",
+              "required": "unknown"
+            }
+          ],
+          "transport": "none",
+          "run_receipt": {
+            "command": "dotnet test Microsoft.Azure.Cosmos/tests/Microsoft.Azure.Cosmos.Tests/Microsoft.Azure.Cosmos.Tests.csproj -c Release -f net6.0 --filter FullyQualifiedName=Microsoft.Azure.Cosmos.Client.Tests.BarrierEarlyYieldOn429Tests.CosmosClientOptionsDefaultsEnableBarrierEarlyYieldToTrue",
+            "result": "passed (1 row)",
+            "sdk_commit": "417ca338e09e7174c3f4d1a701ff2932d65aa844",
+            "dotnet_sdk": "dotnet SDK 9.0.304; net6.0 test assembly run with DOTNET_ROLL_FORWARD=Major on Microsoft.NETCore.App 9.0.8 (darwin); CI runs net6.0 on hosted Windows",
+            "date": "2026-12-02"
+          }
+        },
+        {
+          "test_id": "Microsoft.Azure.Cosmos.Tests::Microsoft.Azure.Cosmos.Tests.ConfigurationManagerTests.GetMaxOperationsInDirectModeBatchRequest_WhenEnvironmentValueChanges_Retries",
+          "file": "Microsoft.Azure.Cosmos/tests/Microsoft.Azure.Cosmos.Tests/Batch/ConfigurationManagerBatchTests.cs",
+          "line": 14,
+          "end_line": 34,
+          "kind": "unit",
+          "categories": [],
+          "evidence_level": "V1",
+          "assertion_lines": [
+            23,
+            27
+          ],
+          "assertion_summary": "Non-integer env value throws ArgumentException; after change to 50 the cached value is recomputed. 50 is an in-range non-default sample, not the ceiling. Invalid range values (0, negative, 101), inclusive endpoints (1, 100) and unset/empty default 100 are not asserted.",
+          "ci_jobs": [
+            {
+              "job_id": "pr.unit",
+              "selection": "declared-filter-match",
+              "compiled": "yes",
+              "advisory": false,
+              "execution": "unknown",
+              "required": "unknown"
+            },
+            {
+              "job_id": "pr.unit.coverage",
+              "selection": "declared-filter-match",
+              "compiled": "yes",
+              "advisory": false,
+              "execution": "unknown",
+              "required": "unknown"
+            },
+            {
+              "job_id": "pr.preview.unit",
+              "selection": "declared-filter-match",
+              "compiled": "yes",
+              "advisory": false,
+              "execution": "unknown",
+              "required": "unknown"
+            }
+          ],
+          "transport": "none"
+        }
+      ],
+      "gaps": [
+        {
+          "gap_id": "G-OPTIONS-009-01",
+          "severity": "medium",
+          "summary": "The DocumentClient option&&env combination (DocumentClient.cs:7009-7010) is not exercised; the kill-switch test hard-codes 'true && env' so removing the env term from DocumentClient would still pass.",
+          "suggested_test": "Set env false, build a client with EnableBarrierEarlyYieldOn429=true through DocumentClient/StoreClientFactory creation and assert the flag on ConsistencyWriter is false."
+        },
+        {
+          "gap_id": "G-OPTIONS-009-02",
+          "severity": "low",
+          "summary": "No test pins option-over-env precedence for EnableAdvancedReplicaSelectionForTcp vs the replica-validation env var, nor env-derived EnablePartitionLevelCircuitBreaker default.",
+          "suggested_test": "Unit: env replica validation false + option true -> IsReplicaAddressValidationEnabled true; env unset + option null -> true; env CIRCUIT_BREAKER true -> new options default true."
+        },
+        {
+          "gap_id": "G-OPTIONS-009-03",
+          "severity": "low",
+          "summary": "MaxOperationsInDirectModeBatchRequest invalid range values (0, negative, >100), inclusive endpoints (1, 100) and unset/empty default 100 are not tested; existing 50 is an accepted non-default sample.",
+          "suggested_test": "DataRows for '0','-1','101' -> ArgumentException; '1','10','51','100' -> parsed value; unset or empty -> 100."
+        }
+      ]
+    }
+  ]
+}

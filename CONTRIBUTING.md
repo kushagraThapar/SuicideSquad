@@ -43,6 +43,18 @@ relative links/anchors, Markdown structure, source attribution, and consistency
 between current requirements and proposals. Do not invent a passing test suite.
 Update this section with exact supported commands when executable code is added.
 
+The .NET traceability tooling (Python 3.12 standard library only) adds:
+
+```sh
+python3 tools/dotnet-traceability/validate.py            # map structure and schema
+python3 tools/dotnet-traceability/validate.py --sdk <azure-cosmos-dotnet-v3 clone at pin> --inventory <inventory.json>
+python3 tools/dotnet-traceability/generate.py map        # regenerate docs/dotnet/traceability/generated/map.md
+```
+
+Run the structure check for any change under `docs/dotnet/traceability/` or
+`tools/dotnet-traceability/`. Run the `--sdk` form when you change tests,
+assertion lines or CI jobs. See [the traceability README](docs/dotnet/traceability/README.md#commands).
+
 ## PR checklist
 
 - [ ] Scope, acceptance criteria, non-goals, and affected contracts are explicit.

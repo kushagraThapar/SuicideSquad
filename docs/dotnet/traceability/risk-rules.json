@@ -1,0 +1,85 @@
+{
+  "schema_version": "0.1.0",
+  "kind": "dotnet-traceability-risk-rules",
+  "output_semantics": "The result is a review-routing signal for humans (low, medium or high), never an approval, merge decision or proof of correctness. CI, agent or map agreement grants no merge permission.",
+  "algorithm": [
+    "Start at low.",
+    "For each changed path, find its L0 component (first match). Unmapped paths apply R-UNMAPPED.",
+    "Raise the tier to the highest base_risk among touched components.",
+    "Apply every rule below whose condition holds; a rule can only raise the tier, never lower it.",
+    "Report every fired rule with its reason so humans see why, plus the touched behaviors, their best evidence level, gaps and declared CI jobs."
+  ],
+  "invariants": [
+    "The absence of changed test files is never by itself a flag (D-02). Rules flag missing or insufficient applicable evidence for the touched behavior instead.",
+    "A declared CI filter match is not evidence that a job ran, passed or is required; execution and required stay unknown unless CI data is supplied.",
+    "An L0 path match is navigation only (I0). Only V-level and E-level entries count as verified behavior evidence."
+  ],
+  "rules": [
+    {
+      "rule_id": "R-UNMAPPED",
+      "raise_to": "high",
+      "condition": "A changed path matches no component.",
+      "reason": "No known behaviors, tests or owners; route to a human."
+    },
+    {
+      "rule_id": "R-VERIFICATION-SURFACE",
+      "raise_to": "high",
+      "condition": "A changed path is in a component of kind verification or build (CI pipelines/templates, contract baselines, Directory.Build.props, csproj).",
+      "reason": "Can change what is built, shipped or verified without touching product code."
+    },
+    {
+      "rule_id": "R-TEST-WEAKENED",
+      "raise_to": "high",
+      "condition": "The diff adds TestCategory(Quarantine|Ignore|Flaky) or [Ignore], or removes a [TestMethod]/[DataTestMethod] or an Assert/Verify line in a test file, for a test mapped to a behavior.",
+      "reason": "Verification for a mapped behavior may be weakened; needs explicit justification (CONTRIBUTING)."
+    },
+    {
+      "rule_id": "R-TEST-WEAKENED-UNMAPPED",
+      "raise_to": "medium",
+      "condition": "Same as R-TEST-WEAKENED for a test not mapped to any behavior.",
+      "reason": "Possible weakened verification outside mapped lanes."
+    },
+    {
+      "rule_id": "R-INSUFFICIENT-EVIDENCE",
+      "raise_to": "medium",
+      "condition": "A touched product component has no mapped behavior, or a touched behavior's best evidence is below V2.",
+      "reason": "The map has no verified test evidence for the touched area; reviewers must establish coverage themselves."
+    },
+    {
+      "rule_id": "R-HIGH-RISK-GAP",
+      "raise_to": "high",
+      "condition": "A touched behavior records a gap with severity high.",
+      "reason": "A known high-severity verification gap applies to the changed behavior."
+    },
+    {
+      "rule_id": "R-NO-PR-JOB",
+      "raise_to": "medium",
+      "condition": "A touched behavior's verified tests are selected by no modelled PR job, or only by jobs with continue_on_error true.",
+      "reason": "PR CI would not gate the verified tests for this behavior."
+    },
+    {
+      "rule_id": "R-CROSS-LANE",
+      "raise_to": "high",
+      "condition": "Changed product paths span three or more distinct lanes.",
+      "reason": "Interacting behaviors across lanes; regressions are less likely to be caught by single-lane tests."
+    },
+    {
+      "rule_id": "R-PIN-DRIFT",
+      "raise_to": "medium",
+      "condition": "The PR base commit differs from pin.json sdk.commit and a touched behavior's test file changed since the pin.",
+      "reason": "Mapped test locations or assertions may be stale."
+    },
+    {
+      "rule_id": "R-BASELINE-CHANGED",
+      "raise_to": "medium",
+      "condition": "A changed path matches path_globs: an expected-output baseline under BaselineTest/TestBaseline (LINQ/SQL translation, query plan, trace and diagnostics baselines).",
+      "reason": "Baseline tests compare output to these files in a helper (BaselineTests.cs), so editing a baseline changes the asserted contract without touching any Assert line; R-TEST-WEAKENED cannot see it.",
+      "path_globs": [
+        "Microsoft.Azure.Cosmos/tests/*/BaselineTest/TestBaseline/**"
+      ]
+    }
+  ],
+  "notes": [
+    "Encryption and Encryption.Custom PR unit tasks build with SdkProjectRef=false (against the published SDK package). Core source changes are therefore not exercised by those tasks; lookup reports this rather than counting them as evidence for core behaviors."
+  ]
+}

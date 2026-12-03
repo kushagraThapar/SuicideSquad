@@ -1,0 +1,2638 @@
+{
+  "schema_version": "0.1.0",
+  "kind": "dotnet-traceability-behaviors",
+  "sdk_commit": "417ca338e09e7174c3f4d1a701ff2932d65aa844",
+  "lane": "retry-availability",
+  "title": "Retry decisions, regional failover and availability (F-10, F-11, F-12)",
+  "scope": "ClientRetryPolicy/ResourceThrottleRetryPolicy status/substatus decisions and budgets, LocationCache/GlobalEndpointManager region selection, exclusion and unavailability, CrossRegionHedgingAvailabilityStrategy, and GlobalPartitionEndpointManagerCore PPAF/PPCB.",
+  "not_covered": [
+    "Distributed-transaction (DTX) retry classifier details (ClientRetryPolicy.cs:946-1026)",
+    "403/1008 DatabaseAccountNotFound and 401 CAE retry",
+    "MetadataRequestThrottleRetryPolicy and PartitionKeyRangeGone/RenameCollectionAware policies",
+    "Thin-client endpoint routing",
+    "End-to-end request timeouts / deadlines",
+    "Write ambiguity on retried non-idempotent writes (no dedicated tests found)"
+  ],
+  "behaviors": [
+    {
+      "behavior_id": "B-RETRY-001",
+      "title": "429 throttling retry honors RetryAfter, attempt cap and cumulative wait cap",
+      "lane_ids": [
+        "F-10"
+      ],
+      "component_ids": [
+        "core.retry-policies",
+        "core.handler-pipeline"
+      ],
+      "source_refs": [
+        "Microsoft.Azure.Cosmos/src/ResourceThrottleRetryPolicy.cs:26-115",
+        "Microsoft.Azure.Cosmos/src/ResourceThrottleRetryPolicy.cs:147-176",
+        "Microsoft.Azure.Cosmos/src/ClientRetryPolicy.cs:82-84",
+        "Microsoft.Azure.Cosmos/src/CosmosClientOptions.cs:1369-1376"
+      ],
+      "statement": "On 429 the client waits RetryAfter (times the backoff factor; 5s fallback when RetryAfter is zero/missing) and retries only while attempts < MaxRetryAttemptsOnRateLimitedRequests, the single delay < MaxRetryWaitTimeOnRateLimitedRequests and the cumulative delay <= that wait cap; otherwise the 429 surfaces. Non-429 statuses and non-DocumentClientException exceptions are not retried by this policy.",
+      "cells": {
+        "status": "429 (any substatus except 3092 multi-master write, see B-RETRY-003)",
+        "operation": "all",
+        "transport": "all (policy is transport-agnostic)",
+        "config": "default and configured RetryOptions"
+      },
+      "authority": "SDK source at the pin (current behavior, not a documented contract); concept doc 17 describes the same budget check.",
+      "cosmos_concept_refs": [
+        "cosmosdb-design-docs:src/content/docs/17-status-codes-and-sdk-retries.mdx#429-evaluate-the-wait-budget"
+      ],
+      "interacts_with": [
+        "B-RETRY-003"
+      ],
+      "tests": [
+        {
+          "test_id": "Microsoft.Azure.Cosmos.Tests::Microsoft.Azure.Cosmos.Tests.ResourceThrottleRetryPolicyTests.MissingRetryAfterHeader_RespectsMaxWaitTime",
+          "file": "Microsoft.Azure.Cosmos/tests/Microsoft.Azure.Cosmos.Tests/ResourceThrottleRetryPolicyTests.cs",
+          "line": 69,
+          "end_line": 101,
+          "kind": "unit",
+          "categories": [],
+          "evidence_level": "E1",
+          "assertion_lines": [
+            89,
+            99
+          ],
+          "assertion_summary": "Calls ResourceThrottleRetryPolicy directly with 429 lacking RetryAfter: asserts the 5s fallback backoff and that exactly 2 retries fit the 12s cumulative budget. Policy unit only; does not exercise ClientRetryPolicy or the handler.",
+          "ci_jobs": [
+            {
+              "job_id": "pr.unit",
+              "selection": "declared-filter-match",
+              "compiled": "yes",
+              "advisory": false,
+              "execution": "unknown",
+              "required": "unknown"
+            },
+            {
+              "job_id": "pr.unit.coverage",
+              "selection": "declared-filter-match",
+              "compiled": "yes",
+              "advisory": false,
+              "execution": "unknown",
+              "required": "unknown"
+            },
+            {
+              "job_id": "pr.preview.unit",
+              "selection": "declared-filter-match",
+              "compiled": "yes",
+              "advisory": false,
+              "execution": "unknown",
+              "required": "unknown"
+            }
+          ],
+          "transport": "none",
+          "covers_cells": [
+            "429 missing RetryAfter",
+            "cumulative wait cap"
+          ],
+          "run_receipt": {
+            "command": "dotnet test Microsoft.Azure.Cosmos/tests/Microsoft.Azure.Cosmos.Tests/Microsoft.Azure.Cosmos.Tests.csproj -c Release -f net6.0 --filter FullyQualifiedName=Microsoft.Azure.Cosmos.Tests.ResourceThrottleRetryPolicyTests.MissingRetryAfterHeader_RespectsMaxWaitTime",
+            "result": "passed (1 row)",
+            "sdk_commit": "417ca338e09e7174c3f4d1a701ff2932d65aa844",
+            "dotnet_sdk": "dotnet SDK 9.0.304; net6.0 test assembly run with DOTNET_ROLL_FORWARD=Major on Microsoft.NETCore.App 9.0.8 (darwin); CI runs net6.0 on hosted Windows",
+            "date": "2026-12-02"
+          },
+          "cross_check": {
+            "reviewer": "independent-crosscheck-agent",
+            "result": "agree",
+            "note": "Policy-level unit: 89 asserts each backoff is the 5s fallback and 99 asserts exactly 2 retries fit the 12s cumulative cap with maxAttempts 9. Direct for missing-RetryAfter and cumulative cap cells."
+          }
+        },
+        {
+          "test_id": "Microsoft.Azure.Cosmos.Tests::Microsoft.Azure.Cosmos.Tests.ResourceThrottleRetryPolicyTests.PresentRetryAfterHeader_UseServerProvidedDelay",
+          "file": "Microsoft.Azure.Cosmos/tests/Microsoft.Azure.Cosmos.Tests/ResourceThrottleRetryPolicyTests.cs",
+          "line": 103,
+          "end_line": 120,
+          "kind": "unit",
+          "categories": [],
+          "evidence_level": "E1",
+          "assertion_lines": [
+            117,
+            118
+          ],
+          "assertion_summary": "Asserts ShouldRetry and that BackoffTime equals the server RetryAfter. Policy unit only.",
+          "ci_jobs": [
+            {
+              "job_id": "pr.unit",
+              "selection": "declared-filter-match",
+              "compiled": "yes",
+              "advisory": false,
+              "execution": "unknown",
+              "required": "unknown"
+            },
+            {
+              "job_id": "pr.unit.coverage",
+              "selection": "declared-filter-match",
+              "compiled": "yes",
+              "advisory": false,
+              "execution": "unknown",
+              "required": "unknown"
+            },
+            {
+              "job_id": "pr.preview.unit",
+              "selection": "declared-filter-match",
+              "compiled": "yes",
+              "advisory": false,
+              "execution": "unknown",
+              "required": "unknown"
+            }
+          ],
+          "transport": "none",
+          "covers_cells": [
+            "429 with RetryAfter"
+          ],
+          "run_receipt": {
+            "command": "dotnet test Microsoft.Azure.Cosmos/tests/Microsoft.Azure.Cosmos.Tests/Microsoft.Azure.Cosmos.Tests.csproj -c Release -f net6.0 --filter FullyQualifiedName=Microsoft.Azure.Cosmos.Tests.ResourceThrottleRetryPolicyTests.PresentRetryAfterHeader_UseServerProvidedDelay",
+            "result": "passed (1 row)",
+            "sdk_commit": "417ca338e09e7174c3f4d1a701ff2932d65aa844",
+            "dotnet_sdk": "dotnet SDK 9.0.304; net6.0 test assembly run with DOTNET_ROLL_FORWARD=Major on Microsoft.NETCore.App 9.0.8 (darwin); CI runs net6.0 on hosted Windows",
+            "date": "2026-12-02"
+          },
+          "cross_check": {
+            "reviewer": "independent-crosscheck-agent",
+            "result": "agree",
+            "note": "115-118 call the policy with a 1s RetryAfter 429 and assert ShouldRetry and BackoffTime == RetryAfter (default backoff factor 1). Direct for the RetryAfter-present cell."
+          }
+        },
+        {
+          "test_id": "Microsoft.Azure.Cosmos.Tests::Microsoft.Azure.Cosmos.Client.Tests.ClientRetryPolicyTests.DtxRequest_429_3200_HonorsConfiguredMaxRetryAttempts",
+          "file": "Microsoft.Azure.Cosmos/tests/Microsoft.Azure.Cosmos.Tests/ClientRetryPolicyTests.cs",
+          "line": 2130,
+          "end_line": 2166,
+          "kind": "unit",
+          "categories": [],
+          "evidence_level": "V1",
+          "assertion_lines": [
+            2161,
+            2165
+          ],
+          "assertion_summary": "Through ClientRetryPolicy with configured RetryOptions: retries allowed up to the configured attempt count, then NoRetry. Only the distributed-transaction 429/3200 cell; no non-DTX ClientRetryPolicy attempt-cap test was found.",
+          "ci_jobs": [
+            {
+              "job_id": "pr.unit",
+              "selection": "declared-filter-match",
+              "compiled": "yes",
+              "advisory": false,
+              "execution": "unknown",
+              "required": "unknown"
+            },
+            {
+              "job_id": "pr.unit.coverage",
+              "selection": "declared-filter-match",
+              "compiled": "yes",
+              "advisory": false,
+              "execution": "unknown",
+              "required": "unknown"
+            },
+            {
+              "job_id": "pr.preview.unit",
+              "selection": "declared-filter-match",
+              "compiled": "yes",
+              "advisory": false,
+              "execution": "unknown",
+              "required": "unknown"
+            }
+          ],
+          "transport": "none",
+          "covers_cells": [
+            "DTX 429/3200 configured attempts"
+          ]
+        },
+        {
+          "test_id": "Microsoft.Azure.Cosmos.Tests::Microsoft.Azure.Cosmos.Client.Tests.ClientRetryPolicyTests.DtxRequest_429_3200_HonorsConfiguredMaxRetryWaitTime",
+          "file": "Microsoft.Azure.Cosmos/tests/Microsoft.Azure.Cosmos.Tests/ClientRetryPolicyTests.cs",
+          "line": 2168,
+          "end_line": 2202,
+          "kind": "unit",
+          "categories": [],
+          "evidence_level": "V1",
+          "assertion_lines": [
+            2197,
+            2201
+          ],
+          "assertion_summary": "Through ClientRetryPolicy: first retry within configured 10s cumulative cap, second refused. DTX 429/3200 cell only.",
+          "ci_jobs": [
+            {
+              "job_id": "pr.unit",
+              "selection": "declared-filter-match",
+              "compiled": "yes",
+              "advisory": false,
+              "execution": "unknown",
+              "required": "unknown"
+            },
+            {
+              "job_id": "pr.unit.coverage",
+              "selection": "declared-filter-match",
+              "compiled": "yes",
+              "advisory": false,
+              "execution": "unknown",
+              "required": "unknown"
+            },
+            {
+              "job_id": "pr.preview.unit",
+              "selection": "declared-filter-match",
+              "compiled": "yes",
+              "advisory": false,
+              "execution": "unknown",
+              "required": "unknown"
+            }
+          ],
+          "transport": "none",
+          "covers_cells": [
+            "DTX 429/3200 configured wait"
+          ]
+        },
+        {
+          "test_id": "Microsoft.Azure.Cosmos.Tests::Microsoft.Azure.Cosmos.Tests.RetryHandlerTests.RetryHandlerRetriesOn429",
+          "file": "Microsoft.Azure.Cosmos/tests/Microsoft.Azure.Cosmos.Tests/RetryHandlerTests.cs",
+          "line": 205,
+          "end_line": 241,
+          "kind": "unit",
+          "categories": [],
+          "evidence_level": "V1",
+          "assertion_lines": [
+            240
+          ],
+          "assertion_summary": "Mock inner handler returns 429 then success; asserts the handler was called twice. Does not assert delay, attempt cap or wait cap.",
+          "ci_jobs": [
+            {
+              "job_id": "pr.unit",
+              "selection": "declared-filter-match",
+              "compiled": "yes",
+              "advisory": false,
+              "execution": "unknown",
+              "required": "unknown"
+            },
+            {
+              "job_id": "pr.unit.coverage",
+              "selection": "declared-filter-match",
+              "compiled": "yes",
+              "advisory": false,
+              "execution": "unknown",
+              "required": "unknown"
+            },
+            {
+              "job_id": "pr.preview.unit",
+              "selection": "declared-filter-match",
+              "compiled": "yes",
+              "advisory": false,
+              "execution": "unknown",
+              "required": "unknown"
+            }
+          ],
+          "transport": "mock",
+          "covers_cells": [
+            "handler pipeline 429 single retry"
+          ]
+        }
+      ],
+      "gaps": [
+        {
+          "gap_id": "GAP-RETRY-001-a",
+          "severity": "medium",
+          "summary": "No test drives a normal (non-DTX) document 429 through ClientRetryPolicy/RetryHandler with configured MaxRetryAttemptsOnRateLimitedRequests/MaxRetryWaitTimeOnRateLimitedRequests and asserts the cap; options->RetryOptions mapping is not asserted end to end.",
+          "suggested_test": "CosmosClient with MaxRetryAttemptsOnRateLimitedRequests=2 and a handler returning 429 (RetryAfter 10ms) forever: assert exactly 3 sends and a 429 CosmosException."
+        },
+        {
+          "gap_id": "GAP-RETRY-001-b",
+          "severity": "low",
+          "summary": "Backoff factor >1 and the cumulative-delay boundary (equal to cap) are not asserted.",
+          "suggested_test": "ResourceThrottleRetryPolicy(backoffFactor:2) unit asserting computed delay and the <= boundary."
+        }
+      ],
+      "peer_sdk_refs": []
+    },
+    {
+      "behavior_id": "B-005",
+      "title": "408 with substatus 21013 (write barrier throttled) is not retried and does not fail over the partition; generic 408 marks the partition but is not retried by ClientRetryPolicy",
+      "lane_ids": [
+        "F-10",
+        "F-12"
+      ],
+      "component_ids": [
+        "core.retry-policies",
+        "core.direct-consistency"
+      ],
+      "source_refs": [
+        "Microsoft.Azure.Cosmos/src/ClientRetryPolicy.cs:486-520"
+      ],
+      "statement": "ClientRetryPolicy returns NoRetry for a 408. For 408/21013 (Server_WriteBarrierThrottled, produced by the barrier early-yield on 429) it does not mark the partition key range unavailable; for any other 408 on an eligible request it marks the partition so PPAF/PPCB can move it, but still does not retry.",
+      "cells": {
+        "status": "408, 408/21013",
+        "operation": "write (single-master, PPAF enabled in tests)",
+        "transport": "direct (21013 is synthesized by Direct barrier logic)"
+      },
+      "authority": "SDK source at the pin (current behavior, not a documented contract); PR #11 matrix B-005.",
+      "concept_ref_waiver": "No canonical concept doc section covers the 21013 barrier substatus; doc 17 explicitly scopes out uncharacterized branches.",
+      "cosmos_concept_refs": [],
+      "interacts_with": [
+        "B-AVAIL-003"
+      ],
+      "pr11_row": "B-005 (barrier 408/21013 no-retry); re-verified at pin 5e78c41: source ClientRetryPolicy.cs 486-520 and BarrierEarlyYieldOn429Tests asserts.",
+      "tests": [
+        {
+          "test_id": "Microsoft.Azure.Cosmos.Tests::Microsoft.Azure.Cosmos.Client.Tests.BarrierEarlyYieldOn429Tests.RequestTimeoutWithWriteBarrierThrottledSubStatusReturnsNoRetry",
+          "file": "Microsoft.Azure.Cosmos/tests/Microsoft.Azure.Cosmos.Tests/BarrierEarlyYieldOn429Tests.cs",
+          "line": 76,
+          "end_line": 113,
+          "kind": "unit",
+          "categories": [],
+          "evidence_level": "E1",
+          "assertion_lines": [
+            105,
+            112
+          ],
+          "assertion_summary": "Asserts ShouldRetry is false for 408/21013 and no partition failover info is created. Policy-level with real GlobalEndpointManager; Direct transport not exercised.",
+          "ci_jobs": [
+            {
+              "job_id": "pr.unit",
+              "selection": "declared-filter-match",
+              "compiled": "yes",
+              "advisory": false,
+              "execution": "unknown",
+              "required": "unknown"
+            },
+            {
+              "job_id": "pr.unit.coverage",
+              "selection": "declared-filter-match",
+              "compiled": "yes",
+              "advisory": false,
+              "execution": "unknown",
+              "required": "unknown"
+            },
+            {
+              "job_id": "pr.preview.unit",
+              "selection": "declared-filter-match",
+              "compiled": "yes",
+              "advisory": false,
+              "execution": "unknown",
+              "required": "unknown"
+            }
+          ],
+          "transport": "none",
+          "covers_cells": [
+            "408/21013 write"
+          ],
+          "run_receipt": {
+            "command": "dotnet test Microsoft.Azure.Cosmos/tests/Microsoft.Azure.Cosmos.Tests/Microsoft.Azure.Cosmos.Tests.csproj -c Release -f net6.0 --filter FullyQualifiedName=Microsoft.Azure.Cosmos.Client.Tests.BarrierEarlyYieldOn429Tests.RequestTimeoutWithWriteBarrierThrottledSubStatusReturnsNoRetry",
+            "result": "passed (1 row)",
+            "sdk_commit": "417ca338e09e7174c3f4d1a701ff2932d65aa844",
+            "dotnet_sdk": "dotnet SDK 9.0.304; net6.0 test assembly run with DOTNET_ROLL_FORWARD=Major on Microsoft.NETCore.App 9.0.8 (darwin); CI runs net6.0 on hosted Windows",
+            "date": "2026-12-02"
+          }
+        },
+        {
+          "test_id": "Microsoft.Azure.Cosmos.Tests::Microsoft.Azure.Cosmos.Client.Tests.BarrierEarlyYieldOn429Tests.RequestTimeoutWithWriteBarrierThrottledSubStatusDoesNotMarkEndpointUnavailable",
+          "file": "Microsoft.Azure.Cosmos/tests/Microsoft.Azure.Cosmos.Tests/BarrierEarlyYieldOn429Tests.cs",
+          "line": 41,
+          "end_line": 74,
+          "kind": "unit",
+          "categories": [],
+          "evidence_level": "E1",
+          "assertion_lines": [
+            73
+          ],
+          "assertion_summary": "Asserts no partition failover info after 408/21013. Does not check retry result.",
+          "ci_jobs": [
+            {
+              "job_id": "pr.unit",
+              "selection": "declared-filter-match",
+              "compiled": "yes",
+              "advisory": false,
+              "execution": "unknown",
+              "required": "unknown"
+            },
+            {
+              "job_id": "pr.unit.coverage",
+              "selection": "declared-filter-match",
+              "compiled": "yes",
+              "advisory": false,
+              "execution": "unknown",
+              "required": "unknown"
+            },
+            {
+              "job_id": "pr.preview.unit",
+              "selection": "declared-filter-match",
+              "compiled": "yes",
+              "advisory": false,
+              "execution": "unknown",
+              "required": "unknown"
+            }
+          ],
+          "transport": "none",
+          "covers_cells": [
+            "408/21013 write"
+          ],
+          "run_receipt": {
+            "command": "dotnet test Microsoft.Azure.Cosmos/tests/Microsoft.Azure.Cosmos.Tests/Microsoft.Azure.Cosmos.Tests.csproj -c Release -f net6.0 --filter FullyQualifiedName=Microsoft.Azure.Cosmos.Client.Tests.BarrierEarlyYieldOn429Tests.RequestTimeoutWithWriteBarrierThrottledSubStatusDoesNotMarkEndpointUnavailable",
+            "result": "passed (1 row)",
+            "sdk_commit": "417ca338e09e7174c3f4d1a701ff2932d65aa844",
+            "dotnet_sdk": "dotnet SDK 9.0.304; net6.0 test assembly run with DOTNET_ROLL_FORWARD=Major on Microsoft.NETCore.App 9.0.8 (darwin); CI runs net6.0 on hosted Windows",
+            "date": "2026-12-02"
+          }
+        },
+        {
+          "test_id": "Microsoft.Azure.Cosmos.Tests::Microsoft.Azure.Cosmos.Client.Tests.BarrierEarlyYieldOn429Tests.RequestTimeoutWithoutSubStatusMarksEndpointUnavailable",
+          "file": "Microsoft.Azure.Cosmos/tests/Microsoft.Azure.Cosmos.Tests/BarrierEarlyYieldOn429Tests.cs",
+          "line": 115,
+          "end_line": 149,
+          "kind": "unit",
+          "categories": [],
+          "evidence_level": "E1",
+          "assertion_lines": [
+            147,
+            148
+          ],
+          "assertion_summary": "Generic 408: asserts failover info exists and points to ReadEndpoints[1]. Does not assert the retry decision.",
+          "ci_jobs": [
+            {
+              "job_id": "pr.unit",
+              "selection": "declared-filter-match",
+              "compiled": "yes",
+              "advisory": false,
+              "execution": "unknown",
+              "required": "unknown"
+            },
+            {
+              "job_id": "pr.unit.coverage",
+              "selection": "declared-filter-match",
+              "compiled": "yes",
+              "advisory": false,
+              "execution": "unknown",
+              "required": "unknown"
+            },
+            {
+              "job_id": "pr.preview.unit",
+              "selection": "declared-filter-match",
+              "compiled": "yes",
+              "advisory": false,
+              "execution": "unknown",
+              "required": "unknown"
+            }
+          ],
+          "transport": "none",
+          "covers_cells": [
+            "408 generic write"
+          ],
+          "run_receipt": {
+            "command": "dotnet test Microsoft.Azure.Cosmos/tests/Microsoft.Azure.Cosmos.Tests/Microsoft.Azure.Cosmos.Tests.csproj -c Release -f net6.0 --filter FullyQualifiedName=Microsoft.Azure.Cosmos.Client.Tests.BarrierEarlyYieldOn429Tests.RequestTimeoutWithoutSubStatusMarksEndpointUnavailable",
+            "result": "passed (1 row)",
+            "sdk_commit": "417ca338e09e7174c3f4d1a701ff2932d65aa844",
+            "dotnet_sdk": "dotnet SDK 9.0.304; net6.0 test assembly run with DOTNET_ROLL_FORWARD=Major on Microsoft.NETCore.App 9.0.8 (darwin); CI runs net6.0 on hosted Windows",
+            "date": "2026-12-02"
+          }
+        },
+        {
+          "test_id": "Microsoft.Azure.Cosmos.Tests::Microsoft.Azure.Cosmos.Client.Tests.ClientRetryPolicyTests.NonDtxWriteRequest_408_ShouldNotRetry",
+          "file": "Microsoft.Azure.Cosmos/tests/Microsoft.Azure.Cosmos.Tests/ClientRetryPolicyTests.cs",
+          "line": 2359,
+          "end_line": 2378,
+          "kind": "unit",
+          "categories": [],
+          "evidence_level": "E1",
+          "assertion_lines": [
+            2377
+          ],
+          "assertion_summary": "Asserts a non-DTX write 408 returns ShouldRetry=false.",
+          "ci_jobs": [
+            {
+              "job_id": "pr.unit",
+              "selection": "declared-filter-match",
+              "compiled": "yes",
+              "advisory": false,
+              "execution": "unknown",
+              "required": "unknown"
+            },
+            {
+              "job_id": "pr.unit.coverage",
+              "selection": "declared-filter-match",
+              "compiled": "yes",
+              "advisory": false,
+              "execution": "unknown",
+              "required": "unknown"
+            },
+            {
+              "job_id": "pr.preview.unit",
+              "selection": "declared-filter-match",
+              "compiled": "yes",
+              "advisory": false,
+              "execution": "unknown",
+              "required": "unknown"
+            }
+          ],
+          "transport": "none",
+          "covers_cells": [
+            "408 generic write"
+          ],
+          "run_receipt": {
+            "command": "dotnet test Microsoft.Azure.Cosmos/tests/Microsoft.Azure.Cosmos.Tests/Microsoft.Azure.Cosmos.Tests.csproj -c Release -f net6.0 --filter FullyQualifiedName=Microsoft.Azure.Cosmos.Client.Tests.ClientRetryPolicyTests.NonDtxWriteRequest_408_ShouldNotRetry",
+            "result": "passed (1 row)",
+            "sdk_commit": "417ca338e09e7174c3f4d1a701ff2932d65aa844",
+            "dotnet_sdk": "dotnet SDK 9.0.304; net6.0 test assembly run with DOTNET_ROLL_FORWARD=Major on Microsoft.NETCore.App 9.0.8 (darwin); CI runs net6.0 on hosted Windows",
+            "date": "2026-12-02"
+          }
+        }
+      ],
+      "gaps": [
+        {
+          "gap_id": "GAP-005-a",
+          "severity": "low",
+          "summary": "408 on reads (and 408/21013 on multi-master writes) not asserted.",
+          "suggested_test": "DataRow read/MM-write variants of RequestTimeoutWithWriteBarrierThrottledSubStatusReturnsNoRetry."
+        }
+      ],
+      "peer_sdk_refs": []
+    },
+    {
+      "behavior_id": "B-RETRY-002",
+      "title": "503 (and read 500, 410/1022) gets one cross-region retry; single-master writes only with PPAF",
+      "lane_ids": [
+        "F-10",
+        "F-11"
+      ],
+      "component_ids": [
+        "core.retry-policies",
+        "core.regional-routing"
+      ],
+      "source_refs": [
+        "Microsoft.Azure.Cosmos/src/ClientRetryPolicy.cs:560-610",
+        "Microsoft.Azure.Cosmos/src/ClientRetryPolicy.cs:834-871"
+      ],
+      "statement": "On 503 (also 500 on non-DTX reads and 410/1022 LeaseNotFound) the client retries at most once, routed to the next preferred location; it does not retry single-master writes unless per-partition automatic failover is enabled, and does not retry when there is only one preferred/applicable location.",
+      "cells": {
+        "status": "503, 500 (read), 410/1022",
+        "operation": "read, write",
+        "account": "single-master, multi-master",
+        "config": "preferred regions set/empty, PPAF on/off, global vs regional default endpoint"
+      },
+      "authority": "SDK source at the pin (current behavior, not a documented contract); concept doc 17 confirms 410/1022 is delegated to the endpoint-status handler.",
+      "cosmos_concept_refs": [
+        "cosmosdb-design-docs:src/content/docs/17-status-codes-and-sdk-retries.mdx#410-identify-the-policy-layer"
+      ],
+      "interacts_with": [
+        "B-RETRY-003",
+        "B-AVAIL-003"
+      ],
+      "tests": [
+        {
+          "test_id": "Microsoft.Azure.Cosmos.Tests::Microsoft.Azure.Cosmos.Client.Tests.LocationCacheTests.ClientRetryPolicy_ValidateRetryOnServiceUnavailable",
+          "file": "Microsoft.Azure.Cosmos/tests/Microsoft.Azure.Cosmos.Tests/LocationCacheTests.cs",
+          "line": 1309,
+          "end_line": 1460,
+          "kind": "unit",
+          "categories": [],
+          "evidence_level": "E1",
+          "assertion_lines": [
+            1432,
+            1452,
+            1456
+          ],
+          "assertion_summary": "32 DataRows (read/write x SM/MM x preferred x PPAF x default endpoint) throwing ServiceUnavailableException: asserts the retry endpoint and that retry count is 2 when expected, else 1. Mock client, no transport; covers 503 only (not 500/410-1022).",
+          "ci_jobs": [
+            {
+              "job_id": "pr.unit",
+              "selection": "declared-filter-match",
+              "compiled": "yes",
+              "advisory": false,
+              "execution": "unknown",
+              "required": "unknown"
+            },
+            {
+              "job_id": "pr.unit.coverage",
+              "selection": "declared-filter-match",
+              "compiled": "yes",
+              "advisory": false,
+              "execution": "unknown",
+              "required": "unknown"
+            },
+            {
+              "job_id": "pr.preview.unit",
+              "selection": "declared-filter-match",
+              "compiled": "yes",
+              "advisory": false,
+              "execution": "unknown",
+              "required": "unknown"
+            }
+          ],
+          "data_driven": true,
+          "transport": "none",
+          "covers_cells": [
+            "503 read",
+            "503 MM write",
+            "503 SM write PPAF on/off",
+            "no preferred regions"
+          ],
+          "run_receipt": {
+            "command": "dotnet test Microsoft.Azure.Cosmos/tests/Microsoft.Azure.Cosmos.Tests/Microsoft.Azure.Cosmos.Tests.csproj -c Release -f net6.0 --filter FullyQualifiedName=Microsoft.Azure.Cosmos.Client.Tests.LocationCacheTests.ClientRetryPolicy_ValidateRetryOnServiceUnavailable",
+            "result": "passed (32 rows)",
+            "sdk_commit": "417ca338e09e7174c3f4d1a701ff2932d65aa844",
+            "dotnet_sdk": "dotnet SDK 9.0.304; net6.0 test assembly run with DOTNET_ROLL_FORWARD=Major on Microsoft.NETCore.App 9.0.8 (darwin); CI runs net6.0 on hosted Windows",
+            "date": "2026-12-02"
+          }
+        },
+        {
+          "test_id": "Microsoft.Azure.Cosmos.Tests::Microsoft.Azure.Cosmos.Client.Tests.ClientRetryPolicyTests.Http503LikeSubStatusHandelingTests",
+          "file": "Microsoft.Azure.Cosmos/tests/Microsoft.Azure.Cosmos.Tests/ClientRetryPolicyTests.cs",
+          "line": 182,
+          "end_line": 219,
+          "kind": "unit",
+          "categories": [],
+          "evidence_level": "V1",
+          "assertion_lines": [
+            218
+          ],
+          "assertion_summary": "Single master, no preferred locations, OnBeforeSendRequest not called: asserts NoRetry for 503, 503/TransportGenerated503, 500, 410/1022 and 403/1008. Only the negative cell.",
+          "ci_jobs": [
+            {
+              "job_id": "pr.unit",
+              "selection": "declared-filter-match",
+              "compiled": "yes",
+              "advisory": false,
+              "execution": "unknown",
+              "required": "unknown"
+            },
+            {
+              "job_id": "pr.unit.coverage",
+              "selection": "declared-filter-match",
+              "compiled": "yes",
+              "advisory": false,
+              "execution": "unknown",
+              "required": "unknown"
+            },
+            {
+              "job_id": "pr.preview.unit",
+              "selection": "declared-filter-match",
+              "compiled": "yes",
+              "advisory": false,
+              "execution": "unknown",
+              "required": "unknown"
+            }
+          ],
+          "data_driven": true,
+          "transport": "none",
+          "covers_cells": [
+            "no-retry cell"
+          ]
+        },
+        {
+          "test_id": "Microsoft.Azure.Cosmos.Tests::Microsoft.Azure.Cosmos.Client.Tests.ClientRetryPolicyTests.ClientRetryPolicy_Retry_MultiMaster_Write_PreferredLocationsAsync",
+          "file": "Microsoft.Azure.Cosmos/tests/Microsoft.Azure.Cosmos.Tests/ClientRetryPolicyTests.cs",
+          "line": 552,
+          "end_line": 556,
+          "kind": "unit",
+          "categories": [],
+          "evidence_level": "I1",
+          "assertion_lines": [],
+          "assertion_summary": "Helper-only asserts (validator requires in-span lines for V1, so recorded as I1). One-line wrapper; asserts live in helper ValidateConnectTimeoutTriggersClientRetryPolicyAsync (ClientRetryPolicyTests.cs:1811-1925, endpoint at 1885, retry counts 1916/1920). Direct mock transport ConnectTimeout -> 503.",
+          "ci_jobs": [
+            {
+              "job_id": "pr.unit",
+              "selection": "declared-filter-match",
+              "compiled": "yes",
+              "advisory": false,
+              "execution": "unknown",
+              "required": "unknown"
+            },
+            {
+              "job_id": "pr.unit.coverage",
+              "selection": "declared-filter-match",
+              "compiled": "yes",
+              "advisory": false,
+              "execution": "unknown",
+              "required": "unknown"
+            },
+            {
+              "job_id": "pr.preview.unit",
+              "selection": "declared-filter-match",
+              "compiled": "yes",
+              "advisory": false,
+              "execution": "unknown",
+              "required": "unknown"
+            }
+          ],
+          "transport": "direct",
+          "covers_cells": [
+            "503 MM write"
+          ]
+        },
+        {
+          "test_id": "Microsoft.Azure.Cosmos.Tests::Microsoft.Azure.Cosmos.Client.Tests.ClientRetryPolicyTests.ClientRetryPolicy_NoRetry_SingleMaster_Read_NoPreferredLocationsAsync",
+          "file": "Microsoft.Azure.Cosmos/tests/Microsoft.Azure.Cosmos.Tests/ClientRetryPolicyTests.cs",
+          "line": 564,
+          "end_line": 568,
+          "kind": "unit",
+          "categories": [],
+          "evidence_level": "I1",
+          "assertion_lines": [],
+          "assertion_summary": "Helper-only asserts (validator requires in-span lines for V1, so recorded as I1). Name says NoRetry but passes shouldHaveRetried:true, so it asserts a retry (helper ClientRetryPolicyTests.cs:1811-1925). Name/assert mismatch; also MultiMaster_Read/Write_NoPreferred variants.",
+          "ci_jobs": [
+            {
+              "job_id": "pr.unit",
+              "selection": "declared-filter-match",
+              "compiled": "yes",
+              "advisory": false,
+              "execution": "unknown",
+              "required": "unknown"
+            },
+            {
+              "job_id": "pr.unit.coverage",
+              "selection": "declared-filter-match",
+              "compiled": "yes",
+              "advisory": false,
+              "execution": "unknown",
+              "required": "unknown"
+            },
+            {
+              "job_id": "pr.preview.unit",
+              "selection": "declared-filter-match",
+              "compiled": "yes",
+              "advisory": false,
+              "execution": "unknown",
+              "required": "unknown"
+            }
+          ],
+          "transport": "direct",
+          "covers_cells": [
+            "503 SM read no preferred"
+          ]
+        }
+      ],
+      "gaps": [
+        {
+          "gap_id": "GAP-RETRY-002-a",
+          "severity": "medium",
+          "summary": "500-on-read and 410/1022 positive retry paths only covered by the negative single-region test.",
+          "suggested_test": "LocationCacheTests DataRow variant throwing 500 read and 410/1022 asserting one retry to preferred[1]."
+        },
+        {
+          "gap_id": "GAP-RETRY-002-b",
+          "severity": "low",
+          "summary": "Several ClientRetryPolicy_NoRetry_* tests assert a retry; misleading names hide intent.",
+          "suggested_test": "Rename or fix expectations of ClientRetryPolicy_NoRetry_*_NoPreferredLocationsAsync."
+        }
+      ],
+      "peer_sdk_refs": []
+    },
+    {
+      "behavior_id": "B-RETRY-003",
+      "title": "429/3092 on a multi-master write is treated as 503 and retried in the next region",
+      "lane_ids": [
+        "F-10",
+        "F-11"
+      ],
+      "component_ids": [
+        "core.retry-policies",
+        "core.regional-routing"
+      ],
+      "source_refs": [
+        "Microsoft.Azure.Cosmos/src/ClientRetryPolicy.cs:160-171",
+        "Microsoft.Azure.Cosmos/src/ClientRetryPolicy.cs:255-270",
+        "Microsoft.Azure.Cosmos/src/ClientRetryPolicy.cs:906-913"
+      ],
+      "statement": "A 429 with substatus 3092 (SystemResourceUnavailable) on a write in a multi-write account is converted to 503 and retried on the next write region instead of going to the throttle budget.",
+      "cells": {
+        "status": "429/3092",
+        "operation": "write",
+        "account": "multi-master (single-master asserted as control)"
+      },
+      "authority": "SDK source at the pin (current behavior, not a documented contract)",
+      "cosmos_concept_refs": [
+        "cosmosdb-design-docs:src/content/docs/09-global-distribution.mdx#scoped-multi-write-eligibility"
+      ],
+      "interacts_with": [
+        "B-RETRY-001",
+        "B-RETRY-002"
+      ],
+      "tests": [
+        {
+          "test_id": "Microsoft.Azure.Cosmos.Tests::Microsoft.Azure.Cosmos.Client.Tests.ClientRetryPolicyTests.ShouldRetryAsync_WhenRequestThrottledWithResourceNotAvailable_ShouldThrow503OnMultiMasterWriteAndRetryOnNextRegion",
+          "file": "Microsoft.Azure.Cosmos/tests/Microsoft.Azure.Cosmos.Tests/ClientRetryPolicyTests.cs",
+          "line": 106,
+          "end_line": 176,
+          "kind": "unit",
+          "categories": [],
+          "evidence_level": "E1",
+          "assertion_lines": [
+            158,
+            163,
+            171
+          ],
+          "assertion_summary": "DataRow MM/SM: asserts ShouldRetry and that MM routes to Location2 while SM stays on Location1. Exception path only (ResponseMessage path 255-270 not asserted).",
+          "ci_jobs": [
+            {
+              "job_id": "pr.unit",
+              "selection": "declared-filter-match",
+              "compiled": "yes",
+              "advisory": false,
+              "execution": "unknown",
+              "required": "unknown"
+            },
+            {
+              "job_id": "pr.unit.coverage",
+              "selection": "declared-filter-match",
+              "compiled": "yes",
+              "advisory": false,
+              "execution": "unknown",
+              "required": "unknown"
+            },
+            {
+              "job_id": "pr.preview.unit",
+              "selection": "declared-filter-match",
+              "compiled": "yes",
+              "advisory": false,
+              "execution": "unknown",
+              "required": "unknown"
+            }
+          ],
+          "data_driven": true,
+          "transport": "none",
+          "covers_cells": [
+            "MM write 429/3092",
+            "SM control"
+          ],
+          "run_receipt": {
+            "command": "dotnet test Microsoft.Azure.Cosmos/tests/Microsoft.Azure.Cosmos.Tests/Microsoft.Azure.Cosmos.Tests.csproj -c Release -f net6.0 --filter FullyQualifiedName=Microsoft.Azure.Cosmos.Client.Tests.ClientRetryPolicyTests.ShouldRetryAsync_WhenRequestThrottledWithResourceNotAvailable_ShouldThrow503OnMultiMasterWriteAndRetryOnNextRegion",
+            "result": "passed (2 rows)",
+            "sdk_commit": "417ca338e09e7174c3f4d1a701ff2932d65aa844",
+            "dotnet_sdk": "dotnet SDK 9.0.304; net6.0 test assembly run with DOTNET_ROLL_FORWARD=Major on Microsoft.NETCore.App 9.0.8 (darwin); CI runs net6.0 on hosted Windows",
+            "date": "2026-12-02"
+          }
+        }
+      ],
+      "gaps": [
+        {
+          "gap_id": "GAP-RETRY-003-a",
+          "severity": "low",
+          "summary": "ShouldRetryAsync(ResponseMessage) 429/3092 path not tested.",
+          "suggested_test": "Same DataRows feeding a ResponseMessage with 429/3092."
+        }
+      ],
+      "peer_sdk_refs": []
+    },
+    {
+      "behavior_id": "B-RETRY-004",
+      "title": "403/3 WriteForbidden refreshes account topology and retries the write on the next write region",
+      "lane_ids": [
+        "F-10",
+        "F-11"
+      ],
+      "component_ids": [
+        "core.retry-policies",
+        "core.regional-routing"
+      ],
+      "source_refs": [
+        "Microsoft.Azure.Cosmos/src/ClientRetryPolicy.cs:520-555",
+        "Microsoft.Azure.Cosmos/src/ClientRetryPolicy.cs:667-728"
+      ],
+      "statement": "On 403/3 the client marks the endpoint unavailable for writes, force-refreshes the database account and retries on the next write endpoint (multi-master metadata writes route to the hub); with PPAF the partition override is used first.",
+      "cells": {
+        "status": "403/3",
+        "operation": "write (document, metadata MM)",
+        "account": "single-master (main), multi-master metadata"
+      },
+      "authority": "SDK source at the pin (current behavior, not a documented contract)",
+      "cosmos_concept_refs": [
+        "cosmosdb-design-docs:src/content/docs/09-global-distribution.mdx#scoped-multi-write-eligibility"
+      ],
+      "interacts_with": [
+        "B-016",
+        "B-RETRY-005"
+      ],
+      "tests": [
+        {
+          "test_id": "Microsoft.Azure.Cosmos.Tests::Microsoft.Azure.Cosmos.Client.Tests.LocationCacheTests.ValidateRetryOnWriteForbiddenExceptionAsync",
+          "file": "Microsoft.Azure.Cosmos/tests/Microsoft.Azure.Cosmos.Tests/LocationCacheTests.cs",
+          "line": 884,
+          "end_line": 996,
+          "kind": "unit",
+          "categories": [],
+          "evidence_level": "E1",
+          "assertion_lines": [
+            941,
+            953,
+            983
+          ],
+          "assertion_summary": "SM write, 4 DataRows: asserts first-attempt endpoint, exactly one account refresh (Verify Times.Once), and that the retry routes to the expected next write endpoint. Mock client.",
+          "ci_jobs": [
+            {
+              "job_id": "pr.unit",
+              "selection": "declared-filter-match",
+              "compiled": "yes",
+              "advisory": false,
+              "execution": "unknown",
+              "required": "unknown"
+            },
+            {
+              "job_id": "pr.unit.coverage",
+              "selection": "declared-filter-match",
+              "compiled": "yes",
+              "advisory": false,
+              "execution": "unknown",
+              "required": "unknown"
+            },
+            {
+              "job_id": "pr.preview.unit",
+              "selection": "declared-filter-match",
+              "compiled": "yes",
+              "advisory": false,
+              "execution": "unknown",
+              "required": "unknown"
+            }
+          ],
+          "data_driven": true,
+          "transport": "none",
+          "covers_cells": [
+            "SM document write 403/3"
+          ],
+          "run_receipt": {
+            "command": "dotnet test Microsoft.Azure.Cosmos/tests/Microsoft.Azure.Cosmos.Tests/Microsoft.Azure.Cosmos.Tests.csproj -c Release -f net6.0 --filter FullyQualifiedName=Microsoft.Azure.Cosmos.Client.Tests.LocationCacheTests.ValidateRetryOnWriteForbiddenExceptionAsync",
+            "result": "passed (4 rows)",
+            "sdk_commit": "417ca338e09e7174c3f4d1a701ff2932d65aa844",
+            "dotnet_sdk": "dotnet SDK 9.0.304; net6.0 test assembly run with DOTNET_ROLL_FORWARD=Major on Microsoft.NETCore.App 9.0.8 (darwin); CI runs net6.0 on hosted Windows",
+            "date": "2026-12-02"
+          }
+        },
+        {
+          "test_id": "Microsoft.Azure.Cosmos.Tests::Microsoft.Azure.Cosmos.Client.Tests.ClientRetryPolicyTests.MultimasterMetadataWriteRetryTest",
+          "file": "Microsoft.Azure.Cosmos/tests/Microsoft.Azure.Cosmos.Tests/ClientRetryPolicyTests.cs",
+          "line": 51,
+          "end_line": 100,
+          "kind": "unit",
+          "categories": [],
+          "evidence_level": "E1",
+          "assertion_lines": [
+            95,
+            99
+          ],
+          "assertion_summary": "MM metadata write 403/3: asserts retry and route to hub Location1.",
+          "ci_jobs": [
+            {
+              "job_id": "pr.unit",
+              "selection": "declared-filter-match",
+              "compiled": "yes",
+              "advisory": false,
+              "execution": "unknown",
+              "required": "unknown"
+            },
+            {
+              "job_id": "pr.unit.coverage",
+              "selection": "declared-filter-match",
+              "compiled": "yes",
+              "advisory": false,
+              "execution": "unknown",
+              "required": "unknown"
+            },
+            {
+              "job_id": "pr.preview.unit",
+              "selection": "declared-filter-match",
+              "compiled": "yes",
+              "advisory": false,
+              "execution": "unknown",
+              "required": "unknown"
+            }
+          ],
+          "transport": "none",
+          "covers_cells": [
+            "MM metadata write 403/3"
+          ],
+          "run_receipt": {
+            "command": "dotnet test Microsoft.Azure.Cosmos/tests/Microsoft.Azure.Cosmos.Tests/Microsoft.Azure.Cosmos.Tests.csproj -c Release -f net6.0 --filter FullyQualifiedName=Microsoft.Azure.Cosmos.Client.Tests.ClientRetryPolicyTests.MultimasterMetadataWriteRetryTest",
+            "result": "passed (1 row)",
+            "sdk_commit": "417ca338e09e7174c3f4d1a701ff2932d65aa844",
+            "dotnet_sdk": "dotnet SDK 9.0.304; net6.0 test assembly run with DOTNET_ROLL_FORWARD=Major on Microsoft.NETCore.App 9.0.8 (darwin); CI runs net6.0 on hosted Windows",
+            "date": "2026-12-02"
+          },
+          "cross_check": {
+            "reviewer": "independent-crosscheck-agent",
+            "result": "agree",
+            "note": "Real GlobalEndpointManager/ClientRetryPolicy; mock client only supplies account and ServiceEndpoint=Location2. 95 asserts retry on 403/3 and 99 asserts rerouting to hub Location1 (first attempt Location2 at 74). Account refresh not asserted."
+          }
+        },
+        {
+          "test_id": "Microsoft.Azure.Cosmos.Tests::Microsoft.Azure.Cosmos.Tests.RetryHandlerTests.RetryHandlerNoRetryOnWriteForbidden",
+          "file": "Microsoft.Azure.Cosmos/tests/Microsoft.Azure.Cosmos.Tests/RetryHandlerTests.cs",
+          "line": 522,
+          "end_line": 526,
+          "kind": "unit",
+          "categories": [],
+          "evidence_level": "I0",
+          "assertion_lines": [],
+          "assertion_summary": "Vacuous: helper RetryHandlerDontRetryOnStatusCode (RetryHandlerTests.cs:541-578) increments handlerCalls before checking ==0, so the 403 is never returned; nothing about 403/3 is exercised and the name contradicts actual behavior (403/3 is retried).",
+          "ci_jobs": [
+            {
+              "job_id": "pr.unit",
+              "selection": "declared-filter-match",
+              "compiled": "yes",
+              "advisory": false,
+              "execution": "unknown",
+              "required": "unknown"
+            },
+            {
+              "job_id": "pr.unit.coverage",
+              "selection": "declared-filter-match",
+              "compiled": "yes",
+              "advisory": false,
+              "execution": "unknown",
+              "required": "unknown"
+            },
+            {
+              "job_id": "pr.preview.unit",
+              "selection": "declared-filter-match",
+              "compiled": "yes",
+              "advisory": false,
+              "execution": "unknown",
+              "required": "unknown"
+            }
+          ],
+          "transport": "mock",
+          "covers_cells": []
+        }
+      ],
+      "gaps": [
+        {
+          "gap_id": "GAP-RETRY-004-a",
+          "severity": "medium",
+          "summary": "No emulator/gateway test observes a 403/3 write retried to a new write region over the wire; RetryHandlerNoRetryOnWriteForbidden is vacuous and misnamed.",
+          "suggested_test": "Fault-injection 403/3 on region1 create in a 2-region SM account; assert success with diagnostics showing region2 and one account refresh."
+        }
+      ],
+      "peer_sdk_refs": []
+    },
+    {
+      "behavior_id": "B-RETRY-005",
+      "title": "404/1002 session-not-available: single-master retries write region then hub header; multi-master iterates endpoints; discovery off = no retry",
+      "lane_ids": [
+        "F-10",
+        "F-11"
+      ],
+      "component_ids": [
+        "core.retry-policies",
+        "core.regional-routing",
+        "core.direct-consistency"
+      ],
+      "source_refs": [
+        "Microsoft.Azure.Cosmos/src/ClientRetryPolicy.cs:730-806"
+      ],
+      "statement": "On 404/1002 with endpoint discovery disabled the error surfaces; single-master retries to the primary write region (max 2 retries) and adds the hub-region header on the third attempt, after which the 404/1002 surfaces; multi-master retries across each applicable endpoint once.",
+      "cells": {
+        "status": "404/1002",
+        "operation": "read (write MM)",
+        "account": "single-master, multi-master",
+        "transport": "gateway (emulator) and mock"
+      },
+      "authority": "SDK source at the pin (current behavior, not a documented contract)",
+      "cosmos_concept_refs": [
+        "cosmosdb-design-docs:src/content/docs/05-replication-consistency.mdx#session-scope-is-not-a-cache-key"
+      ],
+      "interacts_with": [
+        "B-016",
+        "B-RETRY-004"
+      ],
+      "tests": [
+        {
+          "test_id": "Microsoft.Azure.Cosmos.EmulatorTests::Microsoft.Azure.Cosmos.SDK.EmulatorTests.CosmosItemTests.ReadItemAsync_ShouldAddHubHeader_OnRetryAfter_404_1002",
+          "file": "Microsoft.Azure.Cosmos/tests/Microsoft.Azure.Cosmos.EmulatorTests/CosmosItemTests.cs",
+          "line": 4323,
+          "end_line": 4436,
+          "kind": "emulator",
+          "categories": [],
+          "evidence_level": "V2",
+          "assertion_lines": [
+            4425,
+            4426,
+            4433,
+            4434,
+            4435
+          ],
+          "assertion_summary": "Gateway mode with fake HttpClient handler always returning 404/1002: asserts final 404/1002, exactly 3 requests and hub header only on the third. Single-region emulator account (job pr.emulator.2).",
+          "ci_jobs": [
+            {
+              "job_id": "pr.emulator.2",
+              "selection": "declared-filter-match",
+              "compiled": "yes",
+              "advisory": false,
+              "execution": "unknown",
+              "required": "unknown"
+            }
+          ],
+          "transport": "gateway",
+          "covers_cells": [
+            "SM read 404/1002 gateway"
+          ],
+          "cross_check": {
+            "reviewer": "independent-crosscheck-agent",
+            "result": "agree",
+            "note": "Fake HttpClient handler always returns 404/1002; SDK retry decisions are the SUT. 4425-4426 assert final 404/1002, 4433-4434 exactly 3 requests, 4435 hub header on the third (absence on 1-2 enforced by Assert.Fail at 4351 inside the handler)."
+          }
+        },
+        {
+          "test_id": "Microsoft.Azure.Cosmos.Tests::Microsoft.Azure.Cosmos.Client.Tests.ClientRetryPolicyTests.ClientRetryPolicy_HubRegion_Returns4041002_WithHubHeader_ShouldNotRetry",
+          "file": "Microsoft.Azure.Cosmos/tests/Microsoft.Azure.Cosmos.Tests/ClientRetryPolicyTests.cs",
+          "line": 1251,
+          "end_line": 1349,
+          "kind": "unit",
+          "categories": [],
+          "evidence_level": "E1",
+          "assertion_lines": [
+            1298,
+            1316,
+            1323,
+            1326,
+            1340
+          ],
+          "assertion_summary": "Asserts two retries, hub header present on third attempt, and NoRetry when the hub itself returns 404/1002.",
+          "ci_jobs": [
+            {
+              "job_id": "pr.unit",
+              "selection": "declared-filter-match",
+              "compiled": "yes",
+              "advisory": false,
+              "execution": "unknown",
+              "required": "unknown"
+            },
+            {
+              "job_id": "pr.unit.coverage",
+              "selection": "declared-filter-match",
+              "compiled": "yes",
+              "advisory": false,
+              "execution": "unknown",
+              "required": "unknown"
+            },
+            {
+              "job_id": "pr.preview.unit",
+              "selection": "declared-filter-match",
+              "compiled": "yes",
+              "advisory": false,
+              "execution": "unknown",
+              "required": "unknown"
+            }
+          ],
+          "transport": "none",
+          "covers_cells": [
+            "SM read 404/1002 hub stop"
+          ],
+          "run_receipt": {
+            "command": "dotnet test Microsoft.Azure.Cosmos/tests/Microsoft.Azure.Cosmos.Tests/Microsoft.Azure.Cosmos.Tests.csproj -c Release -f net6.0 --filter FullyQualifiedName=Microsoft.Azure.Cosmos.Client.Tests.ClientRetryPolicyTests.ClientRetryPolicy_HubRegion_Returns4041002_WithHubHeader_ShouldNotRetry",
+            "result": "passed (1 row)",
+            "sdk_commit": "417ca338e09e7174c3f4d1a701ff2932d65aa844",
+            "dotnet_sdk": "dotnet SDK 9.0.304; net6.0 test assembly run with DOTNET_ROLL_FORWARD=Major on Microsoft.NETCore.App 9.0.8 (darwin); CI runs net6.0 on hosted Windows",
+            "date": "2026-12-02"
+          }
+        },
+        {
+          "test_id": "Microsoft.Azure.Cosmos.Tests::Microsoft.Azure.Cosmos.Client.Tests.LocationCacheTests.ValidateRetryOnSessionNotAvailableWithDisableMultipleWriteLocationsAndEndpointDiscoveryEnabled",
+          "file": "Microsoft.Azure.Cosmos/tests/Microsoft.Azure.Cosmos.Tests/LocationCacheTests.cs",
+          "line": 343,
+          "end_line": 349,
+          "kind": "unit",
+          "categories": [],
+          "evidence_level": "I1",
+          "assertion_lines": [],
+          "assertion_summary": "Helper-only asserts (validator requires in-span lines for V1, so recorded as I1). Wrapper; asserts in helper LocationCacheTests.cs:351-422 (route to write region on retries 1-2 at 387/394, total 3 attempts at 419).",
+          "ci_jobs": [
+            {
+              "job_id": "pr.unit",
+              "selection": "declared-filter-match",
+              "compiled": "yes",
+              "advisory": false,
+              "execution": "unknown",
+              "required": "unknown"
+            },
+            {
+              "job_id": "pr.unit.coverage",
+              "selection": "declared-filter-match",
+              "compiled": "yes",
+              "advisory": false,
+              "execution": "unknown",
+              "required": "unknown"
+            },
+            {
+              "job_id": "pr.preview.unit",
+              "selection": "declared-filter-match",
+              "compiled": "yes",
+              "advisory": false,
+              "execution": "unknown",
+              "required": "unknown"
+            }
+          ],
+          "transport": "none",
+          "covers_cells": [
+            "SM read discovery on"
+          ]
+        },
+        {
+          "test_id": "Microsoft.Azure.Cosmos.Tests::Microsoft.Azure.Cosmos.Client.Tests.LocationCacheTests.ValidateRetryOnSessionNotAvailableWithDisableMultipleWriteLocationsAndEndpointDiscoveryDisabled",
+          "file": "Microsoft.Azure.Cosmos/tests/Microsoft.Azure.Cosmos.Tests/LocationCacheTests.cs",
+          "line": 265,
+          "end_line": 277,
+          "kind": "unit",
+          "categories": [],
+          "evidence_level": "I1",
+          "assertion_lines": [],
+          "assertion_summary": "Helper-only asserts (validator requires in-span lines for V1, so recorded as I1). Wrapper; helper LocationCacheTests.cs:279-342 asserts a single attempt (326).",
+          "ci_jobs": [
+            {
+              "job_id": "pr.unit",
+              "selection": "declared-filter-match",
+              "compiled": "yes",
+              "advisory": false,
+              "execution": "unknown",
+              "required": "unknown"
+            },
+            {
+              "job_id": "pr.unit.coverage",
+              "selection": "declared-filter-match",
+              "compiled": "yes",
+              "advisory": false,
+              "execution": "unknown",
+              "required": "unknown"
+            },
+            {
+              "job_id": "pr.preview.unit",
+              "selection": "declared-filter-match",
+              "compiled": "yes",
+              "advisory": false,
+              "execution": "unknown",
+              "required": "unknown"
+            }
+          ],
+          "transport": "none",
+          "covers_cells": [
+            "discovery disabled"
+          ]
+        }
+      ],
+      "gaps": [
+        {
+          "gap_id": "GAP-RETRY-005-a",
+          "severity": "low",
+          "summary": "RetryHandlerNoRetryOnSessionNotAvailable is vacuous (helper never returns the status) and misnamed.",
+          "suggested_test": "Fix RetryHandlerDontRetryOnStatusCode guard or delete."
+        }
+      ],
+      "peer_sdk_refs": []
+    },
+    {
+      "behavior_id": "B-016",
+      "title": "Hub-region cache: late stale 403/3 does not overwrite a confirmed hub; 403/3 on cached hub advances it; 503/429 do not",
+      "lane_ids": [
+        "F-11",
+        "F-12"
+      ],
+      "component_ids": [
+        "core.regional-routing",
+        "core.retry-policies"
+      ],
+      "source_refs": [
+        "Microsoft.Azure.Cosmos/src/Routing/GlobalPartitionEndpointManagerCore.cs:174-228",
+        "Microsoft.Azure.Cosmos/src/Routing/GlobalPartitionEndpointManagerCore.cs:334-390",
+        "Microsoft.Azure.Cosmos/src/Routing/GlobalPartitionEndpointManagerCore.cs:675-735"
+      ],
+      "statement": "With PPAF and hub-region processing enabled, a confirmed hub cached for a partition is not replaced by a 403/3 from a region that is no longer Current; a 403/3 from the cached hub advances the cache; 503 or 429 from the cached hub leave it unchanged.",
+      "cells": {
+        "config": "PPAF on, hub processing on, !INTERNAL build",
+        "operation": "read",
+        "status": "403/3, 503, 429"
+      },
+      "authority": "SDK source at the pin (current behavior, not a documented contract); PR #11 matrix B-016.",
+      "cosmos_concept_refs": [],
+      "concept_ref_waiver": "Hub-region caching is not covered by the canonical concept docs.",
+      "interacts_with": [
+        "B-RETRY-005",
+        "B-RETRY-004"
+      ],
+      "pr11_row": "B-016 (stale 403 not overwriting confirmed hub); re-verified at pin: TryCacheHubRegionLocationForPartition is under #if !INTERNAL (GlobalPartitionEndpointManagerCore.cs:333-391).",
+      "tests": [
+        {
+          "test_id": "Microsoft.Azure.Cosmos.Tests::Microsoft.Azure.Cosmos.Tests.GlobalPartitionEndpointManagerUnitTests.TryMoveNextLocation_LateArrivingStale403_DoesNotOverwriteConfirmedHub",
+          "file": "Microsoft.Azure.Cosmos/tests/Microsoft.Azure.Cosmos.Tests/PartitionKeyRangeFailoverTests/GlobalPartitionEndpointManagerUnitTests.cs",
+          "line": 566,
+          "end_line": 616,
+          "kind": "unit",
+          "categories": [],
+          "evidence_level": "E1",
+          "assertion_lines": [
+            613,
+            614
+          ],
+          "assertion_summary": "Asserts cache hit still routes to hub Z after late 403/3 from stale X. Unit only.",
+          "ci_jobs": [
+            {
+              "job_id": "pr.unit",
+              "selection": "declared-filter-match",
+              "compiled": "yes",
+              "advisory": false,
+              "execution": "unknown",
+              "required": "unknown"
+            },
+            {
+              "job_id": "pr.unit.coverage",
+              "selection": "declared-filter-match",
+              "compiled": "yes",
+              "advisory": false,
+              "execution": "unknown",
+              "required": "unknown"
+            },
+            {
+              "job_id": "pr.preview.unit",
+              "selection": "declared-filter-match",
+              "compiled": "yes",
+              "advisory": false,
+              "execution": "unknown",
+              "required": "unknown"
+            }
+          ],
+          "preprocessor_guards": [
+            "!INTERNAL"
+          ],
+          "transport": "none",
+          "covers_cells": [
+            "stale 403/3"
+          ],
+          "run_receipt": {
+            "command": "dotnet test Microsoft.Azure.Cosmos/tests/Microsoft.Azure.Cosmos.Tests/Microsoft.Azure.Cosmos.Tests.csproj -c Release -f net6.0 --filter FullyQualifiedName=Microsoft.Azure.Cosmos.Tests.GlobalPartitionEndpointManagerUnitTests.TryMoveNextLocation_LateArrivingStale403_DoesNotOverwriteConfirmedHub",
+            "result": "passed (1 row)",
+            "sdk_commit": "417ca338e09e7174c3f4d1a701ff2932d65aa844",
+            "dotnet_sdk": "dotnet SDK 9.0.304; net6.0 test assembly run with DOTNET_ROLL_FORWARD=Major on Microsoft.NETCore.App 9.0.8 (darwin); CI runs net6.0 on hosted Windows",
+            "date": "2026-12-02"
+          }
+        },
+        {
+          "test_id": "Microsoft.Azure.Cosmos.Tests::Microsoft.Azure.Cosmos.Client.Tests.ClientRetryPolicyTests.ClientRetryPolicy_HubRegion_403_3_OnCachedHub_InvalidatesCache",
+          "file": "Microsoft.Azure.Cosmos/tests/Microsoft.Azure.Cosmos.Tests/ClientRetryPolicyTests.cs",
+          "line": 986,
+          "end_line": 1082,
+          "kind": "unit",
+          "categories": [],
+          "evidence_level": "E1",
+          "assertion_lines": [
+            1065,
+            1074
+          ],
+          "assertion_summary": "Asserts retry and that the cache no longer points at hub A (if present). Conditional assert on cache hit.",
+          "ci_jobs": [
+            {
+              "job_id": "pr.unit",
+              "selection": "declared-filter-match",
+              "compiled": "yes",
+              "advisory": false,
+              "execution": "unknown",
+              "required": "unknown"
+            },
+            {
+              "job_id": "pr.unit.coverage",
+              "selection": "declared-filter-match",
+              "compiled": "yes",
+              "advisory": false,
+              "execution": "unknown",
+              "required": "unknown"
+            },
+            {
+              "job_id": "pr.preview.unit",
+              "selection": "declared-filter-match",
+              "compiled": "yes",
+              "advisory": false,
+              "execution": "unknown",
+              "required": "unknown"
+            }
+          ],
+          "preprocessor_guards": [
+            "!INTERNAL"
+          ],
+          "transport": "none",
+          "covers_cells": [
+            "403/3 on cached hub"
+          ],
+          "run_receipt": {
+            "command": "dotnet test Microsoft.Azure.Cosmos/tests/Microsoft.Azure.Cosmos.Tests/Microsoft.Azure.Cosmos.Tests.csproj -c Release -f net6.0 --filter FullyQualifiedName=Microsoft.Azure.Cosmos.Client.Tests.ClientRetryPolicyTests.ClientRetryPolicy_HubRegion_403_3_OnCachedHub_InvalidatesCache",
+            "result": "passed (1 row)",
+            "sdk_commit": "417ca338e09e7174c3f4d1a701ff2932d65aa844",
+            "dotnet_sdk": "dotnet SDK 9.0.304; net6.0 test assembly run with DOTNET_ROLL_FORWARD=Major on Microsoft.NETCore.App 9.0.8 (darwin); CI runs net6.0 on hosted Windows",
+            "date": "2026-12-02"
+          }
+        },
+        {
+          "test_id": "Microsoft.Azure.Cosmos.Tests::Microsoft.Azure.Cosmos.Client.Tests.ClientRetryPolicyTests.ClientRetryPolicy_HubRegion_503_OnCachedHub_DoesNotInvalidateCache",
+          "file": "Microsoft.Azure.Cosmos/tests/Microsoft.Azure.Cosmos.Tests/ClientRetryPolicyTests.cs",
+          "line": 1088,
+          "end_line": 1162,
+          "kind": "unit",
+          "categories": [],
+          "evidence_level": "E1",
+          "assertion_lines": [
+            1153,
+            1155
+          ],
+          "assertion_summary": "Asserts cache still routes to hub A after 503.",
+          "ci_jobs": [
+            {
+              "job_id": "pr.unit",
+              "selection": "declared-filter-match",
+              "compiled": "yes",
+              "advisory": false,
+              "execution": "unknown",
+              "required": "unknown"
+            },
+            {
+              "job_id": "pr.unit.coverage",
+              "selection": "declared-filter-match",
+              "compiled": "yes",
+              "advisory": false,
+              "execution": "unknown",
+              "required": "unknown"
+            },
+            {
+              "job_id": "pr.preview.unit",
+              "selection": "declared-filter-match",
+              "compiled": "yes",
+              "advisory": false,
+              "execution": "unknown",
+              "required": "unknown"
+            }
+          ],
+          "preprocessor_guards": [
+            "!INTERNAL"
+          ],
+          "transport": "none",
+          "covers_cells": [
+            "503 on cached hub"
+          ],
+          "run_receipt": {
+            "command": "dotnet test Microsoft.Azure.Cosmos/tests/Microsoft.Azure.Cosmos.Tests/Microsoft.Azure.Cosmos.Tests.csproj -c Release -f net6.0 --filter FullyQualifiedName=Microsoft.Azure.Cosmos.Client.Tests.ClientRetryPolicyTests.ClientRetryPolicy_HubRegion_503_OnCachedHub_DoesNotInvalidateCache",
+            "result": "passed (1 row)",
+            "sdk_commit": "417ca338e09e7174c3f4d1a701ff2932d65aa844",
+            "dotnet_sdk": "dotnet SDK 9.0.304; net6.0 test assembly run with DOTNET_ROLL_FORWARD=Major on Microsoft.NETCore.App 9.0.8 (darwin); CI runs net6.0 on hosted Windows",
+            "date": "2026-12-02"
+          }
+        },
+        {
+          "test_id": "Microsoft.Azure.Cosmos.Tests::Microsoft.Azure.Cosmos.Client.Tests.ClientRetryPolicyTests.ClientRetryPolicy_HubRegion_429_OnCachedHub_DoesNotInvalidateCache",
+          "file": "Microsoft.Azure.Cosmos/tests/Microsoft.Azure.Cosmos.Tests/ClientRetryPolicyTests.cs",
+          "line": 1168,
+          "end_line": 1236,
+          "kind": "unit",
+          "categories": [],
+          "evidence_level": "E1",
+          "assertion_lines": [
+            1227,
+            1229
+          ],
+          "assertion_summary": "Asserts cache still routes to hub A after 429.",
+          "ci_jobs": [
+            {
+              "job_id": "pr.unit",
+              "selection": "declared-filter-match",
+              "compiled": "yes",
+              "advisory": false,
+              "execution": "unknown",
+              "required": "unknown"
+            },
+            {
+              "job_id": "pr.unit.coverage",
+              "selection": "declared-filter-match",
+              "compiled": "yes",
+              "advisory": false,
+              "execution": "unknown",
+              "required": "unknown"
+            },
+            {
+              "job_id": "pr.preview.unit",
+              "selection": "declared-filter-match",
+              "compiled": "yes",
+              "advisory": false,
+              "execution": "unknown",
+              "required": "unknown"
+            }
+          ],
+          "preprocessor_guards": [
+            "!INTERNAL"
+          ],
+          "transport": "none",
+          "covers_cells": [
+            "429 on cached hub"
+          ],
+          "run_receipt": {
+            "command": "dotnet test Microsoft.Azure.Cosmos/tests/Microsoft.Azure.Cosmos.Tests/Microsoft.Azure.Cosmos.Tests.csproj -c Release -f net6.0 --filter FullyQualifiedName=Microsoft.Azure.Cosmos.Client.Tests.ClientRetryPolicyTests.ClientRetryPolicy_HubRegion_429_OnCachedHub_DoesNotInvalidateCache",
+            "result": "passed (1 row)",
+            "sdk_commit": "417ca338e09e7174c3f4d1a701ff2932d65aa844",
+            "dotnet_sdk": "dotnet SDK 9.0.304; net6.0 test assembly run with DOTNET_ROLL_FORWARD=Major on Microsoft.NETCore.App 9.0.8 (darwin); CI runs net6.0 on hosted Windows",
+            "date": "2026-12-02"
+          },
+          "cross_check": {
+            "reviewer": "independent-crosscheck-agent",
+            "result": "agree",
+            "note": "Seeds hub A, routes, then feeds a 429 ResponseMessage to ShouldRetryAsync (1218-1221); 1227 and 1229 probe the real GlobalPartitionEndpointManagerCore and assert hub A still cached. Direct for the 429 cell."
+          }
+        }
+      ],
+      "gaps": [
+        {
+          "gap_id": "GAP-016-a",
+          "severity": "low",
+          "summary": "Behavior compiled only in !INTERNAL builds; INTERNAL builds not covered.",
+          "suggested_test": "n/a (document build-flavor scope)."
+        }
+      ],
+      "peer_sdk_refs": []
+    },
+    {
+      "behavior_id": "B-RETRY-006",
+      "title": "HttpRequestException (gateway unreachable) marks the endpoint unavailable and retries; with PPAF the partition fails over",
+      "lane_ids": [
+        "F-10",
+        "F-11"
+      ],
+      "component_ids": [
+        "core.retry-policies",
+        "core.gateway-transport",
+        "core.regional-routing"
+      ],
+      "source_refs": [
+        "Microsoft.Azure.Cosmos/src/ClientRetryPolicy.cs:130-158",
+        "Microsoft.Azure.Cosmos/src/ClientRetryPolicy.cs:667-728"
+      ],
+      "statement": "An HttpRequestException marks the endpoint unavailable for read and write, refreshes the location cache and retries on preferred locations; with PPAF enabled the partition-level override moves to the next read region.",
+      "cells": {
+        "failure": "HttpRequestException",
+        "config": "PPAF on/off",
+        "transport": "gateway"
+      },
+      "authority": "SDK source at the pin (current behavior, not a documented contract)",
+      "cosmos_concept_refs": [],
+      "concept_ref_waiver": "No canonical doc section on client network-failure failover.",
+      "interacts_with": [
+        "B-REGION-002"
+      ],
+      "tests": [
+        {
+          "test_id": "Microsoft.Azure.Cosmos.Tests::Microsoft.Azure.Cosmos.Client.Tests.ClientRetryPolicyTests.HttpRequestExceptionHandelingTests",
+          "file": "Microsoft.Azure.Cosmos/tests/Microsoft.Azure.Cosmos.Tests/ClientRetryPolicyTests.cs",
+          "line": 225,
+          "end_line": 286,
+          "kind": "unit",
+          "categories": [],
+          "evidence_level": "E1",
+          "assertion_lines": [
+            265,
+            270,
+            280,
+            284
+          ],
+          "assertion_summary": "Asserts retry, and failover Current == readLocations[1] when PPAF on (null otherwise). Policy-level; no real HTTP.",
+          "ci_jobs": [
+            {
+              "job_id": "pr.unit",
+              "selection": "declared-filter-match",
+              "compiled": "yes",
+              "advisory": false,
+              "execution": "unknown",
+              "required": "unknown"
+            },
+            {
+              "job_id": "pr.unit.coverage",
+              "selection": "declared-filter-match",
+              "compiled": "yes",
+              "advisory": false,
+              "execution": "unknown",
+              "required": "unknown"
+            },
+            {
+              "job_id": "pr.preview.unit",
+              "selection": "declared-filter-match",
+              "compiled": "yes",
+              "advisory": false,
+              "execution": "unknown",
+              "required": "unknown"
+            }
+          ],
+          "data_driven": true,
+          "transport": "none",
+          "covers_cells": [
+            "HttpRequestException PPAF on/off"
+          ],
+          "run_receipt": {
+            "command": "dotnet test Microsoft.Azure.Cosmos/tests/Microsoft.Azure.Cosmos.Tests/Microsoft.Azure.Cosmos.Tests.csproj -c Release -f net6.0 --filter FullyQualifiedName=Microsoft.Azure.Cosmos.Client.Tests.ClientRetryPolicyTests.HttpRequestExceptionHandelingTests",
+            "result": "passed (2 rows)",
+            "sdk_commit": "417ca338e09e7174c3f4d1a701ff2932d65aa844",
+            "dotnet_sdk": "dotnet SDK 9.0.304; net6.0 test assembly run with DOTNET_ROLL_FORWARD=Major on Microsoft.NETCore.App 9.0.8 (darwin); CI runs net6.0 on hosted Windows",
+            "date": "2026-12-02"
+          }
+        }
+      ],
+      "gaps": [
+        {
+          "gap_id": "GAP-RETRY-006-a",
+          "severity": "medium",
+          "summary": "Retry-count cap (120) and write 0s/1s delay schedule not asserted.",
+          "suggested_test": "Loop HttpRequestException through ClientRetryPolicy asserting BackoffTime 0 then 1s for writes and NoRetry after 120."
+        }
+      ],
+      "peer_sdk_refs": []
+    },
+    {
+      "behavior_id": "B-RETRY-007",
+      "title": "Cancellation is not retried and is safe before dispatch (#6014)",
+      "lane_ids": [
+        "F-10"
+      ],
+      "component_ids": [
+        "core.retry-policies"
+      ],
+      "source_refs": [
+        "Microsoft.Azure.Cosmos/src/ClientRetryPolicy.cs:200-235"
+      ],
+      "statement": "OperationCanceledException is not retried by ClientRetryPolicy; it increments the PPAF/PPCB failure counter only when a request was dispatched and never throws ArgumentNullException when cancelled before dispatch.",
+      "cells": {
+        "failure": "OperationCanceledException",
+        "timing": "before/after dispatch",
+        "config": "PPAF on"
+      },
+      "authority": "SDK source at the pin (current behavior, not a documented contract)",
+      "cosmos_concept_refs": [],
+      "concept_ref_waiver": "Cancellation handling is not covered by canonical concept docs.",
+      "interacts_with": [
+        "B-AVAIL-003"
+      ],
+      "tests": [
+        {
+          "test_id": "Microsoft.Azure.Cosmos.Tests::Microsoft.Azure.Cosmos.Client.Tests.ClientRetryPolicyTests.CosmosOperationCancelledBeforeDispatch_WithPartitionFailover_DoesNotThrowArgumentNullException",
+          "file": "Microsoft.Azure.Cosmos/tests/Microsoft.Azure.Cosmos.Tests/ClientRetryPolicyTests.cs",
+          "line": 377,
+          "end_line": 428,
+          "kind": "unit",
+          "categories": [],
+          "evidence_level": "E1",
+          "assertion_lines": [
+            417,
+            420
+          ],
+          "assertion_summary": "Asserts no ArgumentNullException and ShouldRetry false before dispatch.",
+          "ci_jobs": [
+            {
+              "job_id": "pr.unit",
+              "selection": "declared-filter-match",
+              "compiled": "yes",
+              "advisory": false,
+              "execution": "unknown",
+              "required": "unknown"
+            },
+            {
+              "job_id": "pr.unit.coverage",
+              "selection": "declared-filter-match",
+              "compiled": "yes",
+              "advisory": false,
+              "execution": "unknown",
+              "required": "unknown"
+            },
+            {
+              "job_id": "pr.preview.unit",
+              "selection": "declared-filter-match",
+              "compiled": "yes",
+              "advisory": false,
+              "execution": "unknown",
+              "required": "unknown"
+            }
+          ],
+          "transport": "none",
+          "covers_cells": [
+            "before dispatch"
+          ],
+          "run_receipt": {
+            "command": "dotnet test Microsoft.Azure.Cosmos/tests/Microsoft.Azure.Cosmos.Tests/Microsoft.Azure.Cosmos.Tests.csproj -c Release -f net6.0 --filter FullyQualifiedName=Microsoft.Azure.Cosmos.Client.Tests.ClientRetryPolicyTests.CosmosOperationCancelledBeforeDispatch_WithPartitionFailover_DoesNotThrowArgumentNullException",
+            "result": "passed (1 row)",
+            "sdk_commit": "417ca338e09e7174c3f4d1a701ff2932d65aa844",
+            "dotnet_sdk": "dotnet SDK 9.0.304; net6.0 test assembly run with DOTNET_ROLL_FORWARD=Major on Microsoft.NETCore.App 9.0.8 (darwin); CI runs net6.0 on hosted Windows",
+            "date": "2026-12-02"
+          },
+          "cross_check": {
+            "reviewer": "independent-crosscheck-agent",
+            "result": "agree",
+            "note": "Without OnBeforeSendRequest, ShouldRetryAsync(OperationCanceledException) under PPAF; 417 fails on ArgumentNullException and 420-422 assert ShouldRetry false. Counter increment after dispatch is not covered."
+          }
+        },
+        {
+          "test_id": "Microsoft.Azure.Cosmos.Tests::Microsoft.Azure.Cosmos.Client.Tests.ClientRetryPolicyTests.CosmosOperationCancelledAfterDispatch_WithPartitionFailover_HandledGracefully",
+          "file": "Microsoft.Azure.Cosmos/tests/Microsoft.Azure.Cosmos.Tests/ClientRetryPolicyTests.cs",
+          "line": 445,
+          "end_line": 538,
+          "kind": "unit",
+          "categories": [],
+          "evidence_level": "E1",
+          "assertion_lines": [
+            515,
+            519,
+            534,
+            537
+          ],
+          "assertion_summary": "Asserts no exception, no retry, and failover info moved to readLocations[1] after dispatch.",
+          "ci_jobs": [
+            {
+              "job_id": "pr.unit",
+              "selection": "declared-filter-match",
+              "compiled": "yes",
+              "advisory": false,
+              "execution": "unknown",
+              "required": "unknown"
+            },
+            {
+              "job_id": "pr.unit.coverage",
+              "selection": "declared-filter-match",
+              "compiled": "yes",
+              "advisory": false,
+              "execution": "unknown",
+              "required": "unknown"
+            },
+            {
+              "job_id": "pr.preview.unit",
+              "selection": "declared-filter-match",
+              "compiled": "yes",
+              "advisory": false,
+              "execution": "unknown",
+              "required": "unknown"
+            }
+          ],
+          "data_driven": true,
+          "transport": "none",
+          "covers_cells": [
+            "after dispatch read/write"
+          ],
+          "run_receipt": {
+            "command": "dotnet test Microsoft.Azure.Cosmos/tests/Microsoft.Azure.Cosmos.Tests/Microsoft.Azure.Cosmos.Tests.csproj -c Release -f net6.0 --filter FullyQualifiedName=Microsoft.Azure.Cosmos.Client.Tests.ClientRetryPolicyTests.CosmosOperationCancelledAfterDispatch_WithPartitionFailover_HandledGracefully",
+            "result": "passed (2 rows)",
+            "sdk_commit": "417ca338e09e7174c3f4d1a701ff2932d65aa844",
+            "dotnet_sdk": "dotnet SDK 9.0.304; net6.0 test assembly run with DOTNET_ROLL_FORWARD=Major on Microsoft.NETCore.App 9.0.8 (darwin); CI runs net6.0 on hosted Windows",
+            "date": "2026-12-02"
+          }
+        }
+      ],
+      "gaps": [],
+      "peer_sdk_refs": []
+    },
+    {
+      "behavior_id": "B-REGION-001",
+      "title": "ExcludeRegions filters applicable endpoints in preferred order; PPAF override wins over exclusion",
+      "lane_ids": [
+        "F-11"
+      ],
+      "component_ids": [
+        "core.regional-routing"
+      ],
+      "source_refs": [
+        "Microsoft.Azure.Cosmos/src/Routing/LocationCache.cs:370-430",
+        "Microsoft.Azure.Cosmos/src/Routing/LocationCache.cs:458-499"
+      ],
+      "statement": "Per-request ExcludeRegions removes regions from the effective preferred list (order preserved); if all are excluded the fallback endpoint is used; an existing LocationEndpointToRoute (PPAF override) short-circuits resolution.",
+      "cells": {
+        "operation": "read, write",
+        "account": "SM, MM",
+        "config": "preferred regions, ExcludeRegions"
+      },
+      "authority": "SDK source at the pin (current behavior, not a documented contract)",
+      "cosmos_concept_refs": [
+        "cosmosdb-design-docs:src/content/docs/09-global-distribution.mdx#scoped-multi-write-eligibility"
+      ],
+      "interacts_with": [
+        "B-AVAIL-001"
+      ],
+      "tests": [
+        {
+          "test_id": "Microsoft.Azure.Cosmos.Tests::Microsoft.Azure.Cosmos.Client.Tests.LocationCacheTests.VerifyRegionExcludedTest",
+          "file": "Microsoft.Azure.Cosmos/tests/Microsoft.Azure.Cosmos.Tests/LocationCacheTests.cs",
+          "line": 1462,
+          "end_line": 1582,
+          "kind": "unit",
+          "categories": [],
+          "evidence_level": "E1",
+          "assertion_lines": [
+            1572,
+            1575,
+            1578
+          ],
+          "assertion_summary": "Asserts applicable endpoints equal the expected filtered list in order and resolution picks the first. The single-master write DataRows include ExcludeRegions cases containing the write region (location1) and assert ResolveServiceEndpoint still returns Location1Endpoint (the list-equality asserts are tautological for that branch because the test builds the list from WriteEndpoints[0]); closes GAP-REGION-001-a.",
+          "ci_jobs": [
+            {
+              "job_id": "pr.unit",
+              "selection": "declared-filter-match",
+              "compiled": "yes",
+              "advisory": false,
+              "execution": "unknown",
+              "required": "unknown"
+            },
+            {
+              "job_id": "pr.unit.coverage",
+              "selection": "declared-filter-match",
+              "compiled": "yes",
+              "advisory": false,
+              "execution": "unknown",
+              "required": "unknown"
+            },
+            {
+              "job_id": "pr.preview.unit",
+              "selection": "declared-filter-match",
+              "compiled": "yes",
+              "advisory": false,
+              "execution": "unknown",
+              "required": "unknown"
+            }
+          ],
+          "data_driven": true,
+          "transport": "none",
+          "covers_cells": [
+            "exclude subsets read/write SM/MM"
+          ],
+          "run_receipt": {
+            "command": "dotnet test Microsoft.Azure.Cosmos/tests/Microsoft.Azure.Cosmos.Tests/Microsoft.Azure.Cosmos.Tests.csproj -c Release -f net6.0 --filter FullyQualifiedName=Microsoft.Azure.Cosmos.Client.Tests.LocationCacheTests.VerifyRegionExcludedTest",
+            "result": "passed (16 rows)",
+            "sdk_commit": "417ca338e09e7174c3f4d1a701ff2932d65aa844",
+            "dotnet_sdk": "dotnet SDK 9.0.304; net6.0 test assembly run with DOTNET_ROLL_FORWARD=Major on Microsoft.NETCore.App 9.0.8 (darwin); CI runs net6.0 on hosted Windows",
+            "date": "2026-12-02"
+          }
+        },
+        {
+          "test_id": "Microsoft.Azure.Cosmos.Tests::Microsoft.Azure.Cosmos.Client.Tests.LocationCacheTests.ValidateResolveServiceEndpoint_PPAFOverride_WinsOverExcludeRegions",
+          "file": "Microsoft.Azure.Cosmos/tests/Microsoft.Azure.Cosmos.Tests/LocationCacheTests.cs",
+          "line": 1799,
+          "end_line": 1859,
+          "kind": "unit",
+          "categories": [],
+          "evidence_level": "E1",
+          "assertion_lines": [
+            1853
+          ],
+          "assertion_summary": "Asserts resolution returns the PPAF override despite excluded region.",
+          "ci_jobs": [
+            {
+              "job_id": "pr.unit",
+              "selection": "declared-filter-match",
+              "compiled": "yes",
+              "advisory": false,
+              "execution": "unknown",
+              "required": "unknown"
+            },
+            {
+              "job_id": "pr.unit.coverage",
+              "selection": "declared-filter-match",
+              "compiled": "yes",
+              "advisory": false,
+              "execution": "unknown",
+              "required": "unknown"
+            },
+            {
+              "job_id": "pr.preview.unit",
+              "selection": "declared-filter-match",
+              "compiled": "yes",
+              "advisory": false,
+              "execution": "unknown",
+              "required": "unknown"
+            }
+          ],
+          "transport": "none",
+          "covers_cells": [
+            "PPAF override vs exclude"
+          ],
+          "run_receipt": {
+            "command": "dotnet test Microsoft.Azure.Cosmos/tests/Microsoft.Azure.Cosmos.Tests/Microsoft.Azure.Cosmos.Tests.csproj -c Release -f net6.0 --filter FullyQualifiedName=Microsoft.Azure.Cosmos.Client.Tests.LocationCacheTests.ValidateResolveServiceEndpoint_PPAFOverride_WinsOverExcludeRegions",
+            "result": "passed (1 row)",
+            "sdk_commit": "417ca338e09e7174c3f4d1a701ff2932d65aa844",
+            "dotnet_sdk": "dotnet SDK 9.0.304; net6.0 test assembly run with DOTNET_ROLL_FORWARD=Major on Microsoft.NETCore.App 9.0.8 (darwin); CI runs net6.0 on hosted Windows",
+            "date": "2026-12-02"
+          }
+        }
+      ],
+      "gaps": [],
+      "peer_sdk_refs": []
+    },
+    {
+      "behavior_id": "B-REGION-002",
+      "title": "Unavailable endpoints are moved to the end and recover after the expiry window; topology refresh updates read endpoints",
+      "lane_ids": [
+        "F-11"
+      ],
+      "component_ids": [
+        "core.regional-routing"
+      ],
+      "source_refs": [
+        "Microsoft.Azure.Cosmos/src/Routing/LocationCache.cs:640-720",
+        "Microsoft.Azure.Cosmos/src/Routing/LocationCache.cs:847-934"
+      ],
+      "statement": "An endpoint marked unavailable is ordered after available endpoints until UnavailableLocationsExpirationTime (default 5 min) passes, then regains its preferred position; account refresh adding/removing regions updates ReadEndpoints.",
+      "cells": {
+        "operation": "read, write",
+        "config": "discovery on/off, preferred empty/set"
+      },
+      "authority": "SDK source at the pin (current behavior, not a documented contract)",
+      "cosmos_concept_refs": [],
+      "concept_ref_waiver": "Client-side unavailability TTL not covered by canonical docs.",
+      "interacts_with": [
+        "B-RETRY-006"
+      ],
+      "tests": [
+        {
+          "test_id": "Microsoft.Azure.Cosmos.Tests::Microsoft.Azure.Cosmos.Client.Tests.LocationCacheTests.ValidateAsync",
+          "file": "Microsoft.Azure.Cosmos/tests/Microsoft.Azure.Cosmos.Tests/LocationCacheTests.cs",
+          "line": 1137,
+          "end_line": 1165,
+          "kind": "unit",
+          "categories": [],
+          "evidence_level": "I1",
+          "assertion_lines": [],
+          "assertion_summary": "Helper-only asserts (validator requires in-span lines for V1, so recorded as I1). Wrapper over helper ValidateLocationCacheAsync (LocationCacheTests.cs:2403-2545): marks endpoints unavailable, asserts reordering, then waits 2x expiry and asserts restored order (2530-2544).",
+          "ci_jobs": [
+            {
+              "job_id": "pr.unit",
+              "selection": "declared-filter-match",
+              "compiled": "yes",
+              "advisory": false,
+              "execution": "unknown",
+              "required": "unknown"
+            },
+            {
+              "job_id": "pr.unit.coverage",
+              "selection": "declared-filter-match",
+              "compiled": "yes",
+              "advisory": false,
+              "execution": "unknown",
+              "required": "unknown"
+            },
+            {
+              "job_id": "pr.preview.unit",
+              "selection": "declared-filter-match",
+              "compiled": "yes",
+              "advisory": false,
+              "execution": "unknown",
+              "required": "unknown"
+            }
+          ],
+          "data_driven": true,
+          "transport": "none",
+          "covers_cells": [
+            "expiry recovery"
+          ]
+        },
+        {
+          "test_id": "Microsoft.Azure.Cosmos.Tests::Microsoft.Azure.Cosmos.GlobalEndpointManagerTest.ReadLocationRemoveAndAddMockTest",
+          "file": "Microsoft.Azure.Cosmos/tests/Microsoft.Azure.Cosmos.Tests/GlobalEndpointManagerTest.cs",
+          "line": 1091,
+          "end_line": 1182,
+          "kind": "unit",
+          "categories": [],
+          "evidence_level": "E1",
+          "assertion_lines": [
+            1140,
+            1147
+          ],
+          "assertion_summary": "Asserts ReadEndpoints[0] switches from location1 to location2 after the region is removed from the account.",
+          "ci_jobs": [
+            {
+              "job_id": "pr.unit",
+              "selection": "declared-filter-match",
+              "compiled": "yes",
+              "advisory": false,
+              "execution": "unknown",
+              "required": "unknown"
+            },
+            {
+              "job_id": "pr.unit.coverage",
+              "selection": "declared-filter-match",
+              "compiled": "yes",
+              "advisory": false,
+              "execution": "unknown",
+              "required": "unknown"
+            },
+            {
+              "job_id": "pr.preview.unit",
+              "selection": "declared-filter-match",
+              "compiled": "yes",
+              "advisory": false,
+              "execution": "unknown",
+              "required": "unknown"
+            }
+          ],
+          "transport": "mock",
+          "covers_cells": [
+            "region removed"
+          ],
+          "run_receipt": {
+            "command": "dotnet test Microsoft.Azure.Cosmos/tests/Microsoft.Azure.Cosmos.Tests/Microsoft.Azure.Cosmos.Tests.csproj -c Release -f net6.0 --filter FullyQualifiedName=Microsoft.Azure.Cosmos.GlobalEndpointManagerTest.ReadLocationRemoveAndAddMockTest",
+            "result": "passed (1 row)",
+            "sdk_commit": "417ca338e09e7174c3f4d1a701ff2932d65aa844",
+            "dotnet_sdk": "dotnet SDK 9.0.304; net6.0 test assembly run with DOTNET_ROLL_FORWARD=Major on Microsoft.NETCore.App 9.0.8 (darwin); CI runs net6.0 on hosted Windows",
+            "date": "2026-12-02"
+          }
+        }
+      ],
+      "gaps": [
+        {
+          "gap_id": "GAP-REGION-002-a",
+          "severity": "medium",
+          "summary": "Expiry/recovery assert only via helper; EndpointFailureMockTest is [Flaky].",
+          "suggested_test": "Direct LocationCache unit: MarkEndpointUnavailableForRead, assert moved last, advance via short expiry, assert restored."
+        }
+      ],
+      "peer_sdk_refs": []
+    },
+    {
+      "behavior_id": "B-AVAIL-001",
+      "title": "Hedging: after threshold/step hedges to next regions; first final response wins; transient-only returns last",
+      "lane_ids": [
+        "F-12"
+      ],
+      "component_ids": [
+        "core.availability-strategy"
+      ],
+      "source_refs": [
+        "Microsoft.Azure.Cosmos/src/Routing/AvailabilityStrategy/CrossRegionHedgingAvailabilityStrategy.cs:131-430",
+        "Microsoft.Azure.Cosmos/src/Routing/AvailabilityStrategy/CrossRegionHedgingAvailabilityStrategy.cs:491-512"
+      ],
+      "statement": "CrossRegionHedgingAvailabilityStrategy sends the primary request, then one more region after Threshold and each ThresholdStep; the first final result (<400, 400/401/405/409/412/413, 404/0) is returned and later hedges are not sent; if all responses are transient the last is returned; a faulted hedge does not abort others.",
+      "cells": {
+        "operation": "document read",
+        "regions": ">1 read endpoint"
+      },
+      "authority": "SDK source at the pin (current behavior, not a documented contract)",
+      "cosmos_concept_refs": [],
+      "concept_ref_waiver": "Hedging not covered by canonical concept docs.",
+      "interacts_with": [
+        "B-REGION-001",
+        "B-AVAIL-002"
+      ],
+      "tests": [
+        {
+          "test_id": "Microsoft.Azure.Cosmos.Tests::Microsoft.Azure.Cosmos.Tests.AvailabilityStrategyUnitTests.PrimaryRequestFinalResult_NoAdditionalHedgesSent",
+          "file": "Microsoft.Azure.Cosmos/tests/Microsoft.Azure.Cosmos.Tests/AvailabilityStrategyUnitTests.cs",
+          "line": 491,
+          "end_line": 518,
+          "kind": "unit",
+          "categories": [],
+          "evidence_level": "E1",
+          "assertion_lines": [
+            515,
+            516
+          ],
+          "assertion_summary": "Asserts 200 and exactly one send with long threshold.",
+          "ci_jobs": [
+            {
+              "job_id": "pr.unit",
+              "selection": "declared-filter-match",
+              "compiled": "yes",
+              "advisory": false,
+              "execution": "unknown",
+              "required": "unknown"
+            },
+            {
+              "job_id": "pr.unit.coverage",
+              "selection": "declared-filter-match",
+              "compiled": "yes",
+              "advisory": false,
+              "execution": "unknown",
+              "required": "unknown"
+            },
+            {
+              "job_id": "pr.preview.unit",
+              "selection": "declared-filter-match",
+              "compiled": "yes",
+              "advisory": false,
+              "execution": "unknown",
+              "required": "unknown"
+            }
+          ],
+          "transport": "mock",
+          "covers_cells": [
+            "primary final"
+          ],
+          "run_receipt": {
+            "command": "dotnet test Microsoft.Azure.Cosmos/tests/Microsoft.Azure.Cosmos.Tests/Microsoft.Azure.Cosmos.Tests.csproj -c Release -f net6.0 --filter FullyQualifiedName=Microsoft.Azure.Cosmos.Tests.AvailabilityStrategyUnitTests.PrimaryRequestFinalResult_NoAdditionalHedgesSent",
+            "result": "passed (1 row)",
+            "sdk_commit": "417ca338e09e7174c3f4d1a701ff2932d65aa844",
+            "dotnet_sdk": "dotnet SDK 9.0.304; net6.0 test assembly run with DOTNET_ROLL_FORWARD=Major on Microsoft.NETCore.App 9.0.8 (darwin); CI runs net6.0 on hosted Windows",
+            "date": "2026-12-02"
+          }
+        },
+        {
+          "test_id": "Microsoft.Azure.Cosmos.Tests::Microsoft.Azure.Cosmos.Tests.AvailabilityStrategyUnitTests.AllHedgesTransientError_ReturnsLastResponse",
+          "file": "Microsoft.Azure.Cosmos/tests/Microsoft.Azure.Cosmos.Tests/AvailabilityStrategyUnitTests.cs",
+          "line": 524,
+          "end_line": 552,
+          "kind": "unit",
+          "categories": [],
+          "evidence_level": "E1",
+          "assertion_lines": [
+            549,
+            550
+          ],
+          "assertion_summary": "All 503: asserts 503 returned and >=2 sends.",
+          "ci_jobs": [
+            {
+              "job_id": "pr.unit",
+              "selection": "declared-filter-match",
+              "compiled": "yes",
+              "advisory": false,
+              "execution": "unknown",
+              "required": "unknown"
+            },
+            {
+              "job_id": "pr.unit.coverage",
+              "selection": "declared-filter-match",
+              "compiled": "yes",
+              "advisory": false,
+              "execution": "unknown",
+              "required": "unknown"
+            },
+            {
+              "job_id": "pr.preview.unit",
+              "selection": "declared-filter-match",
+              "compiled": "yes",
+              "advisory": false,
+              "execution": "unknown",
+              "required": "unknown"
+            }
+          ],
+          "transport": "mock",
+          "covers_cells": [
+            "all transient"
+          ],
+          "run_receipt": {
+            "command": "dotnet test Microsoft.Azure.Cosmos/tests/Microsoft.Azure.Cosmos.Tests/Microsoft.Azure.Cosmos.Tests.csproj -c Release -f net6.0 --filter FullyQualifiedName=Microsoft.Azure.Cosmos.Tests.AvailabilityStrategyUnitTests.AllHedgesTransientError_ReturnsLastResponse",
+            "result": "passed (1 row)",
+            "sdk_commit": "417ca338e09e7174c3f4d1a701ff2932d65aa844",
+            "dotnet_sdk": "dotnet SDK 9.0.304; net6.0 test assembly run with DOTNET_ROLL_FORWARD=Major on Microsoft.NETCore.App 9.0.8 (darwin); CI runs net6.0 on hosted Windows",
+            "date": "2026-12-02"
+          }
+        },
+        {
+          "test_id": "Microsoft.Azure.Cosmos.Tests::Microsoft.Azure.Cosmos.Tests.AvailabilityStrategyUnitTests.FaultedHedgeTask_DoesNotAbortWhenOtherRegionSucceeds",
+          "file": "Microsoft.Azure.Cosmos/tests/Microsoft.Azure.Cosmos.Tests/AvailabilityStrategyUnitTests.cs",
+          "line": 626,
+          "end_line": 657,
+          "kind": "unit",
+          "categories": [],
+          "evidence_level": "E1",
+          "assertion_lines": [
+            655,
+            656
+          ],
+          "assertion_summary": "Primary throws, hedge returns 200: asserts 200.",
+          "ci_jobs": [
+            {
+              "job_id": "pr.unit",
+              "selection": "declared-filter-match",
+              "compiled": "yes",
+              "advisory": false,
+              "execution": "unknown",
+              "required": "unknown"
+            },
+            {
+              "job_id": "pr.unit.coverage",
+              "selection": "declared-filter-match",
+              "compiled": "yes",
+              "advisory": false,
+              "execution": "unknown",
+              "required": "unknown"
+            },
+            {
+              "job_id": "pr.preview.unit",
+              "selection": "declared-filter-match",
+              "compiled": "yes",
+              "advisory": false,
+              "execution": "unknown",
+              "required": "unknown"
+            }
+          ],
+          "transport": "mock",
+          "covers_cells": [
+            "faulted hedge"
+          ],
+          "run_receipt": {
+            "command": "dotnet test Microsoft.Azure.Cosmos/tests/Microsoft.Azure.Cosmos.Tests/Microsoft.Azure.Cosmos.Tests.csproj -c Release -f net6.0 --filter FullyQualifiedName=Microsoft.Azure.Cosmos.Tests.AvailabilityStrategyUnitTests.FaultedHedgeTask_DoesNotAbortWhenOtherRegionSucceeds",
+            "result": "passed (1 row)",
+            "sdk_commit": "417ca338e09e7174c3f4d1a701ff2932d65aa844",
+            "dotnet_sdk": "dotnet SDK 9.0.304; net6.0 test assembly run with DOTNET_ROLL_FORWARD=Major on Microsoft.NETCore.App 9.0.8 (darwin); CI runs net6.0 on hosted Windows",
+            "date": "2026-12-02"
+          }
+        },
+        {
+          "test_id": "Microsoft.Azure.Cosmos.Tests::Microsoft.Azure.Cosmos.Tests.AvailabilityStrategyUnitTests.HedgeTriggered_HedgeContextContainsMultipleRegions",
+          "file": "Microsoft.Azure.Cosmos/tests/Microsoft.Azure.Cosmos.Tests/AvailabilityStrategyUnitTests.cs",
+          "line": 726,
+          "end_line": 792,
+          "kind": "unit",
+          "categories": [],
+          "evidence_level": "E1",
+          "assertion_lines": [
+            771,
+            772,
+            783,
+            789
+          ],
+          "assertion_summary": "Asserts hedge fires and diagnostics Hedge Context lists >=2 regions.",
+          "ci_jobs": [
+            {
+              "job_id": "pr.unit",
+              "selection": "declared-filter-match",
+              "compiled": "yes",
+              "advisory": false,
+              "execution": "unknown",
+              "required": "unknown"
+            },
+            {
+              "job_id": "pr.unit.coverage",
+              "selection": "declared-filter-match",
+              "compiled": "yes",
+              "advisory": false,
+              "execution": "unknown",
+              "required": "unknown"
+            },
+            {
+              "job_id": "pr.preview.unit",
+              "selection": "declared-filter-match",
+              "compiled": "yes",
+              "advisory": false,
+              "execution": "unknown",
+              "required": "unknown"
+            }
+          ],
+          "transport": "mock",
+          "covers_cells": [
+            "hedge triggered"
+          ],
+          "run_receipt": {
+            "command": "dotnet test Microsoft.Azure.Cosmos/tests/Microsoft.Azure.Cosmos.Tests/Microsoft.Azure.Cosmos.Tests.csproj -c Release -f net6.0 --filter FullyQualifiedName=Microsoft.Azure.Cosmos.Tests.AvailabilityStrategyUnitTests.HedgeTriggered_HedgeContextContainsMultipleRegions",
+            "result": "passed (1 row)",
+            "sdk_commit": "417ca338e09e7174c3f4d1a701ff2932d65aa844",
+            "dotnet_sdk": "dotnet SDK 9.0.304; net6.0 test assembly run with DOTNET_ROLL_FORWARD=Major on Microsoft.NETCore.App 9.0.8 (darwin); CI runs net6.0 on hosted Windows",
+            "date": "2026-12-02"
+          }
+        }
+      ],
+      "gaps": [
+        {
+          "gap_id": "GAP-AVAIL-001-a",
+          "severity": "medium",
+          "summary": "Non-final 4xx (e.g. 404/1002, 429) treated as transient is not asserted; threshold step timing only checked in multiregion emulator job.",
+          "suggested_test": "Unit: primary returns 429 immediately, hedge returns 200; assert 200 and two sends."
+        }
+      ],
+      "peer_sdk_refs": []
+    },
+    {
+      "behavior_id": "B-AVAIL-002",
+      "title": "Hedging applies only to document requests; writes hedge only with enableMultiWriteRegionHedge on multi-write accounts; DTX excluded",
+      "lane_ids": [
+        "F-12"
+      ],
+      "component_ids": [
+        "core.availability-strategy"
+      ],
+      "source_refs": [
+        "Microsoft.Azure.Cosmos/src/Routing/AvailabilityStrategy/CrossRegionHedgingAvailabilityStrategy.cs:101-141"
+      ],
+      "statement": "ShouldHedge is false for non-document resources (including distributed-transaction batches) and for writes unless enableMultiWriteRegionHedge is set and the account supports multiple write locations; with a single read endpoint the request is sent without hedging.",
+      "cells": {
+        "operation": "read, write, DTX",
+        "account": "SM, MM"
+      },
+      "authority": "SDK source at the pin (current behavior, not a documented contract)",
+      "cosmos_concept_refs": [
+        "cosmosdb-design-docs:src/content/docs/09-global-distribution.mdx#scoped-multi-write-eligibility"
+      ],
+      "interacts_with": [
+        "B-AVAIL-001"
+      ],
+      "tests": [
+        {
+          "test_id": "Microsoft.Azure.Cosmos.Tests::Microsoft.Azure.Cosmos.Tests.AvailabilityStrategyUnitTests.ShouldHedge_DistributedTransaction_RemainsExcluded",
+          "file": "Microsoft.Azure.Cosmos/tests/Microsoft.Azure.Cosmos.Tests/AvailabilityStrategyUnitTests.cs",
+          "line": 64,
+          "end_line": 83,
+          "kind": "unit",
+          "categories": [],
+          "evidence_level": "E1",
+          "assertion_lines": [
+            81,
+            82
+          ],
+          "assertion_summary": "Asserts document read hedgeable and DTX read/commit not.",
+          "ci_jobs": [
+            {
+              "job_id": "pr.unit",
+              "selection": "declared-filter-match",
+              "compiled": "yes",
+              "advisory": false,
+              "execution": "unknown",
+              "required": "unknown"
+            },
+            {
+              "job_id": "pr.unit.coverage",
+              "selection": "declared-filter-match",
+              "compiled": "yes",
+              "advisory": false,
+              "execution": "unknown",
+              "required": "unknown"
+            },
+            {
+              "job_id": "pr.preview.unit",
+              "selection": "declared-filter-match",
+              "compiled": "yes",
+              "advisory": false,
+              "execution": "unknown",
+              "required": "unknown"
+            }
+          ],
+          "data_driven": true,
+          "transport": "mock",
+          "covers_cells": [
+            "DTX excluded"
+          ],
+          "run_receipt": {
+            "command": "dotnet test Microsoft.Azure.Cosmos/tests/Microsoft.Azure.Cosmos.Tests/Microsoft.Azure.Cosmos.Tests.csproj -c Release -f net6.0 --filter FullyQualifiedName=Microsoft.Azure.Cosmos.Tests.AvailabilityStrategyUnitTests.ShouldHedge_DistributedTransaction_RemainsExcluded",
+            "result": "passed (2 rows)",
+            "sdk_commit": "417ca338e09e7174c3f4d1a701ff2932d65aa844",
+            "dotnet_sdk": "dotnet SDK 9.0.304; net6.0 test assembly run with DOTNET_ROLL_FORWARD=Major on Microsoft.NETCore.App 9.0.8 (darwin); CI runs net6.0 on hosted Windows",
+            "date": "2026-12-02"
+          }
+        },
+        {
+          "test_id": "Microsoft.Azure.Cosmos.EmulatorTests::Microsoft.Azure.Cosmos.SDK.EmulatorTests.CosmosAvailabilityStrategyTests.AvailabilityStrategyMultiMasterWriteAfterTest",
+          "file": "Microsoft.Azure.Cosmos/tests/Microsoft.Azure.Cosmos.EmulatorTests/CosmosAvailabilityStrategyTests.cs",
+          "line": 1026,
+          "end_line": 1103,
+          "kind": "emulator",
+          "categories": [
+            "MultiMaster"
+          ],
+          "evidence_level": "V1",
+          "assertion_lines": [
+            1091,
+            1094,
+            1095
+          ],
+          "assertion_summary": "MM emulator with 6s delay on region1 create: asserts Hedge Context [region1,region2] but only inside catch(CosmosException) - success path asserts nothing. Job pr.emulator.multimaster.",
+          "ci_jobs": [
+            {
+              "job_id": "pr.emulator.multimaster",
+              "selection": "declared-filter-match",
+              "compiled": "yes",
+              "advisory": false,
+              "execution": "unknown",
+              "required": "unknown"
+            }
+          ],
+          "transport": "direct",
+          "covers_cells": [
+            "MM write hedge"
+          ]
+        }
+      ],
+      "gaps": [
+        {
+          "gap_id": "GAP-AVAIL-002-a",
+          "severity": "high",
+          "summary": "No test asserts that single-master writes (or MM writes without enableMultiWriteRegionHedge) are NOT hedged; a regression would duplicate non-idempotent writes undetected.",
+          "suggested_test": "Unit: ShouldHedge for Create on mock client with CanSupportMultipleWriteLocations=false (and flag off) returns false; ExecuteAvailabilityStrategyAsync sends once."
+        }
+      ],
+      "peer_sdk_refs": []
+    },
+    {
+      "behavior_id": "B-AVAIL-003",
+      "title": "Per-partition circuit breaker: reads and multi-master writes fail over a partition after consecutive failures; single-master writes do not; failback in background",
+      "lane_ids": [
+        "F-12"
+      ],
+      "component_ids": [
+        "core.availability-strategy",
+        "core.regional-routing"
+      ],
+      "source_refs": [
+        "Microsoft.Azure.Cosmos/src/Routing/GlobalPartitionEndpointManagerCore.cs:134-305",
+        "Microsoft.Azure.Cosmos/src/Routing/GlobalPartitionEndpointManagerCore.cs:486-630",
+        "Microsoft.Azure.Cosmos/src/Routing/GlobalPartitionEndpointManagerCore.cs:738-840"
+      ],
+      "statement": "With PPCB enabled, a partition is overridden to the next read region after consecutive failures exceed the threshold (reads 10, writes 5 by default) for reads and multi-master writes only; single-master writes are handled only by PPAF; a background task removes overrides once the failed region is healthy.",
+      "cells": {
+        "operation": "read, write",
+        "account": "SM, MM",
+        "config": "PPAF on/off, PPCB on/off"
+      },
+      "authority": "SDK source at the pin (current behavior, not a documented contract)",
+      "cosmos_concept_refs": [],
+      "concept_ref_waiver": "Per-partition circuit breaker not covered by canonical concept docs.",
+      "interacts_with": [
+        "B-RETRY-002",
+        "B-RETRY-007"
+      ],
+      "tests": [
+        {
+          "test_id": "Microsoft.Azure.Cosmos.Tests::Microsoft.Azure.Cosmos.Tests.GlobalPartitionEndpointManagerUnitTests.TryMarkEndpointUnavailableForPartitionKeyRange_WithSingleMasterWriteAccount_WritesShouldNotAddOverrideWhenCircuitBreakerEnabled",
+          "file": "Microsoft.Azure.Cosmos/tests/Microsoft.Azure.Cosmos.Tests/PartitionKeyRangeFailoverTests/GlobalPartitionEndpointManagerUnitTests.cs",
+          "line": 130,
+          "end_line": 207,
+          "kind": "unit",
+          "categories": [],
+          "evidence_level": "E1",
+          "assertion_lines": [
+            176,
+            178,
+            183,
+            185,
+            195,
+            197,
+            202,
+            204
+          ],
+          "assertion_summary": "4 PPAF/PPCB DataRows: read override iff PPCB; SM create override iff PPAF.",
+          "ci_jobs": [
+            {
+              "job_id": "pr.unit",
+              "selection": "declared-filter-match",
+              "compiled": "yes",
+              "advisory": false,
+              "execution": "unknown",
+              "required": "unknown"
+            },
+            {
+              "job_id": "pr.unit.coverage",
+              "selection": "declared-filter-match",
+              "compiled": "yes",
+              "advisory": false,
+              "execution": "unknown",
+              "required": "unknown"
+            },
+            {
+              "job_id": "pr.preview.unit",
+              "selection": "declared-filter-match",
+              "compiled": "yes",
+              "advisory": false,
+              "execution": "unknown",
+              "required": "unknown"
+            }
+          ],
+          "data_driven": true,
+          "transport": "mock",
+          "covers_cells": [
+            "SM read PPCB",
+            "SM write PPAF/PPCB"
+          ],
+          "run_receipt": {
+            "command": "dotnet test Microsoft.Azure.Cosmos/tests/Microsoft.Azure.Cosmos.Tests/Microsoft.Azure.Cosmos.Tests.csproj -c Release -f net6.0 --filter FullyQualifiedName=Microsoft.Azure.Cosmos.Tests.GlobalPartitionEndpointManagerUnitTests.TryMarkEndpointUnavailableForPartitionKeyRange_WithSingleMasterWriteAccount_WritesShouldNotAddOverrideWhenCircuitBreakerEnabled",
+            "result": "passed (4 rows)",
+            "sdk_commit": "417ca338e09e7174c3f4d1a701ff2932d65aa844",
+            "dotnet_sdk": "dotnet SDK 9.0.304; net6.0 test assembly run with DOTNET_ROLL_FORWARD=Major on Microsoft.NETCore.App 9.0.8 (darwin); CI runs net6.0 on hosted Windows",
+            "date": "2026-12-02"
+          }
+        },
+        {
+          "test_id": "Microsoft.Azure.Cosmos.Tests::Microsoft.Azure.Cosmos.Tests.GlobalPartitionEndpointManagerUnitTests.TryMarkEndpointUnavailableForPartitionKeyRange_WithMultiMasterWriteAccount_WritesShouldAddOverrideWhenCircuitBreakerEnabled",
+          "file": "Microsoft.Azure.Cosmos/tests/Microsoft.Azure.Cosmos.Tests/PartitionKeyRangeFailoverTests/GlobalPartitionEndpointManagerUnitTests.cs",
+          "line": 209,
+          "end_line": 264,
+          "kind": "unit",
+          "categories": [],
+          "evidence_level": "E1",
+          "assertion_lines": [
+            252,
+            254,
+            259,
+            261
+          ],
+          "assertion_summary": "MM create gets an override when PPCB enabled.",
+          "ci_jobs": [
+            {
+              "job_id": "pr.unit",
+              "selection": "declared-filter-match",
+              "compiled": "yes",
+              "advisory": false,
+              "execution": "unknown",
+              "required": "unknown"
+            },
+            {
+              "job_id": "pr.unit.coverage",
+              "selection": "declared-filter-match",
+              "compiled": "yes",
+              "advisory": false,
+              "execution": "unknown",
+              "required": "unknown"
+            },
+            {
+              "job_id": "pr.preview.unit",
+              "selection": "declared-filter-match",
+              "compiled": "yes",
+              "advisory": false,
+              "execution": "unknown",
+              "required": "unknown"
+            }
+          ],
+          "data_driven": true,
+          "transport": "mock",
+          "covers_cells": [
+            "MM write PPCB"
+          ],
+          "run_receipt": {
+            "command": "dotnet test Microsoft.Azure.Cosmos/tests/Microsoft.Azure.Cosmos.Tests/Microsoft.Azure.Cosmos.Tests.csproj -c Release -f net6.0 --filter FullyQualifiedName=Microsoft.Azure.Cosmos.Tests.GlobalPartitionEndpointManagerUnitTests.TryMarkEndpointUnavailableForPartitionKeyRange_WithMultiMasterWriteAccount_WritesShouldAddOverrideWhenCircuitBreakerEnabled",
+            "result": "passed (2 rows)",
+            "sdk_commit": "417ca338e09e7174c3f4d1a701ff2932d65aa844",
+            "dotnet_sdk": "dotnet SDK 9.0.304; net6.0 test assembly run with DOTNET_ROLL_FORWARD=Major on Microsoft.NETCore.App 9.0.8 (darwin); CI runs net6.0 on hosted Windows",
+            "date": "2026-12-02"
+          }
+        },
+        {
+          "test_id": "Microsoft.Azure.Cosmos.Tests::Microsoft.Azure.Cosmos.Tests.GlobalPartitionEndpointManagerUnitTests.InitializeAndStartCircuitBreakerFailbackBackgroundRefresh_WithCircuitBreakerEnabled_ShouldValidateUnhealthyEndpoints",
+          "file": "Microsoft.Azure.Cosmos/tests/Microsoft.Azure.Cosmos.Tests/PartitionKeyRangeFailoverTests/GlobalPartitionEndpointManagerUnitTests.cs",
+          "line": 321,
+          "end_line": 382,
+          "kind": "unit",
+          "categories": [],
+          "evidence_level": "E1",
+          "assertion_lines": [
+            368,
+            369,
+            370,
+            375
+          ],
+          "assertion_summary": "After 11 consecutive create failures (MM-capable mock) asserts mark + override to localhost:1, then after failback asserts the override is gone.",
+          "ci_jobs": [
+            {
+              "job_id": "pr.unit",
+              "selection": "declared-filter-match",
+              "compiled": "yes",
+              "advisory": false,
+              "execution": "unknown",
+              "required": "unknown"
+            },
+            {
+              "job_id": "pr.unit.coverage",
+              "selection": "declared-filter-match",
+              "compiled": "yes",
+              "advisory": false,
+              "execution": "unknown",
+              "required": "unknown"
+            },
+            {
+              "job_id": "pr.preview.unit",
+              "selection": "declared-filter-match",
+              "compiled": "yes",
+              "advisory": false,
+              "execution": "unknown",
+              "required": "unknown"
+            }
+          ],
+          "transport": "mock",
+          "covers_cells": [
+            "failback"
+          ],
+          "run_receipt": {
+            "command": "dotnet test Microsoft.Azure.Cosmos/tests/Microsoft.Azure.Cosmos.Tests/Microsoft.Azure.Cosmos.Tests.csproj -c Release -f net6.0 --filter FullyQualifiedName=Microsoft.Azure.Cosmos.Tests.GlobalPartitionEndpointManagerUnitTests.InitializeAndStartCircuitBreakerFailbackBackgroundRefresh_WithCircuitBreakerEnabled_ShouldValidateUnhealthyEndpoints",
+            "result": "passed (1 row)",
+            "sdk_commit": "417ca338e09e7174c3f4d1a701ff2932d65aa844",
+            "dotnet_sdk": "dotnet SDK 9.0.304; net6.0 test assembly run with DOTNET_ROLL_FORWARD=Major on Microsoft.NETCore.App 9.0.8 (darwin); CI runs net6.0 on hosted Windows",
+            "date": "2026-12-02"
+          }
+        },
+        {
+          "test_id": "Microsoft.Azure.Cosmos.EmulatorTests::Microsoft.Azure.Cosmos.SDK.EmulatorTests.CosmosItemIntegrationTests.CreateItemAsync_WithCircuitBreakerEnabledAndSingleMasterAccountAndServiceUnavailableReceived_ShouldNotApplyPartitionLevelOverride",
+          "file": "Microsoft.Azure.Cosmos/tests/Microsoft.Azure.Cosmos.EmulatorTests/CosmosItemIntegrationTests.cs",
+          "line": 1105,
+          "end_line": 1181,
+          "kind": "emulator",
+          "categories": [
+            "MultiRegion"
+          ],
+          "evidence_level": "V2",
+          "assertion_lines": [
+            1160,
+            1167,
+            1168
+          ],
+          "assertion_summary": "Emulator SM account with injected 503: asserts create fails and only region1 contacted. Job pr.emulator.multiregion.",
+          "ci_jobs": [
+            {
+              "job_id": "pr.emulator.multiregion",
+              "selection": "declared-filter-match",
+              "compiled": "yes",
+              "advisory": false,
+              "execution": "unknown",
+              "required": "unknown"
+            }
+          ],
+          "transport": "direct",
+          "covers_cells": [
+            "SM write 503 no override"
+          ]
+        }
+      ],
+      "gaps": [
+        {
+          "gap_id": "GAP-AVAIL-003-a",
+          "severity": "medium",
+          "summary": "Read threshold (10) boundary not asserted in unit tests; IncrementRequestFailureCounter..._WithSingleMasterWriteAccount test actually mocks multi-write support (name mismatch). Thin-client CB emulator tests have no PR job.",
+          "suggested_test": "Unit: 10 vs 11 consecutive read failures assert CanCircuitBreakerTriggerPartitionFailOver false/true."
+        }
+      ],
+      "peer_sdk_refs": []
+    }
+  ]
+}

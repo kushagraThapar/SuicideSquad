@@ -1,0 +1,125 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://github.com/kushagraThapar/SuicideSquad/docs/dotnet/traceability/schema/gap-classification.schema.json",
+  "title": ".NET traceability gap classification",
+  "description": "One entry per gap recorded in behaviors/*.json. Records existing tests found at the pin, the kind of test that can close the gap, a proposed test, and ranking and routing. validate.py checks cross-file consistency; this schema documents the shape.",
+  "type": "object",
+  "required": ["schema_version", "kind", "sdk_commit", "closure_classes", "gaps"],
+  "properties": {
+    "schema_version": {"const": "0.1.0"},
+    "kind": {"const": "dotnet-traceability-gap-classification"},
+    "sdk_commit": {"type": "string", "pattern": "^[0-9a-f]{40}$"},
+    "closure_classes": {"type": "object", "description": "Meaning of each closure_class value, including the coordinator letter (a)-(d)."},
+    "routing": {"type": "object", "description": "Where (a) gaps were routed and what the receiving session must do."},
+    "emulator_limitations": {
+      "type": "array",
+      "description": "Known limitations of the pinned in-memory emulator host that block or distort in-memory tests. Gaps reference them by id.",
+      "items": {
+        "type": "object",
+        "required": ["id", "host_commit", "kind", "description", "impact", "unblock", "source"],
+        "properties": {
+          "id": {"type": "string", "pattern": "^EMU-[A-Z0-9-]+$"},
+          "host_commit": {"type": "string"},
+          "kind": {"enum": ["missing-capability", "fidelity"]},
+          "description": {"type": "string"},
+          "impact": {"type": "string"},
+          "unblock": {"type": "string"},
+          "workaround": {"type": "string"},
+          "source": {"type": "string"},
+          "fixed_on_branch": {
+            "type": "object",
+            "description": "A host fix on an unmerged branch. Records the fix only; gaps close only on passing .NET test evidence.",
+            "required": ["repository", "branch", "commit", "merged"],
+            "properties": {
+              "repository": {"type": "string"},
+              "branch": {"type": "string"},
+              "commit": {"type": "string"},
+              "merged": {"type": "boolean"},
+              "note": {"type": "string"}
+            }
+          }
+        }
+      }
+    },
+    "gaps": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "required": ["gap_id", "behavior_id", "original_severity", "status", "existing_tests", "closure_class",
+                     "class_rationale", "behavior_to_assert", "risk_score", "concept_refs"],
+        "properties": {
+          "gap_id": {"type": "string"},
+          "behavior_id": {"type": "string"},
+          "original_severity": {"enum": ["high", "medium", "low"]},
+          "status": {
+            "enum": ["closed", "closed-on-branch", "partially-covered", "open"],
+            "description": "State at the pinned SDK commit. closed: an existing test at the pin asserts the behavior at V2. closed-on-branch: still open at the pin, but tests on an unmerged SDK branch fully assert it (branch_evidence.coverage full); the gap stays recorded in behaviors/*.json until the branch merges and the map is re-pinned. partially-covered: best existing evidence at the pin is V1 or I1. open: no evidence at the pin."
+          },
+          "existing_tests": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "required": ["test_id", "file", "line", "evidence_level", "assertion_summary"],
+              "properties": {
+                "test_id": {"type": "string"},
+                "file": {"type": "string"},
+                "line": {"type": "integer"},
+                "end_line": {"type": "integer"},
+                "kind": {"type": "string"},
+                "categories": {"type": "array", "items": {"type": "string"}},
+                "evidence_level": {"enum": ["I1", "V1", "V2"]},
+                "assertion_lines": {"type": "array", "items": {"type": "integer"}},
+                "assertion_summary": {"type": "string"}
+              }
+            }
+          },
+          "closure_class": {
+            "enum": ["inmemory", "unit", "real-emulator-or-live", "product-decision", null],
+            "description": "null only when status is closed. For closed-on-branch it is the fallback class if the branch does not merge."
+          },
+          "class_rationale": {"type": "string"},
+          "required_host_capabilities": {"type": "array", "items": {"type": "string"}},
+          "blocked_by": {"type": ["string", "null"]},
+          "suspected_product_bug": {"type": "boolean"},
+          "behavior_to_assert": {"type": "string"},
+          "proposed_test": {
+            "type": ["object", "null"],
+            "properties": {
+              "project": {"type": "string"},
+              "class": {"type": "string"},
+              "method": {"type": "string"},
+              "setup": {"type": "string"},
+              "steps": {"type": "string"},
+              "asserts": {"type": "array", "items": {"type": "string"}},
+              "negative_control": {"type": "string"},
+              "ci_manifest_group": {"enum": ["Items", "Reads", null]}
+            }
+          },
+          "alternatives": {"type": "string"},
+          "risk_score": {"type": "integer", "minimum": 1, "maximum": 10},
+          "rank_in_class": {"type": ["integer", "null"], "description": "1 = highest risk within inmemory or unit among gaps that still need work; null for other classes and for closed-on-branch."},
+          "emulator_limitations": {"type": "array", "items": {"type": "string"}, "description": "Ids from top-level emulator_limitations that prevent closing this gap in the in-memory emulator."},
+          "branch_evidence": {
+            "type": ["object", "null"],
+            "description": "Tests on an unmerged SDK branch. Never counts as coverage at the pin.",
+            "required": ["repository", "branch", "commit", "merged", "coverage", "run_evidence", "reported_by", "tests"],
+            "properties": {
+              "repository": {"type": "string"},
+              "branch": {"type": "string"},
+              "commit": {"type": "string", "pattern": "^[0-9a-f]{40}$"},
+              "merged": {"type": "boolean"},
+              "coverage": {"enum": ["full", "partial", "corroborating"]},
+              "run_evidence": {"type": "string", "description": "E1 when only local runs are reported; E2 needs a CI run receipt."},
+              "reported_by": {"type": "string"},
+              "remaining": {"type": "string", "description": "Required when coverage is partial."},
+              "tests": {"type": "array", "description": "Same shape as existing_tests; file and lines are at branch_evidence.commit.", "items": {"type": "object", "required": ["test_id", "file", "line", "evidence_level", "assertion_summary"], "properties": {"test_id": {"type": "string"}, "file": {"type": "string"}, "line": {"type": "integer"}, "end_line": {"type": "integer"}, "kind": {"type": "string"}, "categories": {"type": "array", "items": {"type": "string"}}, "evidence_level": {"enum": ["I1", "V1", "V2"]}, "assertion_lines": {"type": "array", "items": {"type": "integer"}}, "assertion_summary": {"type": "string"}}}}
+            }
+          },
+          "routed_to": {"type": ["string", "null"]},
+          "concept_refs": {"type": "array", "items": {"type": "string"}},
+          "notes": {"type": "string"}
+        }
+      }
+    }
+  }
+}

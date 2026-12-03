@@ -426,6 +426,12 @@ The shared F-IDs preserve navigation to the handoff's Java-derived scope,
 not Java API/default/retry semantics. Each .NET witness is independently
 identified at the selected pin.
 
+The [.NET behavior-to-test traceability map](traceability/README.md) (first
+slice) adds machine-readable path → component → behavior → test → declared CI
+job links. It records assertion-level evidence for F-02, F-09, F-10–F-12 and
+F-22–F-23. Other lanes are mapped at the path level only. The rows below remain
+the navigation inventory; candidates are not promoted by that map.
+
 | Lane | Scope retained | .NET witness and evidence depth | Remaining contract / assertion / applicability gap |
 |---|---|---|---|
 | F-01 | Client construction, initialization, concurrency, ownership, dispose/shutdown | S/P [E-08](design-baseline.md#e-08), S clone/policy [E-03](design-baseline.md#e-03) | Failed/lazy construction, shared/external resource ownership, post-dispose calls, concurrent shutdown and every async path |

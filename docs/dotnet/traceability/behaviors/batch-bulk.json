@@ -1,0 +1,2949 @@
+{
+  "schema_version": "0.1.0",
+  "kind": "dotnet-traceability-behaviors",
+  "sdk_commit": "417ca338e09e7174c3f4d1a701ff2932d65aa844",
+  "lane": "batch-bulk",
+  "title": "Transactional batch, bulk and patch",
+  "scope": "Transactional batch request serialization, headers, response parsing, atomic rollback/424, client validation vs server limits and throttling (F-19); bulk gating/option validation, per-range batching and dispatch, per-item 429 and split/410 retry, AIMD congestion control, failure isolation/cancellation/dispose (F-20); patch validation/serialization, conditional patch and patch in batch/bulk (F-21). Evidence graded from test bodies read at the pin.",
+  "not_covered": [
+    "Distributed (cross-partition) transactions (DistributedTransaction*)",
+    "Batch/bulk diagnostics trace baselines (EndToEndTraceWriterBaselineTests) and client telemetry (ClientTelemetryReleaseTests, not in PR CI)",
+    "Thin-client batch/bulk paths (CosmosItemThinClientTests, pr.thinclient) beyond noting support in ThinClientStoreModel",
+    "Encryption-wrapped batch/patch (Microsoft.Azure.Cosmos.Encryption*)",
+    "Bulk with binary encoding and stream-vs-typed response mapping details",
+    "Peer SDK parity (peer_sdk_refs not researched)"
+  ],
+  "behaviors": [
+    {
+      "behavior_id": "B-BATCH-001",
+      "title": "Transactional batch is sent as one HybridRow-encoded Batch request with atomic/ordered headers",
+      "lane_ids": [
+        "F-19"
+      ],
+      "component_ids": [
+        "core.batch-bulk"
+      ],
+      "source_refs": [
+        "Microsoft.Azure.Cosmos/src/Batch/BatchExecutor.cs:42-113",
+        "Microsoft.Azure.Cosmos/src/Batch/ServerBatchRequest.cs:73-172",
+        "Microsoft.Azure.Cosmos/src/Batch/SinglePartitionKeyServerBatchRequest.cs:20-28",
+        "Microsoft.Azure.Cosmos/src/Handler/RequestInvokerHandler.cs:411-459",
+        "Microsoft.Azure.Cosmos/src/GatewayStoreClient.cs:79"
+      ],
+      "statement": "ExecuteAsync on a TransactionalBatch serializes all operations (type, id, PK, IfMatch/IfNoneMatch, resource body or PatchSpec) into a single HybridRow body and sends OperationType.Batch to the container with x-ms-cosmos-is-batch-request, x-ms-cosmos-batch-atomic and x-ms-cosmos-batch-ordered set to True, without x-ms-cosmos-batch-continue-on-error; the gateway HTTP method is POST and Batch is treated as a feed request.",
+      "cells": {
+        "api": "TransactionalBatch.ExecuteAsync",
+        "encoding": "HybridRow",
+        "transport": "gateway and direct",
+        "scope": "single logical partition"
+      },
+      "authority": "SDK source at the pin (current behavior, not a documented contract). Header and body format must match what the backend accepts; no public spec of the HybridRow batch schema.",
+      "cosmos_concept_refs": [
+        "cosmosdb-design-docs:src/content/docs/04-partitioning.mdx#points-and-routing-intervals"
+      ],
+      "interacts_with": [
+        "B-019",
+        "B-BATCH-002",
+        "B-BATCH-012"
+      ],
+      "tests": [
+        {
+          "test_id": "Microsoft.Azure.Cosmos.Tests::Microsoft.Azure.Cosmos.Tests.BatchSchemaTests.BatchRequestSerializationAsync",
+          "file": "Microsoft.Azure.Cosmos/tests/Microsoft.Azure.Cosmos.Tests/Batch/BatchSchemaTests.cs",
+          "line": 24,
+          "end_line": 71,
+          "kind": "unit",
+          "categories": [],
+          "evidence_level": "V2",
+          "assertion_lines": [
+            59,
+            66,
+            68,
+            69
+          ],
+          "assertion_summary": "Round-trips two operations (one with IfMatch) through SinglePartitionKeyServerBatchRequest HybridRow body and reader; asserts the body is non-empty and every parsed operation equals the original incl. request options. Does not check wire headers.",
+          "ci_jobs": [
+            {
+              "job_id": "pr.unit",
+              "selection": "declared-filter-match",
+              "compiled": "yes",
+              "advisory": false,
+              "execution": "unknown",
+              "required": "unknown"
+            },
+            {
+              "job_id": "pr.unit.coverage",
+              "selection": "declared-filter-match",
+              "compiled": "yes",
+              "advisory": false,
+              "execution": "unknown",
+              "required": "unknown"
+            },
+            {
+              "job_id": "pr.preview.unit",
+              "selection": "declared-filter-match",
+              "compiled": "yes",
+              "advisory": false,
+              "execution": "unknown",
+              "required": "unknown"
+            }
+          ],
+          "transport": "none",
+          "covers_cells": [
+            "encoding=HybridRow",
+            "operation fields"
+          ]
+        },
+        {
+          "test_id": "Microsoft.Azure.Cosmos.Tests::Microsoft.Azure.Cosmos.Tests.BatchUnitTests.BatchCrudRequestAsync",
+          "file": "Microsoft.Azure.Cosmos/tests/Microsoft.Azure.Cosmos.Tests/Batch/BatchUnitTests.cs",
+          "line": 117,
+          "end_line": 300,
+          "kind": "unit",
+          "categories": [],
+          "evidence_level": "V2",
+          "assertion_lines": [
+            203,
+            204,
+            205,
+            206,
+            208,
+            218,
+            220,
+            224,
+            241,
+            248,
+            254,
+            260
+          ],
+          "assertion_summary": "Mock handler captures the outgoing request for a 16-operation CRUD batch (data-driven: binary encoding on/off). Asserts PK header, IsBatchAtomic=True, IsBatchOrdered=True, no ContinueOnError header, 16 parsed operations and each operation's type/id/body. Does not observe HTTP method on a real gateway.",
+          "ci_jobs": [
+            {
+              "job_id": "pr.unit",
+              "selection": "declared-filter-match",
+              "compiled": "yes",
+              "advisory": false,
+              "execution": "unknown",
+              "required": "unknown"
+            },
+            {
+              "job_id": "pr.unit.coverage",
+              "selection": "declared-filter-match",
+              "compiled": "yes",
+              "advisory": false,
+              "execution": "unknown",
+              "required": "unknown"
+            },
+            {
+              "job_id": "pr.preview.unit",
+              "selection": "declared-filter-match",
+              "compiled": "yes",
+              "advisory": false,
+              "execution": "unknown",
+              "required": "unknown"
+            }
+          ],
+          "data_driven": true,
+          "transport": "mock",
+          "covers_cells": [
+            "headers atomic/ordered",
+            "operation types create/read/replace/upsert/delete",
+            "stream bodies"
+          ]
+        },
+        {
+          "test_id": "Microsoft.Azure.Cosmos.Tests::Microsoft.Azure.Cosmos.Tests.BatchUnitTests.BatchIsFeedRequest",
+          "file": "Microsoft.Azure.Cosmos/tests/Microsoft.Azure.Cosmos.Tests/Batch/BatchUnitTests.cs",
+          "line": 392,
+          "end_line": 396,
+          "kind": "unit",
+          "categories": [],
+          "evidence_level": "V2",
+          "assertion_lines": [
+            395
+          ],
+          "assertion_summary": "Asserts GatewayStoreClient.IsFeedRequest(OperationType.Batch) is true. Does not check the HTTP verb.",
+          "ci_jobs": [
+            {
+              "job_id": "pr.unit",
+              "selection": "declared-filter-match",
+              "compiled": "yes",
+              "advisory": false,
+              "execution": "unknown",
+              "required": "unknown"
+            },
+            {
+              "job_id": "pr.unit.coverage",
+              "selection": "declared-filter-match",
+              "compiled": "yes",
+              "advisory": false,
+              "execution": "unknown",
+              "required": "unknown"
+            },
+            {
+              "job_id": "pr.preview.unit",
+              "selection": "declared-filter-match",
+              "compiled": "yes",
+              "advisory": false,
+              "execution": "unknown",
+              "required": "unknown"
+            }
+          ],
+          "transport": "none",
+          "covers_cells": [
+            "gateway feed-request classification"
+          ]
+        }
+      ],
+      "gaps": [
+        {
+          "gap_id": "G-BATCH-001-1",
+          "severity": "low",
+          "summary": "No test asserts RequestInvokerHandler.GetHttpMethod maps OperationType.Batch to POST (and Patch to PATCH with the JsonPatch content type); a regression would only surface against a real gateway.",
+          "suggested_test": "Unit: RequestInvokerHandler test sending a Batch and a Patch request through a capturing handler, asserting HttpMethod.Post / 'PATCH' and Content-Type application/json-patch+json."
+        }
+      ],
+      "peer_sdk_refs": []
+    },
+    {
+      "behavior_id": "B-BATCH-002",
+      "title": "Batch response parsing yields per-operation status, ETag, RU, session token and fails closed on malformed responses",
+      "lane_ids": [
+        "F-19"
+      ],
+      "component_ids": [
+        "core.batch-bulk"
+      ],
+      "source_refs": [
+        "Microsoft.Azure.Cosmos/src/Batch/TransactionalBatchResponse.cs:206-404",
+        "Microsoft.Azure.Cosmos/src/Batch/TransactionalBatchOperationResult.cs"
+      ],
+      "statement": "TransactionalBatchResponse.FromResponseMessageAsync parses a HybridRow response into one TransactionalBatchOperationResult per request operation (status, substatus, ETag, request charge, retry-after, resource body), stamps each with the response session token, activity id and PK range id; a non-HybridRow body keeps the envelope status; a deserialization failure or a result count different from the operation count is converted into 500 InvalidServerResponse.",
+      "cells": {
+        "api": "TransactionalBatchResponse / operation results",
+        "status": "200, 207, 4xx envelope, malformed",
+        "encoding": "HybridRow and JSON error body"
+      },
+      "authority": "SDK source at the pin (current behavior, not a documented contract).",
+      "cosmos_concept_refs": [
+        "cosmosdb-design-docs:src/content/docs/17-status-codes-and-sdk-retries.mdx#410-identify-the-policy-layer"
+      ],
+      "interacts_with": [
+        "B-BATCH-001",
+        "B-019"
+      ],
+      "tests": [
+        {
+          "test_id": "Microsoft.Azure.Cosmos.Tests::Microsoft.Azure.Cosmos.Tests.BatchSchemaTests.BatchResponseDeserializationAsync",
+          "file": "Microsoft.Azure.Cosmos/tests/Microsoft.Azure.Cosmos.Tests/Batch/BatchSchemaTests.cs",
+          "line": 121,
+          "end_line": 178,
+          "kind": "unit",
+          "categories": [],
+          "evidence_level": "V2",
+          "assertion_lines": [
+            167,
+            168,
+            169,
+            170,
+            171,
+            172,
+            176,
+            177
+          ],
+          "assertion_summary": "Builds a HybridRow 207 response with two results; asserts envelope promoted to Conflict, count 2, per-operation session token and activity id, and per-operation status/ETag/RU/RetryAfter equality via comparer.",
+          "ci_jobs": [
+            {
+              "job_id": "pr.unit",
+              "selection": "declared-filter-match",
+              "compiled": "yes",
+              "advisory": false,
+              "execution": "unknown",
+              "required": "unknown"
+            },
+            {
+              "job_id": "pr.unit.coverage",
+              "selection": "declared-filter-match",
+              "compiled": "yes",
+              "advisory": false,
+              "execution": "unknown",
+              "required": "unknown"
+            },
+            {
+              "job_id": "pr.preview.unit",
+              "selection": "declared-filter-match",
+              "compiled": "yes",
+              "advisory": false,
+              "execution": "unknown",
+              "required": "unknown"
+            }
+          ],
+          "transport": "none",
+          "covers_cells": [
+            "status=207",
+            "per-op ETag/RU/session/activity"
+          ]
+        },
+        {
+          "test_id": "Microsoft.Azure.Cosmos.Tests::Microsoft.Azure.Cosmos.Tests.BatchUnitTests.BatchSingleServerResponseAsync",
+          "file": "Microsoft.Azure.Cosmos/tests/Microsoft.Azure.Cosmos.Tests/Batch/BatchUnitTests.cs",
+          "line": 302,
+          "end_line": 360,
+          "kind": "unit",
+          "categories": [],
+          "evidence_level": "V2",
+          "assertion_lines": [
+            347,
+            348,
+            349,
+            350,
+            351,
+            352,
+            353,
+            354,
+            355,
+            356,
+            357,
+            358,
+            359
+          ],
+          "assertion_summary": "Mock handler returns a HybridRow response; asserts per-operation status, substatus, ETag, resource and the aggregate RequestCharge. Mock transport.",
+          "ci_jobs": [
+            {
+              "job_id": "pr.unit",
+              "selection": "declared-filter-match",
+              "compiled": "yes",
+              "advisory": false,
+              "execution": "unknown",
+              "required": "unknown"
+            },
+            {
+              "job_id": "pr.unit.coverage",
+              "selection": "declared-filter-match",
+              "compiled": "yes",
+              "advisory": false,
+              "execution": "unknown",
+              "required": "unknown"
+            },
+            {
+              "job_id": "pr.preview.unit",
+              "selection": "declared-filter-match",
+              "compiled": "yes",
+              "advisory": false,
+              "execution": "unknown",
+              "required": "unknown"
+            }
+          ],
+          "transport": "mock",
+          "covers_cells": [
+            "status=200",
+            "per-op fields",
+            "request charge"
+          ]
+        },
+        {
+          "test_id": "Microsoft.Azure.Cosmos.Tests::Microsoft.Azure.Cosmos.Tests.BatchUnitTests.BatchJsonServerResponseAsync",
+          "file": "Microsoft.Azure.Cosmos/tests/Microsoft.Azure.Cosmos.Tests/Batch/BatchUnitTests.cs",
+          "line": 362,
+          "end_line": 387,
+          "kind": "unit",
+          "categories": [],
+          "evidence_level": "V1",
+          "assertion_lines": [
+            386
+          ],
+          "assertion_summary": "Mock returns 410 with a JSON (non-HybridRow) body; asserts only that the envelope status is Gone. Does not check operation results or diagnostics.",
+          "ci_jobs": [
+            {
+              "job_id": "pr.unit",
+              "selection": "declared-filter-match",
+              "compiled": "yes",
+              "advisory": false,
+              "execution": "unknown",
+              "required": "unknown"
+            },
+            {
+              "job_id": "pr.unit.coverage",
+              "selection": "declared-filter-match",
+              "compiled": "yes",
+              "advisory": false,
+              "execution": "unknown",
+              "required": "unknown"
+            },
+            {
+              "job_id": "pr.preview.unit",
+              "selection": "declared-filter-match",
+              "compiled": "yes",
+              "advisory": false,
+              "execution": "unknown",
+              "required": "unknown"
+            }
+          ],
+          "transport": "mock",
+          "covers_cells": [
+            "non-HybridRow error body"
+          ]
+        },
+        {
+          "test_id": "Microsoft.Azure.Cosmos.Tests::Microsoft.Azure.Cosmos.Tests.BatchOperationResultTests.ToResponseMessageHasPropertiesMapped",
+          "file": "Microsoft.Azure.Cosmos/tests/Microsoft.Azure.Cosmos.Tests/Batch/BatchOperationResultTests.cs",
+          "line": 68,
+          "end_line": 84,
+          "kind": "unit",
+          "categories": [],
+          "evidence_level": "V2",
+          "assertion_lines": [
+            75,
+            76,
+            77,
+            78,
+            79,
+            80,
+            81,
+            82,
+            83
+          ],
+          "assertion_summary": "Asserts an operation result maps status, substatus, ETag, RU, RetryAfter, session, activity id and content onto ResponseMessage.",
+          "ci_jobs": [
+            {
+              "job_id": "pr.unit",
+              "selection": "declared-filter-match",
+              "compiled": "yes",
+              "advisory": false,
+              "execution": "unknown",
+              "required": "unknown"
+            },
+            {
+              "job_id": "pr.unit.coverage",
+              "selection": "declared-filter-match",
+              "compiled": "yes",
+              "advisory": false,
+              "execution": "unknown",
+              "required": "unknown"
+            },
+            {
+              "job_id": "pr.preview.unit",
+              "selection": "declared-filter-match",
+              "compiled": "yes",
+              "advisory": false,
+              "execution": "unknown",
+              "required": "unknown"
+            }
+          ],
+          "transport": "none",
+          "covers_cells": [
+            "per-op ResponseMessage mapping"
+          ]
+        }
+      ],
+      "gaps": [
+        {
+          "gap_id": "G-BATCH-002-1",
+          "severity": "medium",
+          "summary": "The result-count-mismatch path (fewer/more HybridRow results than operations -> 500 InvalidServerResponse, TransactionalBatchResponse.cs:268-282) has no transactional-batch test; only DistributedTransaction tests reference InvalidServerResponse.",
+          "suggested_test": "Unit: mock handler returns a 200 HybridRow body with 1 result for a 2-operation batch; assert StatusCode 500, SubStatusCode InvalidServerResponse and Count == 2 with every operation 500."
+        },
+        {
+          "gap_id": "G-BATCH-002-2",
+          "severity": "medium",
+          "summary": "The corrupt-HybridRow path (deserialization failure -> 500, TransactionalBatchResponse.cs:241-252) is untested.",
+          "suggested_test": "Unit: mock handler returns 200 with HybridRow content-type and garbage bytes; assert 500 response and no exception escapes ExecuteAsync."
+        }
+      ],
+      "peer_sdk_refs": []
+    },
+    {
+      "behavior_id": "B-019",
+      "title": "Failed same-PK transactional batch does not persist earlier operations and reports dependent operations as 424",
+      "lane_ids": [
+        "F-19"
+      ],
+      "component_ids": [
+        "core.batch-bulk"
+      ],
+      "source_refs": [
+        "Microsoft.Azure.Cosmos/src/Batch/TransactionalBatchResponse.cs:325-404",
+        "Microsoft.Azure.Cosmos/src/Batch/BatchExecutor.cs:77-113"
+      ],
+      "statement": "When one operation in a transactional batch fails, the service rolls back all operations; the SDK surfaces the failing operation's status as the envelope status (promoting the first non-424 result and its error message from a 207), reports the other operations as 424 FailedDependency, and items created by earlier operations are not readable afterwards.",
+      "cells": {
+        "api": "TransactionalBatch.ExecuteAsync",
+        "status": "207/4xx envelope, 424 per op",
+        "transport": "direct (AAD live), emulator"
+      },
+      "authority": "Service contract for transactional batch atomicity (public docs: all-or-nothing within a logical partition) plus SDK source for status promotion at the pin.",
+      "cosmos_concept_refs": [
+        "cosmosdb-design-docs:src/content/docs/04-partitioning.mdx#points-and-routing-intervals"
+      ],
+      "interacts_with": [
+        "B-BATCH-001",
+        "B-BATCH-002"
+      ],
+      "pr11_row": "B-019 (feature-behavior-test-matrix.md line 284). Re-verified at the pin: AadTransactionalBatchRollsBackAsync still asserts envelope 404, op[0] 424, op[1] 404 and the follow-up read 404 (lines 495-501).",
+      "tests": [
+        {
+          "test_id": "Microsoft.Azure.Cosmos.EmulatorTests::Microsoft.Azure.Cosmos.SDK.EmulatorTests.CosmosAadLiveDataPlaneTests.AadTransactionalBatchRollsBackAsync",
+          "file": "Microsoft.Azure.Cosmos/tests/Microsoft.Azure.Cosmos.EmulatorTests/CosmosAadLiveDataPlaneTests.cs",
+          "line": 479,
+          "end_line": 507,
+          "kind": "emulator",
+          "categories": [
+            "MultiRegionAad"
+          ],
+          "evidence_level": "V2",
+          "assertion_lines": [
+            495,
+            496,
+            497,
+            499,
+            500,
+            501
+          ],
+          "assertion_summary": "Live AAD account: batch of create + read-missing; asserts envelope 404, op[0] 424, op[1] 404, and a follow-up read of the created id is 404 (not persisted).",
+          "ci_jobs": [
+            {
+              "job_id": "pr.aad",
+              "selection": "declared-filter-match",
+              "compiled": "yes",
+              "advisory": false,
+              "execution": "unknown",
+              "required": "unknown"
+            }
+          ],
+          "transport": "unknown",
+          "covers_cells": [
+            "rollback observed",
+            "424 dependent",
+            "envelope promotion"
+          ]
+        },
+        {
+          "test_id": "Microsoft.Azure.Cosmos.EmulatorTests::Microsoft.Azure.Cosmos.SDK.EmulatorTests.BatchSinglePartitionKeyTests.BatchServerResponseTooLargeAsync",
+          "file": "Microsoft.Azure.Cosmos/tests/Microsoft.Azure.Cosmos.EmulatorTests/Batch/BatchSinglePartitionKeyTests.cs",
+          "line": 597,
+          "end_line": 622,
+          "kind": "emulator",
+          "categories": [
+            "Batch"
+          ],
+          "evidence_level": "V2",
+          "assertion_lines": [
+            620,
+            621
+          ],
+          "assertion_summary": "Emulator: batch whose response would exceed the limit; asserts op[0] 424 and last op 413. Does not check persistence.",
+          "ci_jobs": [
+            {
+              "job_id": "pr.emulator.1",
+              "selection": "declared-filter-match",
+              "compiled": "yes",
+              "advisory": false,
+              "execution": "unknown",
+              "required": "unknown"
+            }
+          ],
+          "transport": "unknown",
+          "covers_cells": [
+            "424 dependent",
+            "413 response too large"
+          ]
+        },
+        {
+          "test_id": "Microsoft.Azure.Cosmos.Tests::Microsoft.Azure.Cosmos.Tests.BatchSchemaTests.BatchResponseDeserializationPromotesErrorMessageAsync",
+          "file": "Microsoft.Azure.Cosmos/tests/Microsoft.Azure.Cosmos.Tests/Batch/BatchSchemaTests.cs",
+          "line": 180,
+          "end_line": 230,
+          "kind": "unit",
+          "categories": [],
+          "evidence_level": "V2",
+          "assertion_lines": [
+            227,
+            228,
+            229
+          ],
+          "assertion_summary": "207 response with 424 and Conflict results; asserts envelope status is Conflict (first non-424) and its ErrorMessage is promoted.",
+          "ci_jobs": [
+            {
+              "job_id": "pr.unit",
+              "selection": "declared-filter-match",
+              "compiled": "yes",
+              "advisory": false,
+              "execution": "unknown",
+              "required": "unknown"
+            },
+            {
+              "job_id": "pr.unit.coverage",
+              "selection": "declared-filter-match",
+              "compiled": "yes",
+              "advisory": false,
+              "execution": "unknown",
+              "required": "unknown"
+            },
+            {
+              "job_id": "pr.preview.unit",
+              "selection": "declared-filter-match",
+              "compiled": "yes",
+              "advisory": false,
+              "execution": "unknown",
+              "required": "unknown"
+            }
+          ],
+          "transport": "none",
+          "covers_cells": [
+            "207 promotion"
+          ]
+        },
+        {
+          "test_id": "Microsoft.Azure.Cosmos.EmulatorTests::Microsoft.Azure.Cosmos.SDK.EmulatorTests.BatchSinglePartitionKeyTests.BatchWithCreateConflictAsync",
+          "file": "Microsoft.Azure.Cosmos/tests/Microsoft.Azure.Cosmos.EmulatorTests/Batch/BatchSinglePartitionKeyTests.cs",
+          "line": 884,
+          "end_line": 890,
+          "kind": "emulator",
+          "categories": [
+            "Batch"
+          ],
+          "evidence_level": "V1",
+          "assertion_lines": [
+            889
+          ],
+          "assertion_summary": "Delegates to helpers RunBatchWithCreateConflictAsync/RunWithErrorAsync (BatchSinglePartitionKeyTests.cs:1009-1011 assert op 424/409/424) outside the test span; helper also verifies items not persisted.",
+          "ci_jobs": [
+            {
+              "job_id": "pr.emulator.1",
+              "selection": "declared-filter-match",
+              "compiled": "yes",
+              "advisory": false,
+              "execution": "unknown",
+              "required": "unknown"
+            }
+          ],
+          "transport": "unknown",
+          "covers_cells": [
+            "424 dependent",
+            "conflict"
+          ]
+        }
+      ],
+      "gaps": [
+        {
+          "gap_id": "G-BATCH-019-1",
+          "severity": "low",
+          "summary": "Rollback is only witnessed on the real emulator and the live AAD job; no in-memory or gateway-mode witness, because the in-memory emulator only accepts JSON batch bodies (EMU-BATCH-JSON-ONLY).",
+          "suggested_test": "In-memory once the emulator accepts HybridRow: create+conflict batch, assert 409 envelope, op[0] 424, and created id read 404."
+        }
+      ],
+      "peer_sdk_refs": []
+    },
+    {
+      "behavior_id": "B-BATCH-003",
+      "title": "Transactional batch client-side validation, with operation-count and size limits enforced only by the server",
+      "lane_ids": [
+        "F-19"
+      ],
+      "component_ids": [
+        "core.batch-bulk"
+      ],
+      "source_refs": [
+        "Microsoft.Azure.Cosmos/src/Batch/BatchExecUtils.cs:76-136",
+        "Microsoft.Azure.Cosmos/src/Batch/SinglePartitionKeyServerBatchRequest.cs:20-28"
+      ],
+      "statement": "Before sending, the SDK rejects a batch with no operations, batch-level IfMatch/IfNoneMatch request options, and operations whose PK/EPK options are inconsistent, throwing ArgumentException. It does not enforce the 100-operation or 2 MB limits client-side (limits are int.MaxValue); the server returns 400 for >100 operations and 413 for an oversized request.",
+      "cells": {
+        "api": "TransactionalBatch.ExecuteAsync",
+        "status": "ArgumentException (client), 400/413 (server)"
+      },
+      "authority": "SDK source at the pin (current behavior, not a documented contract). The 100-op / 2 MB limits are service limits (public docs).",
+      "cosmos_concept_refs": [
+        "cosmosdb-design-docs:src/content/docs/11-request-units-throttling.mdx#match-the-mitigation-to-the-constraint"
+      ],
+      "interacts_with": [
+        "B-BATCH-001"
+      ],
+      "tests": [
+        {
+          "test_id": "Microsoft.Azure.Cosmos.Tests::Microsoft.Azure.Cosmos.Tests.BatchUnitTests.BatchInvalidOptionsAsync",
+          "file": "Microsoft.Azure.Cosmos/tests/Microsoft.Azure.Cosmos.Tests/Batch/BatchUnitTests.cs",
+          "line": 29,
+          "end_line": 58,
+          "kind": "unit",
+          "categories": [],
+          "evidence_level": "V1",
+          "assertion_lines": [
+            52
+          ],
+          "assertion_summary": "Calls helper VerifyExceptionThrownOnExecuteAsync for batch-level IfMatch/IfNoneMatch; the ArgumentException assertion lives in the helper outside the span.",
+          "ci_jobs": [
+            {
+              "job_id": "pr.unit",
+              "selection": "declared-filter-match",
+              "compiled": "yes",
+              "advisory": false,
+              "execution": "unknown",
+              "required": "unknown"
+            },
+            {
+              "job_id": "pr.unit.coverage",
+              "selection": "declared-filter-match",
+              "compiled": "yes",
+              "advisory": false,
+              "execution": "unknown",
+              "required": "unknown"
+            },
+            {
+              "job_id": "pr.preview.unit",
+              "selection": "declared-filter-match",
+              "compiled": "yes",
+              "advisory": false,
+              "execution": "unknown",
+              "required": "unknown"
+            }
+          ],
+          "transport": "mock",
+          "covers_cells": [
+            "batch-level ETag rejected"
+          ]
+        },
+        {
+          "test_id": "Microsoft.Azure.Cosmos.Tests::Microsoft.Azure.Cosmos.Tests.BatchUnitTests.BatchInvalidItemOptionsAsync",
+          "file": "Microsoft.Azure.Cosmos/tests/Microsoft.Azure.Cosmos.Tests/Batch/BatchUnitTests.cs",
+          "line": 60,
+          "end_line": 103,
+          "kind": "unit",
+          "categories": [],
+          "evidence_level": "V1",
+          "assertion_lines": [
+            99
+          ],
+          "assertion_summary": "Same helper for item-level invalid options (EPK/PK pairing); asserts in the helper.",
+          "ci_jobs": [
+            {
+              "job_id": "pr.unit",
+              "selection": "declared-filter-match",
+              "compiled": "yes",
+              "advisory": false,
+              "execution": "unknown",
+              "required": "unknown"
+            },
+            {
+              "job_id": "pr.unit.coverage",
+              "selection": "declared-filter-match",
+              "compiled": "yes",
+              "advisory": false,
+              "execution": "unknown",
+              "required": "unknown"
+            },
+            {
+              "job_id": "pr.preview.unit",
+              "selection": "declared-filter-match",
+              "compiled": "yes",
+              "advisory": false,
+              "execution": "unknown",
+              "required": "unknown"
+            }
+          ],
+          "transport": "mock",
+          "covers_cells": [
+            "PK/EPK validation"
+          ]
+        },
+        {
+          "test_id": "Microsoft.Azure.Cosmos.Tests::Microsoft.Azure.Cosmos.Tests.BatchUnitTests.BatchNoOperationsAsync",
+          "file": "Microsoft.Azure.Cosmos/tests/Microsoft.Azure.Cosmos.Tests/Batch/BatchUnitTests.cs",
+          "line": 105,
+          "end_line": 115,
+          "kind": "unit",
+          "categories": [],
+          "evidence_level": "V1",
+          "assertion_lines": [
+            111
+          ],
+          "assertion_summary": "Same helper for an empty batch; asserts in the helper.",
+          "ci_jobs": [
+            {
+              "job_id": "pr.unit",
+              "selection": "declared-filter-match",
+              "compiled": "yes",
+              "advisory": false,
+              "execution": "unknown",
+              "required": "unknown"
+            },
+            {
+              "job_id": "pr.unit.coverage",
+              "selection": "declared-filter-match",
+              "compiled": "yes",
+              "advisory": false,
+              "execution": "unknown",
+              "required": "unknown"
+            },
+            {
+              "job_id": "pr.preview.unit",
+              "selection": "declared-filter-match",
+              "compiled": "yes",
+              "advisory": false,
+              "execution": "unknown",
+              "required": "unknown"
+            }
+          ],
+          "transport": "mock",
+          "covers_cells": [
+            "empty batch"
+          ]
+        },
+        {
+          "test_id": "Microsoft.Azure.Cosmos.EmulatorTests::Microsoft.Azure.Cosmos.SDK.EmulatorTests.BatchSinglePartitionKeyTests.BatchWithTooManyOperationsAsync",
+          "file": "Microsoft.Azure.Cosmos/tests/Microsoft.Azure.Cosmos.EmulatorTests/Batch/BatchSinglePartitionKeyTests.cs",
+          "line": 580,
+          "end_line": 595,
+          "kind": "emulator",
+          "categories": [
+            "Batch"
+          ],
+          "evidence_level": "V2",
+          "assertion_lines": [
+            594
+          ],
+          "assertion_summary": "Emulator: 101 operations; asserts BadRequest from the server (proves the limit is server-side).",
+          "ci_jobs": [
+            {
+              "job_id": "pr.emulator.1",
+              "selection": "declared-filter-match",
+              "compiled": "yes",
+              "advisory": false,
+              "execution": "unknown",
+              "required": "unknown"
+            }
+          ],
+          "transport": "unknown",
+          "covers_cells": [
+            "101 ops -> 400"
+          ]
+        },
+        {
+          "test_id": "Microsoft.Azure.Cosmos.EmulatorTests::Microsoft.Azure.Cosmos.SDK.EmulatorTests.BatchSinglePartitionKeyTests.BatchLargerThanServerRequestAsync",
+          "file": "Microsoft.Azure.Cosmos/tests/Microsoft.Azure.Cosmos.EmulatorTests/Batch/BatchSinglePartitionKeyTests.cs",
+          "line": 558,
+          "end_line": 578,
+          "kind": "emulator",
+          "categories": [
+            "Batch"
+          ],
+          "evidence_level": "V2",
+          "assertion_lines": [
+            577
+          ],
+          "assertion_summary": "Emulator: request body over the server limit; asserts 413 RequestEntityTooLarge.",
+          "ci_jobs": [
+            {
+              "job_id": "pr.emulator.1",
+              "selection": "declared-filter-match",
+              "compiled": "yes",
+              "advisory": false,
+              "execution": "unknown",
+              "required": "unknown"
+            }
+          ],
+          "transport": "unknown",
+          "covers_cells": [
+            "oversized -> 413"
+          ]
+        }
+      ],
+      "gaps": [
+        {
+          "gap_id": "G-BATCH-003-1",
+          "severity": "low",
+          "summary": "Product decision: no client-side 100-op/2 MB pre-validation for transactional batch (limits are int.MaxValue), so over-limit batches cost a round trip; no test pins either choice at unit level.",
+          "suggested_test": "Unit: mock handler counts calls; a 101-operation batch reaches the handler exactly once (documents the current contract) - or, if pre-validation is added, asserts ArgumentException with zero calls."
+        }
+      ],
+      "peer_sdk_refs": []
+    },
+    {
+      "behavior_id": "B-BATCH-004",
+      "title": "Throttled (429) transactional batch copies retry-after to every operation and is retried by the throttling policy",
+      "lane_ids": [
+        "F-19"
+      ],
+      "component_ids": [
+        "core.batch-bulk"
+      ],
+      "source_refs": [
+        "Microsoft.Azure.Cosmos/src/Batch/TransactionalBatchResponse.cs:284-297",
+        "Microsoft.Azure.Cosmos/src/Batch/BatchExecutor.cs:77-113"
+      ],
+      "statement": "When the batch envelope is 429, the SDK copies the envelope retry-after to every operation result; the batch request itself flows through the standard handler pipeline so ResourceThrottleRetryPolicy retries it up to the configured attempts before surfacing 429.",
+      "cells": {
+        "api": "TransactionalBatch.ExecuteAsync",
+        "status": "429/3200"
+      },
+      "authority": "SDK source at the pin (current behavior, not a documented contract).",
+      "cosmos_concept_refs": [
+        "cosmosdb-design-docs:src/content/docs/17-status-codes-and-sdk-retries.mdx#429-evaluate-the-wait-budget",
+        "cosmosdb-design-docs:src/content/docs/11-request-units-throttling.mdx#match-the-mitigation-to-the-constraint"
+      ],
+      "interacts_with": [
+        "B-BATCH-007"
+      ],
+      "tests": [
+        {
+          "test_id": "Microsoft.Azure.Cosmos.EmulatorTests::Microsoft.Azure.Cosmos.SDK.EmulatorTests.BatchSinglePartitionKeyTests.BatchRateLimitingAsync",
+          "file": "Microsoft.Azure.Cosmos/tests/Microsoft.Azure.Cosmos.EmulatorTests/Batch/BatchSinglePartitionKeyTests.cs",
+          "line": 827,
+          "end_line": 863,
+          "kind": "emulator",
+          "categories": [
+            "Batch"
+          ],
+          "evidence_level": "I1",
+          "assertion_lines": [],
+          "assertion_summary": "[Ignore]d emulator test intended to drive a throttled batch; not executed. NOT run in any PR CI job (ci_jobs empty).",
+          "ci_jobs": [],
+          "ignored": true,
+          "transport": "unknown",
+          "covers_cells": [
+            "429 envelope"
+          ]
+        }
+      ],
+      "gaps": [
+        {
+          "gap_id": "G-BATCH-004-1",
+          "severity": "medium",
+          "summary": "Throttled transactional batch has no runnable test: the only witness is [Ignore]d, and the per-operation retry-after propagation (TransactionalBatchResponse.cs:284-297) is not unit-tested.",
+          "suggested_test": "Unit: mock handler returns 429 with x-ms-retry-after-ms 50 twice then 200; assert 3 handler calls with MaxRetryAttemptsOnRateLimitedRequests>=2, and with retries 0 assert 429 envelope and every op.RetryAfter == 50 ms."
+        }
+      ],
+      "peer_sdk_refs": []
+    },
+    {
+      "behavior_id": "B-BATCH-005",
+      "title": "Bulk mode is opt-in and rejects request options it cannot carry per item",
+      "lane_ids": [
+        "F-20"
+      ],
+      "component_ids": [
+        "core.batch-bulk"
+      ],
+      "source_refs": [
+        "Microsoft.Azure.Cosmos/src/Resource/ClientContextCore.cs:740-767",
+        "Microsoft.Azure.Cosmos/src/Batch/BatchAsyncContainerExecutorCache.cs:25-48",
+        "Microsoft.Azure.Cosmos/src/Batch/BatchAsyncContainerExecutor.cs:160-185"
+      ],
+      "statement": "Point operations (create, upsert, read, delete, replace, patch) are routed through the bulk executor only when AllowBulkExecution is true (otherwise the container has no executor); in bulk, items with consistency, read-consistency strategy, triggers, session token, Properties, throughput bucket or MaxIntegratedCacheStaleness options fail with InvalidOperationException.",
+      "cells": {
+        "api": "point operations with AllowBulkExecution",
+        "status": "InvalidOperationException"
+      },
+      "authority": "SDK source at the pin (current behavior, not a documented contract).",
+      "cosmos_concept_refs": [
+        "cosmosdb-design-docs:src/content/docs/11-request-units-throttling.mdx#match-the-mitigation-to-the-constraint"
+      ],
+      "interacts_with": [
+        "B-BATCH-006"
+      ],
+      "tests": [
+        {
+          "test_id": "Microsoft.Azure.Cosmos.EmulatorTests::Microsoft.Azure.Cosmos.SDK.EmulatorTests.BatchAsyncContainerExecutorTests.ValidateInvalidRequestOptionsAsync",
+          "file": "Microsoft.Azure.Cosmos/tests/Microsoft.Azure.Cosmos.EmulatorTests/Batch/BatchAsyncContainerExecutorTests.cs",
+          "line": 73,
+          "end_line": 92,
+          "kind": "emulator",
+          "categories": [
+            "Batch"
+          ],
+          "evidence_level": "V2",
+          "assertion_lines": [
+            82,
+            83,
+            86,
+            89
+          ],
+          "assertion_summary": "Emulator: SessionToken, Properties, MaxIntegratedCacheStaleness and ThroughputBucket each make AddAsync throw InvalidOperationException. Does not cover consistency, ReadConsistencyStrategy or triggers.",
+          "ci_jobs": [
+            {
+              "job_id": "pr.emulator.1",
+              "selection": "declared-filter-match",
+              "compiled": "yes",
+              "advisory": false,
+              "execution": "unknown",
+              "required": "unknown"
+            }
+          ],
+          "transport": "unknown",
+          "covers_cells": [
+            "session token",
+            "properties",
+            "integrated cache staleness",
+            "throughput bucket"
+          ]
+        },
+        {
+          "test_id": "Microsoft.Azure.Cosmos.Tests::Microsoft.Azure.Cosmos.Tests.BatchAsyncContainerExecutorTests.ValidateThroughputBucketRequestOptionThrows",
+          "file": "Microsoft.Azure.Cosmos/tests/Microsoft.Azure.Cosmos.Tests/Batch/BatchAsyncContainerExecutorTests.cs",
+          "line": 480,
+          "end_line": 508,
+          "kind": "unit",
+          "categories": [],
+          "evidence_level": "V1",
+          "assertion_lines": [
+            500
+          ],
+          "assertion_summary": "Unit: ThroughputBucket option rejected in bulk (narrow cell).",
+          "ci_jobs": [
+            {
+              "job_id": "pr.unit",
+              "selection": "declared-filter-match",
+              "compiled": "yes",
+              "advisory": false,
+              "execution": "unknown",
+              "required": "unknown"
+            },
+            {
+              "job_id": "pr.unit.coverage",
+              "selection": "declared-filter-match",
+              "compiled": "yes",
+              "advisory": false,
+              "execution": "unknown",
+              "required": "unknown"
+            },
+            {
+              "job_id": "pr.preview.unit",
+              "selection": "declared-filter-match",
+              "compiled": "yes",
+              "advisory": false,
+              "execution": "unknown",
+              "required": "unknown"
+            }
+          ],
+          "transport": "mock",
+          "covers_cells": [
+            "throughput bucket"
+          ]
+        },
+        {
+          "test_id": "Microsoft.Azure.Cosmos.EmulatorTests::Microsoft.Azure.Cosmos.SDK.EmulatorTests.CosmosItemBulkTests.ValidateRequestOptions",
+          "file": "Microsoft.Azure.Cosmos/tests/Microsoft.Azure.Cosmos.EmulatorTests/Batch/CosmosItemBulkTests.cs",
+          "line": 48,
+          "end_line": 80,
+          "kind": "emulator",
+          "categories": [
+            "Batch"
+          ],
+          "evidence_level": "V1",
+          "assertion_lines": [
+            66
+          ],
+          "assertion_summary": "Emulator: 100 creates with several invalid options at once; Assert.Fail if no InvalidOperationException. Cannot tell which option triggered it.",
+          "ci_jobs": [
+            {
+              "job_id": "pr.emulator.1",
+              "selection": "declared-filter-match",
+              "compiled": "yes",
+              "advisory": false,
+              "execution": "unknown",
+              "required": "unknown"
+            }
+          ],
+          "transport": "unknown",
+          "covers_cells": [
+            "combined invalid options"
+          ]
+        },
+        {
+          "test_id": "Microsoft.Azure.Cosmos.Tests::Microsoft.Azure.Cosmos.Tests.BatchAsyncContainerExecutorCacheTests.Null_When_OptionsOff",
+          "file": "Microsoft.Azure.Cosmos/tests/Microsoft.Azure.Cosmos.Tests/Batch/BatchAsyncContainerExecutorCacheTests.cs",
+          "line": 72,
+          "end_line": 80,
+          "kind": "unit",
+          "categories": [],
+          "evidence_level": "V2",
+          "assertion_lines": [
+            79
+          ],
+          "assertion_summary": "Asserts container.BatchExecutor is null when AllowBulkExecution=false.",
+          "ci_jobs": [
+            {
+              "job_id": "pr.unit",
+              "selection": "declared-filter-match",
+              "compiled": "yes",
+              "advisory": false,
+              "execution": "unknown",
+              "required": "unknown"
+            },
+            {
+              "job_id": "pr.unit.coverage",
+              "selection": "declared-filter-match",
+              "compiled": "yes",
+              "advisory": false,
+              "execution": "unknown",
+              "required": "unknown"
+            },
+            {
+              "job_id": "pr.preview.unit",
+              "selection": "declared-filter-match",
+              "compiled": "yes",
+              "advisory": false,
+              "execution": "unknown",
+              "required": "unknown"
+            }
+          ],
+          "transport": "mock",
+          "covers_cells": [
+            "bulk disabled"
+          ]
+        }
+      ],
+      "gaps": [
+        {
+          "gap_id": "G-BATCH-005-1",
+          "severity": "low",
+          "summary": "Rejection of ConsistencyLevel, ReadConsistencyStrategy and pre/post triggers in bulk is not asserted individually.",
+          "suggested_test": "Unit: BatchAsyncContainerExecutor.AddAsync with each option alone; assert InvalidOperationException naming the option."
+        }
+      ],
+      "peer_sdk_refs": []
+    },
+    {
+      "behavior_id": "B-BATCH-006",
+      "title": "Bulk groups operations per partition key range into non-atomic batches dispatched by size, count or timer",
+      "lane_ids": [
+        "F-20"
+      ],
+      "component_ids": [
+        "core.batch-bulk"
+      ],
+      "source_refs": [
+        "Microsoft.Azure.Cosmos/src/Batch/BatchAsyncContainerExecutor.cs:80-135",
+        "Microsoft.Azure.Cosmos/src/Batch/BatchAsyncContainerExecutor.cs:227-241",
+        "Microsoft.Azure.Cosmos/src/Batch/BatchAsyncBatcher.cs:76-223",
+        "Microsoft.Azure.Cosmos/src/Batch/BatchAsyncStreamer.cs:100-171",
+        "Microsoft.Azure.Cosmos/src/Batch/PartitionKeyRangeServerBatchRequest.cs"
+      ],
+      "statement": "In bulk mode each operation is resolved to its partition key range and added to that range's batcher; a batch is dispatched when it reaches the max operation count (default 100, overridable by AZURE_COSMOS_MAX_OPERATIONS_IN_BATCH_REQUEST) or byte size, or when the 100 ms timer fires; operations that do not fit in the serialized request are re-queued; the request is sent with is-batch-request=True, batch-atomic=False and continue-on-error=True, and each item gets its own result and diagnostics.",
+      "cells": {
+        "api": "bulk point operations",
+        "transport": "gateway and direct",
+        "dispatch": "count/size/timer"
+      },
+      "authority": "SDK source at the pin (current behavior, not a documented contract).",
+      "cosmos_concept_refs": [
+        "cosmosdb-design-docs:src/content/docs/04-partitioning.mdx#points-and-routing-intervals",
+        "cosmosdb-design-docs:src/content/docs/11-request-units-throttling.mdx#a-hot-partition-can-hide-behind-an-aggregate"
+      ],
+      "interacts_with": [
+        "B-BATCH-005",
+        "B-BATCH-007",
+        "B-BATCH-008",
+        "B-BATCH-009"
+      ],
+      "tests": [
+        {
+          "test_id": "Microsoft.Azure.Cosmos.EmulatorTests::Microsoft.Azure.Cosmos.SDK.EmulatorTests.CosmosHandlersTests.TestBatchRequiredHeadersWithHandler",
+          "file": "Microsoft.Azure.Cosmos/tests/Microsoft.Azure.Cosmos.EmulatorTests/CosmosHandlersTests.cs",
+          "line": 64,
+          "end_line": 96,
+          "kind": "emulator",
+          "categories": [],
+          "evidence_level": "V2",
+          "assertion_lines": [
+            85,
+            86,
+            89,
+            90,
+            93,
+            94
+          ],
+          "assertion_summary": "Emulator with a custom handler: a bulk create carries IsBatchAtomic=false, IsBatchRequest=true and ShouldBatchContinueOnError=true.",
+          "ci_jobs": [
+            {
+              "job_id": "pr.emulator.2",
+              "selection": "declared-filter-match",
+              "compiled": "yes",
+              "advisory": false,
+              "execution": "unknown",
+              "required": "unknown"
+            }
+          ],
+          "transport": "unknown",
+          "covers_cells": [
+            "bulk headers"
+          ]
+        },
+        {
+          "test_id": "Microsoft.Azure.Cosmos.Tests::Microsoft.Azure.Cosmos.Tests.PartitionKeyRangeServerBatchRequestTests.OverflowsBasedOnCount",
+          "file": "Microsoft.Azure.Cosmos/tests/Microsoft.Azure.Cosmos.Tests/Batch/PartitionKeyRangeServerBatchRequestTests.cs",
+          "line": 52,
+          "end_line": 79,
+          "kind": "unit",
+          "categories": [],
+          "evidence_level": "V2",
+          "assertion_lines": [
+            74,
+            75,
+            76,
+            77,
+            78
+          ],
+          "assertion_summary": "Packing with a max count: asserts which operations are included and which overflow.",
+          "ci_jobs": [
+            {
+              "job_id": "pr.unit",
+              "selection": "declared-filter-match",
+              "compiled": "yes",
+              "advisory": false,
+              "execution": "unknown",
+              "required": "unknown"
+            },
+            {
+              "job_id": "pr.unit.coverage",
+              "selection": "declared-filter-match",
+              "compiled": "yes",
+              "advisory": false,
+              "execution": "unknown",
+              "required": "unknown"
+            },
+            {
+              "job_id": "pr.preview.unit",
+              "selection": "declared-filter-match",
+              "compiled": "yes",
+              "advisory": false,
+              "execution": "unknown",
+              "required": "unknown"
+            }
+          ],
+          "transport": "none",
+          "covers_cells": [
+            "count overflow"
+          ]
+        },
+        {
+          "test_id": "Microsoft.Azure.Cosmos.Tests::Microsoft.Azure.Cosmos.Tests.BatchAsyncBatcherTests.HasFixedSize",
+          "file": "Microsoft.Azure.Cosmos/tests/Microsoft.Azure.Cosmos.Tests/Batch/BatchAsyncBatcherTests.cs",
+          "line": 411,
+          "end_line": 418,
+          "kind": "unit",
+          "categories": [],
+          "evidence_level": "V2",
+          "assertion_lines": [
+            415,
+            416,
+            417
+          ],
+          "assertion_summary": "TryAdd returns false once the max operation count is reached.",
+          "ci_jobs": [
+            {
+              "job_id": "pr.unit",
+              "selection": "declared-filter-match",
+              "compiled": "yes",
+              "advisory": false,
+              "execution": "unknown",
+              "required": "unknown"
+            },
+            {
+              "job_id": "pr.unit.coverage",
+              "selection": "declared-filter-match",
+              "compiled": "yes",
+              "advisory": false,
+              "execution": "unknown",
+              "required": "unknown"
+            },
+            {
+              "job_id": "pr.preview.unit",
+              "selection": "declared-filter-match",
+              "compiled": "yes",
+              "advisory": false,
+              "execution": "unknown",
+              "required": "unknown"
+            }
+          ],
+          "transport": "none",
+          "covers_cells": [
+            "count limit"
+          ]
+        },
+        {
+          "test_id": "Microsoft.Azure.Cosmos.Tests::Microsoft.Azure.Cosmos.Tests.BatchAsyncBatcherTests.HasFixedByteSize",
+          "file": "Microsoft.Azure.Cosmos/tests/Microsoft.Azure.Cosmos.Tests/Batch/BatchAsyncBatcherTests.cs",
+          "line": 420,
+          "end_line": 430,
+          "kind": "unit",
+          "categories": [],
+          "evidence_level": "V2",
+          "assertion_lines": [
+            427,
+            428,
+            429
+          ],
+          "assertion_summary": "TryAdd returns false once the max byte size is reached.",
+          "ci_jobs": [
+            {
+              "job_id": "pr.unit",
+              "selection": "declared-filter-match",
+              "compiled": "yes",
+              "advisory": false,
+              "execution": "unknown",
+              "required": "unknown"
+            },
+            {
+              "job_id": "pr.unit.coverage",
+              "selection": "declared-filter-match",
+              "compiled": "yes",
+              "advisory": false,
+              "execution": "unknown",
+              "required": "unknown"
+            },
+            {
+              "job_id": "pr.preview.unit",
+              "selection": "declared-filter-match",
+              "compiled": "yes",
+              "advisory": false,
+              "execution": "unknown",
+              "required": "unknown"
+            }
+          ],
+          "transport": "none",
+          "covers_cells": [
+            "size limit"
+          ]
+        },
+        {
+          "test_id": "Microsoft.Azure.Cosmos.Tests::Microsoft.Azure.Cosmos.Tests.BatchAsyncStreamerTests.TimerDispatchesAsync",
+          "file": "Microsoft.Azure.Cosmos/tests/Microsoft.Azure.Cosmos.Tests/Batch/BatchAsyncStreamerTests.cs",
+          "line": 121,
+          "end_line": 131,
+          "kind": "unit",
+          "categories": [],
+          "evidence_level": "V2",
+          "assertion_lines": [
+            130
+          ],
+          "assertion_summary": "A partially filled batch is dispatched by the timer.",
+          "ci_jobs": [
+            {
+              "job_id": "pr.unit",
+              "selection": "declared-filter-match",
+              "compiled": "yes",
+              "advisory": false,
+              "execution": "unknown",
+              "required": "unknown"
+            },
+            {
+              "job_id": "pr.unit.coverage",
+              "selection": "declared-filter-match",
+              "compiled": "yes",
+              "advisory": false,
+              "execution": "unknown",
+              "required": "unknown"
+            },
+            {
+              "job_id": "pr.preview.unit",
+              "selection": "declared-filter-match",
+              "compiled": "yes",
+              "advisory": false,
+              "execution": "unknown",
+              "required": "unknown"
+            }
+          ],
+          "transport": "none",
+          "covers_cells": [
+            "timer dispatch"
+          ]
+        },
+        {
+          "test_id": "Microsoft.Azure.Cosmos.Tests::Microsoft.Azure.Cosmos.Tests.BatchAsyncBatcherTests.RetrierGetsCalledOnOverFlow",
+          "file": "Microsoft.Azure.Cosmos/tests/Microsoft.Azure.Cosmos.Tests/Batch/BatchAsyncBatcherTests.cs",
+          "line": 724,
+          "end_line": 742,
+          "kind": "unit",
+          "categories": [],
+          "evidence_level": "V2",
+          "assertion_lines": [
+            739,
+            740,
+            741
+          ],
+          "assertion_summary": "Operations that overflow the serialized request are handed back to the retrier (re-queued).",
+          "ci_jobs": [
+            {
+              "job_id": "pr.unit",
+              "selection": "declared-filter-match",
+              "compiled": "yes",
+              "advisory": false,
+              "execution": "unknown",
+              "required": "unknown"
+            },
+            {
+              "job_id": "pr.unit.coverage",
+              "selection": "declared-filter-match",
+              "compiled": "yes",
+              "advisory": false,
+              "execution": "unknown",
+              "required": "unknown"
+            },
+            {
+              "job_id": "pr.preview.unit",
+              "selection": "declared-filter-match",
+              "compiled": "yes",
+              "advisory": false,
+              "execution": "unknown",
+              "required": "unknown"
+            }
+          ],
+          "transport": "mock",
+          "covers_cells": [
+            "overflow re-queue"
+          ]
+        },
+        {
+          "test_id": "Microsoft.Azure.Cosmos.EmulatorTests::Microsoft.Azure.Cosmos.SDK.EmulatorTests.CosmosItemBulkTests.PatchItem_WithBulk",
+          "file": "Microsoft.Azure.Cosmos/tests/Microsoft.Azure.Cosmos.EmulatorTests/Batch/CosmosItemBulkTests.cs",
+          "line": 572,
+          "end_line": 611,
+          "kind": "emulator",
+          "categories": [
+            "Batch"
+          ],
+          "evidence_level": "V2",
+          "assertion_lines": [
+            603,
+            604,
+            605,
+            606,
+            607,
+            608,
+            609
+          ],
+          "assertion_summary": "Emulator bulk patch: per-item response has RU, session token, activity id, PK range id, diagnostics, 200 and the patched value.",
+          "ci_jobs": [
+            {
+              "job_id": "pr.emulator.1",
+              "selection": "declared-filter-match",
+              "compiled": "yes",
+              "advisory": false,
+              "execution": "unknown",
+              "required": "unknown"
+            }
+          ],
+          "transport": "unknown",
+          "covers_cells": [
+            "per-item result and diagnostics"
+          ]
+        }
+      ],
+      "gaps": [
+        {
+          "gap_id": "G-BATCH-006-1",
+          "severity": "low",
+          "summary": "The AZURE_COSMOS_MAX_OPERATIONS_IN_BATCH_REQUEST override for the bulk max operation count is not tested.",
+          "suggested_test": "Unit: set the env var to 5, create the executor via BatchAsyncContainerExecutorCache, add 6 operations to one range; assert two dispatched batches of 5 and 1."
+        },
+        {
+          "gap_id": "G-BATCH-006-2",
+          "severity": "medium",
+          "summary": "No bulk test runs on the in-memory emulator: bulk resolves PK ranges by collection RID (EMU-RID-METADATA-404) and the emulator has no non-atomic batch handling (EMU-NO-BULK-NONATOMIC).",
+          "suggested_test": "In-memory once both limitations are lifted: 200 bulk creates across 4 PK values; assert all 201 and per-item PK range id set."
+        }
+      ],
+      "peer_sdk_refs": []
+    },
+    {
+      "behavior_id": "B-BATCH-007",
+      "title": "Bulk retries throttled (429) items individually with their retry-after and stops at the configured limit",
+      "lane_ids": [
+        "F-20"
+      ],
+      "component_ids": [
+        "core.batch-bulk"
+      ],
+      "source_refs": [
+        "Microsoft.Azure.Cosmos/src/Batch/BulkExecutionRetryPolicy.cs:59-78",
+        "Microsoft.Azure.Cosmos/src/Batch/BatchAsyncContainerExecutor.cs:187-198",
+        "Microsoft.Azure.Cosmos/src/Batch/ItemBatchOperationContext.cs:57-75",
+        "Microsoft.Azure.Cosmos/src/Batch/BatchAsyncBatcher.cs:180-198"
+      ],
+      "statement": "Each 429 item in a bulk response is retried on its own after the per-item retry-after via ResourceThrottleRetryPolicy (MaxRetryAttemptsOnRateLimitedRequests / MaxRetryWaitTime); successful siblings complete immediately; after the limit the item completes with 429 and RetryAfter set.",
+      "cells": {
+        "api": "bulk point operations",
+        "status": "429 per item"
+      },
+      "authority": "SDK source at the pin (current behavior, not a documented contract).",
+      "cosmos_concept_refs": [
+        "cosmosdb-design-docs:src/content/docs/17-status-codes-and-sdk-retries.mdx#429-evaluate-the-wait-budget",
+        "cosmosdb-design-docs:src/content/docs/11-request-units-throttling.mdx#match-the-mitigation-to-the-constraint"
+      ],
+      "interacts_with": [
+        "B-BATCH-004",
+        "B-BATCH-009"
+      ],
+      "tests": [
+        {
+          "test_id": "Microsoft.Azure.Cosmos.Tests::Microsoft.Azure.Cosmos.Tests.BatchAsyncContainerExecutorTests.RetryOn429",
+          "file": "Microsoft.Azure.Cosmos/tests/Microsoft.Azure.Cosmos.Tests/Batch/BatchAsyncContainerExecutorTests.cs",
+          "line": 146,
+          "end_line": 218,
+          "kind": "unit",
+          "categories": [],
+          "evidence_level": "V2",
+          "assertion_lines": [
+            213,
+            215,
+            216,
+            217
+          ],
+          "assertion_summary": "Mock first response 429 with retry-after; asserts final OK and the second request delayed by at least the retry-after.",
+          "ci_jobs": [
+            {
+              "job_id": "pr.unit",
+              "selection": "declared-filter-match",
+              "compiled": "yes",
+              "advisory": false,
+              "execution": "unknown",
+              "required": "unknown"
+            },
+            {
+              "job_id": "pr.unit.coverage",
+              "selection": "declared-filter-match",
+              "compiled": "yes",
+              "advisory": false,
+              "execution": "unknown",
+              "required": "unknown"
+            },
+            {
+              "job_id": "pr.preview.unit",
+              "selection": "declared-filter-match",
+              "compiled": "yes",
+              "advisory": false,
+              "execution": "unknown",
+              "required": "unknown"
+            }
+          ],
+          "transport": "mock",
+          "covers_cells": [
+            "429 retried with delay"
+          ]
+        },
+        {
+          "test_id": "Microsoft.Azure.Cosmos.Tests::Microsoft.Azure.Cosmos.Tests.BatchAsyncContainerExecutorTests.RetryOn429StopsAfterConfiguredRetryAttempts",
+          "file": "Microsoft.Azure.Cosmos/tests/Microsoft.Azure.Cosmos.Tests/Batch/BatchAsyncContainerExecutorTests.cs",
+          "line": 220,
+          "end_line": 266,
+          "kind": "unit",
+          "categories": [],
+          "evidence_level": "V2",
+          "assertion_lines": [
+            263,
+            264,
+            265
+          ],
+          "assertion_summary": "Always 429; asserts final 429, maxRetry+1 requests and RetryAfter set.",
+          "ci_jobs": [
+            {
+              "job_id": "pr.unit",
+              "selection": "declared-filter-match",
+              "compiled": "yes",
+              "advisory": false,
+              "execution": "unknown",
+              "required": "unknown"
+            },
+            {
+              "job_id": "pr.unit.coverage",
+              "selection": "declared-filter-match",
+              "compiled": "yes",
+              "advisory": false,
+              "execution": "unknown",
+              "required": "unknown"
+            },
+            {
+              "job_id": "pr.preview.unit",
+              "selection": "declared-filter-match",
+              "compiled": "yes",
+              "advisory": false,
+              "execution": "unknown",
+              "required": "unknown"
+            }
+          ],
+          "transport": "mock",
+          "covers_cells": [
+            "retry cap"
+          ]
+        },
+        {
+          "test_id": "Microsoft.Azure.Cosmos.Tests::Microsoft.Azure.Cosmos.Tests.BulkPartitionKeyRangeGoneRetryPolicyTests.RetriesOn429",
+          "file": "Microsoft.Azure.Cosmos/tests/Microsoft.Azure.Cosmos.Tests/BulkPartitionKeyRangeGoneRetryPolicyTests.cs",
+          "line": 34,
+          "end_line": 45,
+          "kind": "unit",
+          "categories": [],
+          "evidence_level": "V2",
+          "assertion_lines": [
+            44
+          ],
+          "assertion_summary": "Policy returns ShouldRetry for 429.",
+          "ci_jobs": [
+            {
+              "job_id": "pr.unit",
+              "selection": "declared-filter-match",
+              "compiled": "yes",
+              "advisory": false,
+              "execution": "unknown",
+              "required": "unknown"
+            },
+            {
+              "job_id": "pr.unit.coverage",
+              "selection": "declared-filter-match",
+              "compiled": "yes",
+              "advisory": false,
+              "execution": "unknown",
+              "required": "unknown"
+            },
+            {
+              "job_id": "pr.preview.unit",
+              "selection": "declared-filter-match",
+              "compiled": "yes",
+              "advisory": false,
+              "execution": "unknown",
+              "required": "unknown"
+            }
+          ],
+          "transport": "none",
+          "covers_cells": [
+            "policy 429"
+          ]
+        },
+        {
+          "test_id": "Microsoft.Azure.Cosmos.Tests::Microsoft.Azure.Cosmos.Tests.BatchAsyncBatcherTests.RetryDelayDoesNotBlockOtherOperationCompletion",
+          "file": "Microsoft.Azure.Cosmos/tests/Microsoft.Azure.Cosmos.Tests/Batch/BatchAsyncBatcherTests.cs",
+          "line": 562,
+          "end_line": 635,
+          "kind": "unit",
+          "categories": [],
+          "evidence_level": "V2",
+          "assertion_lines": [
+            625,
+            626,
+            630,
+            631,
+            632,
+            634
+          ],
+          "assertion_summary": "Throttled operation waits with the observed retry delay while the successful sibling completes.",
+          "ci_jobs": [
+            {
+              "job_id": "pr.unit",
+              "selection": "declared-filter-match",
+              "compiled": "yes",
+              "advisory": false,
+              "execution": "unknown",
+              "required": "unknown"
+            },
+            {
+              "job_id": "pr.unit.coverage",
+              "selection": "declared-filter-match",
+              "compiled": "yes",
+              "advisory": false,
+              "execution": "unknown",
+              "required": "unknown"
+            },
+            {
+              "job_id": "pr.preview.unit",
+              "selection": "declared-filter-match",
+              "compiled": "yes",
+              "advisory": false,
+              "execution": "unknown",
+              "required": "unknown"
+            }
+          ],
+          "transport": "mock",
+          "covers_cells": [
+            "sibling isolation"
+          ]
+        }
+      ],
+      "gaps": [
+        {
+          "gap_id": "G-BATCH-007-1",
+          "severity": "low",
+          "summary": "No end-to-end bulk-under-throttling test in PR CI against a real provisioned-throughput container (all 429 evidence is mocked).",
+          "suggested_test": "Emulator: 400 RU container, 2000 bulk upserts with MaxRetryAttemptsOnRateLimitedRequests=30; assert all succeed and some item diagnostics show 429 retries."
+        }
+      ],
+      "peer_sdk_refs": []
+    },
+    {
+      "behavior_id": "B-BATCH-008",
+      "title": "Bulk re-resolves and re-routes items on split/migration Gone, stale name cache and 413/3402, capped at 10 Gone retries",
+      "lane_ids": [
+        "F-20"
+      ],
+      "component_ids": [
+        "core.batch-bulk"
+      ],
+      "source_refs": [
+        "Microsoft.Azure.Cosmos/src/Batch/BulkExecutionRetryPolicy.cs:34-128",
+        "Microsoft.Azure.Cosmos/src/Batch/BatchAsyncContainerExecutor.cs:243-349",
+        "Microsoft.Azure.Cosmos/src/Resource/Container/ContainerCore.cs:512-530"
+      ],
+      "statement": "A bulk item failing with 410/1002 (PartitionKeyRangeGone), 410/1007 (CompletingSplit) or 410/1008 (CompletingPartitionMigration) forces a partition key range cache refresh and is re-batched to the new range, up to 10 Gone retries; 410/1000 (NameCacheIsStale) and 413/3402 are retried with zero delay (413 without substatus is not retried); items in unaffected ranges do not recompute their range.",
+      "cells": {
+        "api": "bulk point operations",
+        "status": "410/1002,1007,1008,1000; 413/3402",
+        "topology": "split, migration"
+      },
+      "authority": "SDK source at the pin (current behavior, not a documented contract).",
+      "cosmos_concept_refs": [
+        "cosmosdb-design-docs:src/content/docs/17-status-codes-and-sdk-retries.mdx#410-identify-the-policy-layer",
+        "cosmosdb-design-docs:src/content/docs/04-partitioning.mdx#topology-changes-the-serving-entries",
+        "cosmosdb-design-docs:src/content/docs/04-partitioning.mdx#split-semantics-in-these-terms"
+      ],
+      "interacts_with": [
+        "B-BATCH-006",
+        "B-BATCH-007"
+      ],
+      "tests": [
+        {
+          "test_id": "Microsoft.Azure.Cosmos.Tests::Microsoft.Azure.Cosmos.Tests.BatchAsyncContainerExecutorTests.RetryOnSplit",
+          "file": "Microsoft.Azure.Cosmos/tests/Microsoft.Azure.Cosmos.Tests/Batch/BatchAsyncContainerExecutorTests.cs",
+          "line": 26,
+          "end_line": 86,
+          "kind": "unit",
+          "categories": [],
+          "evidence_level": "V2",
+          "assertion_lines": [
+            70,
+            71,
+            72,
+            84
+          ],
+          "assertion_summary": "Mock 410/1002 then OK; asserts routing map fetched twice (refresh), two sends and final OK.",
+          "ci_jobs": [
+            {
+              "job_id": "pr.unit",
+              "selection": "declared-filter-match",
+              "compiled": "yes",
+              "advisory": false,
+              "execution": "unknown",
+              "required": "unknown"
+            },
+            {
+              "job_id": "pr.unit.coverage",
+              "selection": "declared-filter-match",
+              "compiled": "yes",
+              "advisory": false,
+              "execution": "unknown",
+              "required": "unknown"
+            },
+            {
+              "job_id": "pr.preview.unit",
+              "selection": "declared-filter-match",
+              "compiled": "yes",
+              "advisory": false,
+              "execution": "unknown",
+              "required": "unknown"
+            }
+          ],
+          "transport": "mock",
+          "covers_cells": [
+            "410/1002 refresh+reroute"
+          ]
+        },
+        {
+          "test_id": "Microsoft.Azure.Cosmos.Tests::Microsoft.Azure.Cosmos.Tests.BatchAsyncContainerExecutorTests.RetryOnNameStale",
+          "file": "Microsoft.Azure.Cosmos/tests/Microsoft.Azure.Cosmos.Tests/Batch/BatchAsyncContainerExecutorTests.cs",
+          "line": 88,
+          "end_line": 144,
+          "kind": "unit",
+          "categories": [],
+          "evidence_level": "V2",
+          "assertion_lines": [
+            129,
+            141,
+            142,
+            143
+          ],
+          "assertion_summary": "Mock 410/1000 then OK; asserts two routing lookups, two sends, OK and a trace.",
+          "ci_jobs": [
+            {
+              "job_id": "pr.unit",
+              "selection": "declared-filter-match",
+              "compiled": "yes",
+              "advisory": false,
+              "execution": "unknown",
+              "required": "unknown"
+            },
+            {
+              "job_id": "pr.unit.coverage",
+              "selection": "declared-filter-match",
+              "compiled": "yes",
+              "advisory": false,
+              "execution": "unknown",
+              "required": "unknown"
+            },
+            {
+              "job_id": "pr.preview.unit",
+              "selection": "declared-filter-match",
+              "compiled": "yes",
+              "advisory": false,
+              "execution": "unknown",
+              "required": "unknown"
+            }
+          ],
+          "transport": "mock",
+          "covers_cells": [
+            "410/1000"
+          ]
+        },
+        {
+          "test_id": "Microsoft.Azure.Cosmos.Tests::Microsoft.Azure.Cosmos.Tests.BulkPartitionKeyRangeGoneRetryPolicyTests.RetriesOnSplits_UpToMax",
+          "file": "Microsoft.Azure.Cosmos/tests/Microsoft.Azure.Cosmos.Tests/BulkPartitionKeyRangeGoneRetryPolicyTests.cs",
+          "line": 86,
+          "end_line": 104,
+          "kind": "unit",
+          "categories": [],
+          "evidence_level": "V2",
+          "assertion_lines": [
+            99,
+            103
+          ],
+          "assertion_summary": "Ten 410/1002 retries allowed, the eleventh refused.",
+          "ci_jobs": [
+            {
+              "job_id": "pr.unit",
+              "selection": "declared-filter-match",
+              "compiled": "yes",
+              "advisory": false,
+              "execution": "unknown",
+              "required": "unknown"
+            },
+            {
+              "job_id": "pr.unit.coverage",
+              "selection": "declared-filter-match",
+              "compiled": "yes",
+              "advisory": false,
+              "execution": "unknown",
+              "required": "unknown"
+            },
+            {
+              "job_id": "pr.preview.unit",
+              "selection": "declared-filter-match",
+              "compiled": "yes",
+              "advisory": false,
+              "execution": "unknown",
+              "required": "unknown"
+            }
+          ],
+          "transport": "none",
+          "covers_cells": [
+            "10-retry cap"
+          ]
+        },
+        {
+          "test_id": "Microsoft.Azure.Cosmos.Tests::Microsoft.Azure.Cosmos.Tests.BulkPartitionKeyRangeGoneRetryPolicyTests.RetriesOnCompletingSplits",
+          "file": "Microsoft.Azure.Cosmos/tests/Microsoft.Azure.Cosmos.Tests/BulkPartitionKeyRangeGoneRetryPolicyTests.cs",
+          "line": 106,
+          "end_line": 117,
+          "kind": "unit",
+          "categories": [],
+          "evidence_level": "V1",
+          "assertion_lines": [
+            116
+          ],
+          "assertion_summary": "Asserts ShouldRetry only; does not assert the forced PK range refresh.",
+          "ci_jobs": [
+            {
+              "job_id": "pr.unit",
+              "selection": "declared-filter-match",
+              "compiled": "yes",
+              "advisory": false,
+              "execution": "unknown",
+              "required": "unknown"
+            },
+            {
+              "job_id": "pr.unit.coverage",
+              "selection": "declared-filter-match",
+              "compiled": "yes",
+              "advisory": false,
+              "execution": "unknown",
+              "required": "unknown"
+            },
+            {
+              "job_id": "pr.preview.unit",
+              "selection": "declared-filter-match",
+              "compiled": "yes",
+              "advisory": false,
+              "execution": "unknown",
+              "required": "unknown"
+            }
+          ],
+          "transport": "none",
+          "covers_cells": [
+            "410/1007"
+          ]
+        },
+        {
+          "test_id": "Microsoft.Azure.Cosmos.Tests::Microsoft.Azure.Cosmos.Tests.BulkPartitionKeyRangeGoneRetryPolicyTests.RetriesOnCompletingPartitionMigrationSplits",
+          "file": "Microsoft.Azure.Cosmos/tests/Microsoft.Azure.Cosmos.Tests/BulkPartitionKeyRangeGoneRetryPolicyTests.cs",
+          "line": 119,
+          "end_line": 130,
+          "kind": "unit",
+          "categories": [],
+          "evidence_level": "V1",
+          "assertion_lines": [
+            129
+          ],
+          "assertion_summary": "Asserts ShouldRetry only; does not assert the forced PK range refresh.",
+          "ci_jobs": [
+            {
+              "job_id": "pr.unit",
+              "selection": "declared-filter-match",
+              "compiled": "yes",
+              "advisory": false,
+              "execution": "unknown",
+              "required": "unknown"
+            },
+            {
+              "job_id": "pr.unit.coverage",
+              "selection": "declared-filter-match",
+              "compiled": "yes",
+              "advisory": false,
+              "execution": "unknown",
+              "required": "unknown"
+            },
+            {
+              "job_id": "pr.preview.unit",
+              "selection": "declared-filter-match",
+              "compiled": "yes",
+              "advisory": false,
+              "execution": "unknown",
+              "required": "unknown"
+            }
+          ],
+          "transport": "none",
+          "covers_cells": [
+            "410/1008"
+          ]
+        },
+        {
+          "test_id": "Microsoft.Azure.Cosmos.Tests::Microsoft.Azure.Cosmos.Tests.BulkPartitionKeyRangeGoneRetryPolicyTests.RetriesOn413_3204",
+          "file": "Microsoft.Azure.Cosmos/tests/Microsoft.Azure.Cosmos.Tests/BulkPartitionKeyRangeGoneRetryPolicyTests.cs",
+          "line": 47,
+          "end_line": 58,
+          "kind": "unit",
+          "categories": [],
+          "evidence_level": "V2",
+          "assertion_lines": [
+            57
+          ],
+          "assertion_summary": "Despite the name (3204) the test uses substatus 3402; asserts ShouldRetry.",
+          "ci_jobs": [
+            {
+              "job_id": "pr.unit",
+              "selection": "declared-filter-match",
+              "compiled": "yes",
+              "advisory": false,
+              "execution": "unknown",
+              "required": "unknown"
+            },
+            {
+              "job_id": "pr.unit.coverage",
+              "selection": "declared-filter-match",
+              "compiled": "yes",
+              "advisory": false,
+              "execution": "unknown",
+              "required": "unknown"
+            },
+            {
+              "job_id": "pr.preview.unit",
+              "selection": "declared-filter-match",
+              "compiled": "yes",
+              "advisory": false,
+              "execution": "unknown",
+              "required": "unknown"
+            }
+          ],
+          "transport": "none",
+          "covers_cells": [
+            "413/3402"
+          ]
+        },
+        {
+          "test_id": "Microsoft.Azure.Cosmos.Tests::Microsoft.Azure.Cosmos.Tests.BulkPartitionKeyRangeGoneRetryPolicyTests.RetriesOn413_0",
+          "file": "Microsoft.Azure.Cosmos/tests/Microsoft.Azure.Cosmos.Tests/BulkPartitionKeyRangeGoneRetryPolicyTests.cs",
+          "line": 60,
+          "end_line": 71,
+          "kind": "unit",
+          "categories": [],
+          "evidence_level": "V2",
+          "assertion_lines": [
+            70
+          ],
+          "assertion_summary": "413 without substatus is not retried.",
+          "ci_jobs": [
+            {
+              "job_id": "pr.unit",
+              "selection": "declared-filter-match",
+              "compiled": "yes",
+              "advisory": false,
+              "execution": "unknown",
+              "required": "unknown"
+            },
+            {
+              "job_id": "pr.unit.coverage",
+              "selection": "declared-filter-match",
+              "compiled": "yes",
+              "advisory": false,
+              "execution": "unknown",
+              "required": "unknown"
+            },
+            {
+              "job_id": "pr.preview.unit",
+              "selection": "declared-filter-match",
+              "compiled": "yes",
+              "advisory": false,
+              "execution": "unknown",
+              "required": "unknown"
+            }
+          ],
+          "transport": "none",
+          "covers_cells": [
+            "413 no substatus"
+          ]
+        },
+        {
+          "test_id": "Microsoft.Azure.Cosmos.Tests::Microsoft.Azure.Cosmos.Tests.BatchAsyncBatcherTests.RetrierGetsCalledOnSplit",
+          "file": "Microsoft.Azure.Cosmos/tests/Microsoft.Azure.Cosmos.Tests/Batch/BatchAsyncBatcherTests.cs",
+          "line": 637,
+          "end_line": 664,
+          "kind": "unit",
+          "categories": [],
+          "evidence_level": "V2",
+          "assertion_lines": [
+            661,
+            662,
+            663
+          ],
+          "assertion_summary": "Batcher hands 410/1002 items to the retrier.",
+          "ci_jobs": [
+            {
+              "job_id": "pr.unit",
+              "selection": "declared-filter-match",
+              "compiled": "yes",
+              "advisory": false,
+              "execution": "unknown",
+              "required": "unknown"
+            },
+            {
+              "job_id": "pr.unit.coverage",
+              "selection": "declared-filter-match",
+              "compiled": "yes",
+              "advisory": false,
+              "execution": "unknown",
+              "required": "unknown"
+            },
+            {
+              "job_id": "pr.preview.unit",
+              "selection": "declared-filter-match",
+              "compiled": "yes",
+              "advisory": false,
+              "execution": "unknown",
+              "required": "unknown"
+            }
+          ],
+          "transport": "mock",
+          "covers_cells": [
+            "batcher -> retrier on split"
+          ]
+        },
+        {
+          "test_id": "Microsoft.Azure.Cosmos.Tests::Microsoft.Azure.Cosmos.Tests.BatchAsyncBatcherTests.RetrierGetsCalledOn413_3402",
+          "file": "Microsoft.Azure.Cosmos/tests/Microsoft.Azure.Cosmos.Tests/Batch/BatchAsyncBatcherTests.cs",
+          "line": 744,
+          "end_line": 780,
+          "kind": "unit",
+          "categories": [],
+          "evidence_level": "V1",
+          "assertion_lines": [
+            776,
+            777,
+            778,
+            779
+          ],
+          "assertion_summary": "Batcher hands 413/3402 items to the retrier; line 778 duplicates the operation2 check so operation3 is never verified.",
+          "ci_jobs": [
+            {
+              "job_id": "pr.unit",
+              "selection": "declared-filter-match",
+              "compiled": "yes",
+              "advisory": false,
+              "execution": "unknown",
+              "required": "unknown"
+            },
+            {
+              "job_id": "pr.unit.coverage",
+              "selection": "declared-filter-match",
+              "compiled": "yes",
+              "advisory": false,
+              "execution": "unknown",
+              "required": "unknown"
+            },
+            {
+              "job_id": "pr.preview.unit",
+              "selection": "declared-filter-match",
+              "compiled": "yes",
+              "advisory": false,
+              "execution": "unknown",
+              "required": "unknown"
+            }
+          ],
+          "transport": "mock",
+          "covers_cells": [
+            "batcher -> retrier on 413/3402"
+          ]
+        },
+        {
+          "test_id": "Microsoft.Azure.Cosmos.Tests::Microsoft.Azure.Cosmos.Tests.BatchAsyncContainerExecutorTests.DoesNotRecalculatePartitionKeyRangeOnNoSplits",
+          "file": "Microsoft.Azure.Cosmos/tests/Microsoft.Azure.Cosmos.Tests/Batch/BatchAsyncContainerExecutorTests.cs",
+          "line": 424,
+          "end_line": 478,
+          "kind": "unit",
+          "categories": [],
+          "evidence_level": "V2",
+          "assertion_lines": [
+            464,
+            477
+          ],
+          "assertion_summary": "Without a split the PK range is resolved once per item (no extra routing lookups).",
+          "ci_jobs": [
+            {
+              "job_id": "pr.unit",
+              "selection": "declared-filter-match",
+              "compiled": "yes",
+              "advisory": false,
+              "execution": "unknown",
+              "required": "unknown"
+            },
+            {
+              "job_id": "pr.unit.coverage",
+              "selection": "declared-filter-match",
+              "compiled": "yes",
+              "advisory": false,
+              "execution": "unknown",
+              "required": "unknown"
+            },
+            {
+              "job_id": "pr.preview.unit",
+              "selection": "declared-filter-match",
+              "compiled": "yes",
+              "advisory": false,
+              "execution": "unknown",
+              "required": "unknown"
+            }
+          ],
+          "transport": "mock",
+          "covers_cells": [
+            "no spurious re-resolve"
+          ]
+        }
+      ],
+      "gaps": [
+        {
+          "gap_id": "G-BATCH-008-1",
+          "severity": "medium",
+          "summary": "Policy tests for 1007/1008 (and RetriesOnSplits for 1002) assert only ShouldRetry, not that the PK range cache is force-refreshed (BulkExecutionRetryPolicy.cs:99-114); only RetryOnSplit (1002) checks the refresh indirectly.",
+          "suggested_test": "Unit: mock PartitionKeyRangeCache; for each substatus 1002/1007/1008 call ShouldRetryAsync and verify TryGetOverlappingRangesAsync(forceRefresh: true) once; for 1000 verify it is not called."
+        },
+        {
+          "gap_id": "G-BATCH-008-2",
+          "severity": "low",
+          "summary": "BatchAsyncBatcherTests.RetrierGetsCalledOn413_3402 line 778 re-checks operation2 instead of operation3 (test bug).",
+          "suggested_test": "Fix the assertion to verify operation3 is passed to the retrier."
+        },
+        {
+          "gap_id": "G-BATCH-008-3",
+          "severity": "medium",
+          "summary": "No real split during a bulk run is exercised in PR CI (all split evidence is mocked); in-memory emulator cannot host bulk (EMU-RID-METADATA-404) nor inject 410/1002.",
+          "suggested_test": "Emulator/live: start a bulk upsert run, trigger a split (throughput increase or fault injection 410/1002 on one range), assert every item succeeds and some items report a different PK range id than before."
+        }
+      ],
+      "peer_sdk_refs": []
+    },
+    {
+      "behavior_id": "B-BATCH-009",
+      "title": "Bulk congestion control adjusts per-range concurrency additively up and multiplicatively down on throttling",
+      "lane_ids": [
+        "F-20"
+      ],
+      "component_ids": [
+        "core.batch-bulk"
+      ],
+      "source_refs": [
+        "Microsoft.Azure.Cosmos/src/Batch/BatchAsyncStreamer.cs:257-306",
+        "Microsoft.Azure.Cosmos/src/Batch/BatchPartitionMetric.cs:11-88"
+      ],
+      "statement": "Each partition key range streamer starts at degree of concurrency 1 and every 1000 ms adjusts it from BatchPartitionMetric: when no throttles were seen it increases by 1 (up to the limiter maximum, 50); when throttles were seen it decreases by 5 (minimum 1).",
+      "cells": {
+        "api": "bulk point operations",
+        "status": "429",
+        "scope": "per partition key range"
+      },
+      "authority": "SDK source at the pin (current behavior, not a documented contract).",
+      "cosmos_concept_refs": [
+        "cosmosdb-design-docs:src/content/docs/11-request-units-throttling.mdx#a-hot-partition-can-hide-behind-an-aggregate",
+        "cosmosdb-design-docs:src/content/docs/11-request-units-throttling.mdx#match-the-mitigation-to-the-constraint"
+      ],
+      "interacts_with": [
+        "B-BATCH-007"
+      ],
+      "tests": [
+        {
+          "test_id": "Microsoft.Azure.Cosmos.Tests::Microsoft.Azure.Cosmos.Tests.BatchAsyncStreamerTests.ValidatesCongestionControlAsync",
+          "file": "Microsoft.Azure.Cosmos/tests/Microsoft.Azure.Cosmos.Tests/Batch/BatchAsyncStreamerTests.cs",
+          "line": 155,
+          "end_line": 183,
+          "kind": "unit",
+          "categories": [],
+          "evidence_level": "V1",
+          "assertion_lines": [
+            161,
+            182
+          ],
+          "assertion_summary": "Asserts the limiter's degree of concurrency rises above 1 after successful dispatches (additive increase only). Never sends 429, so the multiplicative decrease is untested.",
+          "ci_jobs": [
+            {
+              "job_id": "pr.unit",
+              "selection": "declared-filter-match",
+              "compiled": "yes",
+              "advisory": false,
+              "execution": "unknown",
+              "required": "unknown"
+            },
+            {
+              "job_id": "pr.unit.coverage",
+              "selection": "declared-filter-match",
+              "compiled": "yes",
+              "advisory": false,
+              "execution": "unknown",
+              "required": "unknown"
+            },
+            {
+              "job_id": "pr.preview.unit",
+              "selection": "declared-filter-match",
+              "compiled": "yes",
+              "advisory": false,
+              "execution": "unknown",
+              "required": "unknown"
+            }
+          ],
+          "transport": "mock",
+          "covers_cells": [
+            "additive increase"
+          ]
+        }
+      ],
+      "gaps": [
+        {
+          "gap_id": "G-BATCH-009-1",
+          "severity": "high",
+          "summary": "The multiplicative decrease on throttling (BatchAsyncStreamer.cs:257-306) has no test; a regression would let bulk keep maximum concurrency against a throttled partition.",
+          "suggested_test": "Unit: streamer with an executor returning 429 for every item after concurrency has grown to >=6; after one congestion interval assert available concurrency dropped by 5 (and never below 1)."
+        }
+      ],
+      "peer_sdk_refs": []
+    },
+    {
+      "behavior_id": "B-BATCH-010",
+      "title": "Bulk isolates per-item failures, honors cancellation and completes pending items on dispose",
+      "lane_ids": [
+        "F-20"
+      ],
+      "component_ids": [
+        "core.batch-bulk"
+      ],
+      "source_refs": [
+        "Microsoft.Azure.Cosmos/src/Batch/BatchAsyncBatcher.cs:133-223",
+        "Microsoft.Azure.Cosmos/src/Batch/ItemBatchOperationContext.cs:77-140",
+        "Microsoft.Azure.Cosmos/src/Batch/BatchAsyncContainerExecutor.cs:137-158",
+        "Microsoft.Azure.Cosmos/src/Batch/BatchAsyncStreamer.cs:147-171"
+      ],
+      "statement": "A batch-level exception or failed request creation fails all items of that batch; items with fewer responses than operations fail individually; a caller's cancellation cancels only that item (including during a retry delay) without cancelling siblings; adding after dispose fails, and disposing between routing and re-add completes the operation instead of leaving it pending.",
+      "cells": {
+        "api": "bulk point operations",
+        "lifecycle": "exception, cancellation, dispose"
+      },
+      "authority": "SDK source at the pin (current behavior, not a documented contract).",
+      "cosmos_concept_refs": [
+        "cosmosdb-design-docs:src/content/docs/17-status-codes-and-sdk-retries.mdx#429-evaluate-the-wait-budget"
+      ],
+      "interacts_with": [
+        "B-BATCH-006",
+        "B-BATCH-007"
+      ],
+      "tests": [
+        {
+          "test_id": "Microsoft.Azure.Cosmos.Tests::Microsoft.Azure.Cosmos.Tests.BatchAsyncBatcherTests.ExceptionsFailOperationsAsync",
+          "file": "Microsoft.Azure.Cosmos/tests/Microsoft.Azure.Cosmos.Tests/Batch/BatchAsyncBatcherTests.cs",
+          "line": 432,
+          "end_line": 450,
+          "kind": "unit",
+          "categories": [],
+          "evidence_level": "V2",
+          "assertion_lines": [
+            446,
+            447,
+            448,
+            449
+          ],
+          "assertion_summary": "Executor throws; asserts every item task faults with that exception.",
+          "ci_jobs": [
+            {
+              "job_id": "pr.unit",
+              "selection": "declared-filter-match",
+              "compiled": "yes",
+              "advisory": false,
+              "execution": "unknown",
+              "required": "unknown"
+            },
+            {
+              "job_id": "pr.unit.coverage",
+              "selection": "declared-filter-match",
+              "compiled": "yes",
+              "advisory": false,
+              "execution": "unknown",
+              "required": "unknown"
+            },
+            {
+              "job_id": "pr.preview.unit",
+              "selection": "declared-filter-match",
+              "compiled": "yes",
+              "advisory": false,
+              "execution": "unknown",
+              "required": "unknown"
+            }
+          ],
+          "transport": "mock",
+          "covers_cells": [
+            "exception fails batch"
+          ]
+        },
+        {
+          "test_id": "Microsoft.Azure.Cosmos.Tests::Microsoft.Azure.Cosmos.Tests.BatchAsyncContainerExecutorTests.CancellationPreventsDelayedRetry",
+          "file": "Microsoft.Azure.Cosmos/tests/Microsoft.Azure.Cosmos.Tests/Batch/BatchAsyncContainerExecutorTests.cs",
+          "line": 268,
+          "end_line": 314,
+          "kind": "unit",
+          "categories": [],
+          "evidence_level": "V2",
+          "assertion_lines": [
+            311,
+            313
+          ],
+          "assertion_summary": "Cancelling during a 429 retry delay cancels the item and prevents the retry send.",
+          "ci_jobs": [
+            {
+              "job_id": "pr.unit",
+              "selection": "declared-filter-match",
+              "compiled": "yes",
+              "advisory": false,
+              "execution": "unknown",
+              "required": "unknown"
+            },
+            {
+              "job_id": "pr.unit.coverage",
+              "selection": "declared-filter-match",
+              "compiled": "yes",
+              "advisory": false,
+              "execution": "unknown",
+              "required": "unknown"
+            },
+            {
+              "job_id": "pr.preview.unit",
+              "selection": "declared-filter-match",
+              "compiled": "yes",
+              "advisory": false,
+              "execution": "unknown",
+              "required": "unknown"
+            }
+          ],
+          "transport": "mock",
+          "covers_cells": [
+            "cancellation during retry"
+          ]
+        },
+        {
+          "test_id": "Microsoft.Azure.Cosmos.Tests::Microsoft.Azure.Cosmos.Tests.BatchAsyncContainerExecutorTests.CallerCancellationDuringDelayedRetryDoesNotCancelSibling",
+          "file": "Microsoft.Azure.Cosmos/tests/Microsoft.Azure.Cosmos.Tests/Batch/BatchAsyncContainerExecutorTests.cs",
+          "line": 316,
+          "end_line": 374,
+          "kind": "unit",
+          "categories": [],
+          "evidence_level": "V2",
+          "assertion_lines": [
+            366,
+            373
+          ],
+          "assertion_summary": "One caller cancels during delay; the sibling item still completes OK.",
+          "ci_jobs": [
+            {
+              "job_id": "pr.unit",
+              "selection": "declared-filter-match",
+              "compiled": "yes",
+              "advisory": false,
+              "execution": "unknown",
+              "required": "unknown"
+            },
+            {
+              "job_id": "pr.unit.coverage",
+              "selection": "declared-filter-match",
+              "compiled": "yes",
+              "advisory": false,
+              "execution": "unknown",
+              "required": "unknown"
+            },
+            {
+              "job_id": "pr.preview.unit",
+              "selection": "declared-filter-match",
+              "compiled": "yes",
+              "advisory": false,
+              "execution": "unknown",
+              "required": "unknown"
+            }
+          ],
+          "transport": "mock",
+          "covers_cells": [
+            "sibling isolation"
+          ]
+        },
+        {
+          "test_id": "Microsoft.Azure.Cosmos.Tests::Microsoft.Azure.Cosmos.Tests.BatchAsyncContainerExecutorTests.DisposeBetweenRoutingAndReAddCompletesOperation",
+          "file": "Microsoft.Azure.Cosmos/tests/Microsoft.Azure.Cosmos.Tests/Batch/BatchAsyncContainerExecutorTests.cs",
+          "line": 376,
+          "end_line": 422,
+          "kind": "unit",
+          "categories": [],
+          "evidence_level": "V2",
+          "assertion_lines": [
+            418,
+            420
+          ],
+          "assertion_summary": "Dispose after routing but before re-add; the operation completes (no hang).",
+          "ci_jobs": [
+            {
+              "job_id": "pr.unit",
+              "selection": "declared-filter-match",
+              "compiled": "yes",
+              "advisory": false,
+              "execution": "unknown",
+              "required": "unknown"
+            },
+            {
+              "job_id": "pr.unit.coverage",
+              "selection": "declared-filter-match",
+              "compiled": "yes",
+              "advisory": false,
+              "execution": "unknown",
+              "required": "unknown"
+            },
+            {
+              "job_id": "pr.preview.unit",
+              "selection": "declared-filter-match",
+              "compiled": "yes",
+              "advisory": false,
+              "execution": "unknown",
+              "required": "unknown"
+            }
+          ],
+          "transport": "mock",
+          "covers_cells": [
+            "dispose race"
+          ]
+        },
+        {
+          "test_id": "Microsoft.Azure.Cosmos.Tests::Microsoft.Azure.Cosmos.Tests.BatchAsyncStreamerTests.AddAfterDisposeFails",
+          "file": "Microsoft.Azure.Cosmos/tests/Microsoft.Azure.Cosmos.Tests/Batch/BatchAsyncStreamerTests.cs",
+          "line": 133,
+          "end_line": 153,
+          "kind": "unit",
+          "categories": [],
+          "evidence_level": "V2",
+          "assertion_lines": [
+            151,
+            152
+          ],
+          "assertion_summary": "Adding to a disposed streamer throws.",
+          "ci_jobs": [
+            {
+              "job_id": "pr.unit",
+              "selection": "declared-filter-match",
+              "compiled": "yes",
+              "advisory": false,
+              "execution": "unknown",
+              "required": "unknown"
+            },
+            {
+              "job_id": "pr.unit.coverage",
+              "selection": "declared-filter-match",
+              "compiled": "yes",
+              "advisory": false,
+              "execution": "unknown",
+              "required": "unknown"
+            },
+            {
+              "job_id": "pr.preview.unit",
+              "selection": "declared-filter-match",
+              "compiled": "yes",
+              "advisory": false,
+              "execution": "unknown",
+              "required": "unknown"
+            }
+          ],
+          "transport": "none",
+          "covers_cells": [
+            "add after dispose"
+          ]
+        }
+      ],
+      "gaps": [],
+      "peer_sdk_refs": []
+    },
+    {
+      "behavior_id": "B-BATCH-011",
+      "title": "Patch validates arguments and serializes operations into a PATCH request body",
+      "lane_ids": [
+        "F-21"
+      ],
+      "component_ids": [
+        "core.patch"
+      ],
+      "source_refs": [
+        "Microsoft.Azure.Cosmos/src/Resource/Container/ContainerCore.Items.cs:1173-1228",
+        "Microsoft.Azure.Cosmos/src/Patch/PatchOperationCore.cs:21-22",
+        "Microsoft.Azure.Cosmos/src/Patch/PatchOperationsJsonConverter.cs:40-117"
+      ],
+      "statement": "PatchItemAsync/PatchItemStreamAsync throw ArgumentNullException for a null/blank id, null partition key, null/empty operation list, or a null operation path, and otherwise send OperationType.Patch whose JSON body has an optional 'condition' (FilterPredicate) and an 'operations' array of {op, path, from/value}; custom serializers serialize only value-bearing, non-stream operation values; the server rejects invalid patch (400) and missing items (404).",
+      "cells": {
+        "api": "PatchItemAsync / PatchItemStreamAsync",
+        "operations": "add/remove/replace/set/increment/move",
+        "status": "ArgumentNullException, 400, 404"
+      },
+      "authority": "SDK source at the pin (current behavior, not a documented contract).",
+      "cosmos_concept_refs": [],
+      "interacts_with": [
+        "B-BATCH-012"
+      ],
+      "concept_ref_waiver": "No cosmosdb-design-docs document covers partial document update (patch) semantics or its request body; grep of src/content/docs for patch/ETag/412 found no relevant section.",
+      "tests": [
+        {
+          "test_id": "Microsoft.Azure.Cosmos.Tests::Microsoft.Azure.Cosmos.Tests.PatchOperationTests.ThrowsOnNullArguement",
+          "file": "Microsoft.Azure.Cosmos/tests/Microsoft.Azure.Cosmos.Tests/Patch/PatchOperationTests.cs",
+          "line": 23,
+          "end_line": 45,
+          "kind": "unit",
+          "categories": [],
+          "evidence_level": "V2",
+          "assertion_lines": [
+            33,
+            43
+          ],
+          "assertion_summary": "Null path throws ArgumentNullException for the operation factories.",
+          "ci_jobs": [
+            {
+              "job_id": "pr.unit",
+              "selection": "declared-filter-match",
+              "compiled": "yes",
+              "advisory": false,
+              "execution": "unknown",
+              "required": "unknown"
+            },
+            {
+              "job_id": "pr.unit.coverage",
+              "selection": "declared-filter-match",
+              "compiled": "yes",
+              "advisory": false,
+              "execution": "unknown",
+              "required": "unknown"
+            },
+            {
+              "job_id": "pr.preview.unit",
+              "selection": "declared-filter-match",
+              "compiled": "yes",
+              "advisory": false,
+              "execution": "unknown",
+              "required": "unknown"
+            }
+          ],
+          "transport": "none",
+          "covers_cells": [
+            "null path"
+          ]
+        },
+        {
+          "test_id": "Microsoft.Azure.Cosmos.Tests::Microsoft.Azure.Cosmos.Tests.PatchOperationTests.VerifyPatchItemOperation",
+          "file": "Microsoft.Azure.Cosmos/tests/Microsoft.Azure.Cosmos.Tests/Patch/PatchOperationTests.cs",
+          "line": 76,
+          "end_line": 143,
+          "kind": "unit",
+          "categories": [],
+          "evidence_level": "V2",
+          "assertion_lines": [
+            97,
+            98,
+            99,
+            100,
+            101,
+            135,
+            136,
+            137
+          ],
+          "assertion_summary": "Mock handler: PatchItemAsync sends OperationType.Patch with the expected operations/options.",
+          "ci_jobs": [
+            {
+              "job_id": "pr.unit",
+              "selection": "declared-filter-match",
+              "compiled": "yes",
+              "advisory": false,
+              "execution": "unknown",
+              "required": "unknown"
+            },
+            {
+              "job_id": "pr.unit.coverage",
+              "selection": "declared-filter-match",
+              "compiled": "yes",
+              "advisory": false,
+              "execution": "unknown",
+              "required": "unknown"
+            },
+            {
+              "job_id": "pr.preview.unit",
+              "selection": "declared-filter-match",
+              "compiled": "yes",
+              "advisory": false,
+              "execution": "unknown",
+              "required": "unknown"
+            }
+          ],
+          "data_driven": true,
+          "transport": "mock",
+          "covers_cells": [
+            "OperationType.Patch"
+          ]
+        },
+        {
+          "test_id": "Microsoft.Azure.Cosmos.Tests::Microsoft.Azure.Cosmos.Tests.CosmosSerializerCoreTests.ValidatePatchOperationSerialization",
+          "file": "Microsoft.Azure.Cosmos/tests/Microsoft.Azure.Cosmos.Tests/CosmosSerializerCoreTests.cs",
+          "line": 94,
+          "end_line": 130,
+          "kind": "unit",
+          "categories": [],
+          "evidence_level": "V2",
+          "assertion_lines": [
+            111,
+            117,
+            122,
+            129
+          ],
+          "assertion_summary": "Custom serializer used only for value-bearing non-stream operations.",
+          "ci_jobs": [
+            {
+              "job_id": "pr.unit",
+              "selection": "declared-filter-match",
+              "compiled": "yes",
+              "advisory": false,
+              "execution": "unknown",
+              "required": "unknown"
+            },
+            {
+              "job_id": "pr.unit.coverage",
+              "selection": "declared-filter-match",
+              "compiled": "yes",
+              "advisory": false,
+              "execution": "unknown",
+              "required": "unknown"
+            },
+            {
+              "job_id": "pr.preview.unit",
+              "selection": "declared-filter-match",
+              "compiled": "yes",
+              "advisory": false,
+              "execution": "unknown",
+              "required": "unknown"
+            }
+          ],
+          "transport": "none",
+          "covers_cells": [
+            "custom serializer values"
+          ]
+        },
+        {
+          "test_id": "Microsoft.Azure.Cosmos.EmulatorTests::Microsoft.Azure.Cosmos.SDK.EmulatorTests.CosmosItemTests.ItemPatchFailureTest",
+          "file": "Microsoft.Azure.Cosmos/tests/Microsoft.Azure.Cosmos.EmulatorTests/CosmosItemTests.cs",
+          "line": 2479,
+          "end_line": 2549,
+          "kind": "emulator",
+          "categories": [],
+          "evidence_level": "V2",
+          "assertion_lines": [
+            2504,
+            2522
+          ],
+          "assertion_summary": "Emulator: patch of a missing item -> 404; invalid patch -> 400.",
+          "ci_jobs": [
+            {
+              "job_id": "pr.emulator.2",
+              "selection": "declared-filter-match",
+              "compiled": "yes",
+              "advisory": false,
+              "execution": "unknown",
+              "required": "unknown"
+            }
+          ],
+          "transport": "unknown",
+          "covers_cells": [
+            "404 missing",
+            "400 invalid"
+          ]
+        }
+      ],
+      "gaps": [
+        {
+          "gap_id": "G-BATCH-011-1",
+          "severity": "medium",
+          "summary": "No unit test pins the single-item PatchSpec JSON body (top-level 'condition' and 'operations' with op/path/value/from); only DistributedTransactionSerializerTests covers 'condition' for DTX.",
+          "suggested_test": "Unit: serialize PatchSpec(ops=[Set('/a',1), Move('/b','/c')], FilterPredicate='from c where c.x = 1') with PatchOperationsJsonConverter; assert exact JSON {condition, operations:[{op:'set',path:'/a',value:1},{op:'move',from:'/b',path:'/c'}]} and that 'condition' is omitted when blank."
+        },
+        {
+          "gap_id": "G-BATCH-011-2",
+          "severity": "low",
+          "summary": "Patch (incl. non-idempotent increment/add-to-array) is retried like any write; no idempotency guard or documented decision, and no test covers a retried patch after a lost response.",
+          "suggested_test": "Product decision first; then unit with a transport that applies the patch but drops the response once, asserting the documented outcome (single or double application)."
+        }
+      ],
+      "peer_sdk_refs": []
+    },
+    {
+      "behavior_id": "B-BATCH-012",
+      "title": "Conditional patch (filter predicate or If-Match) returns 412 without applying, and patch works inside batch and bulk",
+      "lane_ids": [
+        "F-21",
+        "F-19",
+        "F-20"
+      ],
+      "component_ids": [
+        "core.patch",
+        "core.batch-bulk"
+      ],
+      "source_refs": [
+        "Microsoft.Azure.Cosmos/src/Patch/PatchOperationsJsonConverter.cs:40-117",
+        "Microsoft.Azure.Cosmos/src/Patch/PatchItemRequestOptions.cs",
+        "Microsoft.Azure.Cosmos/src/Batch/ServerBatchRequest.cs:135-172"
+      ],
+      "statement": "A patch whose FilterPredicate does not match the stored item, or whose IfMatchEtag is stale, fails with 412 PreconditionFailed and leaves the item unchanged; a matching predicate applies the patch (200). Patch operations (with optional filter predicate) are supported in transactional batch and in bulk with per-item results.",
+      "cells": {
+        "api": "PatchItemAsync, TransactionalBatch.PatchItem, bulk patch",
+        "status": "200, 412"
+      },
+      "authority": "Service contract for conditional patch (public docs) and SDK source for carrying the predicate in PatchSpec.",
+      "cosmos_concept_refs": [],
+      "interacts_with": [
+        "B-BATCH-011",
+        "B-BATCH-001",
+        "B-BATCH-006"
+      ],
+      "concept_ref_waiver": "No cosmosdb-design-docs document covers conditional patch (filter predicate) or If-Match optimistic concurrency; grep of src/content/docs for patch/ETag/412 found no relevant section.",
+      "tests": [
+        {
+          "test_id": "Microsoft.Azure.Cosmos.EmulatorTests::Microsoft.Azure.Cosmos.SDK.EmulatorTests.CosmosItemTests.PatchConditionTest",
+          "file": "Microsoft.Azure.Cosmos/tests/Microsoft.Azure.Cosmos.EmulatorTests/CosmosItemTests.cs",
+          "line": 2825,
+          "end_line": 2913,
+          "kind": "emulator",
+          "categories": [],
+          "evidence_level": "V2",
+          "assertion_lines": [
+            2869,
+            2896
+          ],
+          "assertion_summary": "Emulator: non-matching predicate -> 412, matching -> 200.",
+          "ci_jobs": [
+            {
+              "job_id": "pr.emulator.2",
+              "selection": "declared-filter-match",
+              "compiled": "yes",
+              "advisory": false,
+              "execution": "unknown",
+              "required": "unknown"
+            }
+          ],
+          "transport": "unknown",
+          "covers_cells": [
+            "filter predicate single item"
+          ]
+        },
+        {
+          "test_id": "Microsoft.Azure.Cosmos.EmulatorTests::Microsoft.Azure.Cosmos.SDK.EmulatorTests.CosmosItemTests.BatchPatchConditionTest",
+          "file": "Microsoft.Azure.Cosmos/tests/Microsoft.Azure.Cosmos.EmulatorTests/CosmosItemTests.cs",
+          "line": 2734,
+          "end_line": 2823,
+          "kind": "emulator",
+          "categories": [],
+          "evidence_level": "V2",
+          "assertion_lines": [
+            2778,
+            2806
+          ],
+          "assertion_summary": "Emulator: predicate in a batch patch -> 412 envelope, then 200.",
+          "ci_jobs": [
+            {
+              "job_id": "pr.emulator.2",
+              "selection": "declared-filter-match",
+              "compiled": "yes",
+              "advisory": false,
+              "execution": "unknown",
+              "required": "unknown"
+            }
+          ],
+          "transport": "unknown",
+          "covers_cells": [
+            "filter predicate in batch"
+          ]
+        },
+        {
+          "test_id": "Microsoft.Azure.Cosmos.EmulatorTests::Microsoft.Azure.Cosmos.SDK.EmulatorTests.CosmosItemTests.ItemPatchFailureTest",
+          "file": "Microsoft.Azure.Cosmos/tests/Microsoft.Azure.Cosmos.EmulatorTests/CosmosItemTests.cs",
+          "line": 2479,
+          "end_line": 2549,
+          "kind": "emulator",
+          "categories": [],
+          "evidence_level": "V2",
+          "assertion_lines": [
+            2545
+          ],
+          "assertion_summary": "Emulator: stale IfMatchEtag on patch -> 412.",
+          "ci_jobs": [
+            {
+              "job_id": "pr.emulator.2",
+              "selection": "declared-filter-match",
+              "compiled": "yes",
+              "advisory": false,
+              "execution": "unknown",
+              "required": "unknown"
+            }
+          ],
+          "transport": "unknown",
+          "covers_cells": [
+            "If-Match 412"
+          ]
+        },
+        {
+          "test_id": "Microsoft.Azure.Cosmos.EmulatorTests::Microsoft.Azure.Cosmos.SDK.EmulatorTests.CosmosAadLiveDataPlaneTests.AadItemPatchWithFilterPredicateAsync",
+          "file": "Microsoft.Azure.Cosmos/tests/Microsoft.Azure.Cosmos.EmulatorTests/CosmosAadLiveDataPlaneTests.cs",
+          "line": 151,
+          "end_line": 186,
+          "kind": "emulator",
+          "categories": [
+            "MultiRegionAad"
+          ],
+          "evidence_level": "V2",
+          "assertion_lines": [
+            177,
+            180
+          ],
+          "assertion_summary": "Live AAD: non-matching predicate -> 412 and item unchanged.",
+          "ci_jobs": [
+            {
+              "job_id": "pr.aad",
+              "selection": "declared-filter-match",
+              "compiled": "yes",
+              "advisory": false,
+              "execution": "unknown",
+              "required": "unknown"
+            }
+          ],
+          "transport": "unknown",
+          "covers_cells": [
+            "filter predicate live",
+            "unchanged after 412"
+          ]
+        },
+        {
+          "test_id": "Microsoft.Azure.Cosmos.EmulatorTests::Microsoft.Azure.Cosmos.SDK.EmulatorTests.BatchSinglePartitionKeyTests.BatchCreateAndPatchAsync",
+          "file": "Microsoft.Azure.Cosmos/tests/Microsoft.Azure.Cosmos.EmulatorTests/Batch/BatchSinglePartitionKeyTests.cs",
+          "line": 648,
+          "end_line": 672,
+          "kind": "emulator",
+          "categories": [
+            "Batch"
+          ],
+          "evidence_level": "V2",
+          "assertion_lines": [
+            668,
+            669
+          ],
+          "assertion_summary": "Emulator: create + patch in one batch -> Created, OK (verify-read in helper).",
+          "ci_jobs": [
+            {
+              "job_id": "pr.emulator.1",
+              "selection": "declared-filter-match",
+              "compiled": "yes",
+              "advisory": false,
+              "execution": "unknown",
+              "required": "unknown"
+            }
+          ],
+          "transport": "unknown",
+          "covers_cells": [
+            "patch in batch"
+          ]
+        },
+        {
+          "test_id": "Microsoft.Azure.Cosmos.EmulatorTests::Microsoft.Azure.Cosmos.SDK.EmulatorTests.CosmosItemBulkTests.PatchItem_WithBulk",
+          "file": "Microsoft.Azure.Cosmos/tests/Microsoft.Azure.Cosmos.EmulatorTests/Batch/CosmosItemBulkTests.cs",
+          "line": 572,
+          "end_line": 611,
+          "kind": "emulator",
+          "categories": [
+            "Batch"
+          ],
+          "evidence_level": "V2",
+          "assertion_lines": [
+            603,
+            604,
+            605,
+            606,
+            607,
+            608,
+            609
+          ],
+          "assertion_summary": "Emulator bulk patch returns 200 with the patched value and per-item metadata.",
+          "ci_jobs": [
+            {
+              "job_id": "pr.emulator.1",
+              "selection": "declared-filter-match",
+              "compiled": "yes",
+              "advisory": false,
+              "execution": "unknown",
+              "required": "unknown"
+            }
+          ],
+          "transport": "unknown",
+          "covers_cells": [
+            "patch in bulk"
+          ]
+        }
+      ],
+      "gaps": [
+        {
+          "gap_id": "G-BATCH-012-1",
+          "severity": "medium",
+          "summary": "If-Match 412 on patch is not exercised in the in-memory suite (pr.inmemory.items runs only success/stream/serializer patch tests) although the emulator supports If-Match.",
+          "suggested_test": "In-memory: create item, patch with a stale IfMatchEtag; assert 412 and the item unchanged; then with the current ETag assert 200."
+        },
+        {
+          "gap_id": "G-BATCH-012-2",
+          "severity": "low",
+          "summary": "Filter predicate on a bulk patch item is untested (bulk does not reject PatchItemRequestOptions.FilterPredicate).",
+          "suggested_test": "Emulator: bulk patch with a non-matching predicate; assert that item 412 while siblings succeed."
+        }
+      ],
+      "peer_sdk_refs": []
+    }
+  ]
+}

@@ -28,6 +28,7 @@ See the [source-access boundary](research/java-sdk/source-access.json).
 | [Paused-Java backlog](suicide-squad-design.md#194-stable-checkpoint-and-net-first-transition) | Resume Java only when explicitly reactivated; no new Java investigation is required to hand off |
 | [.NET design context handoff](https://github.com/kushagraThapar/SuicideSquad/blob/d9d02138e7fa72b32bfcc72dd63028d208004297/docs/dotnet/design-handoff.md) | Immutable separate contribution; not a claim that the file is on the default branch or that SDK investigation has begun |
 | [.NET specifications and preservation ledger](assurance/README.md) | Preserved project contracts, matrix/plan layers, M-01 records and retry/HTTP2 specs from five pinned SDK PR heads; validator relocation remains a flagged dependency |
+| [.NET behavior-to-test traceability map](dotnet/traceability/README.md) | First slice: changed path → component → behaviors → tests (evidence level) → declared PR CI jobs → review-risk tier; consumed by `tools/dotnet-traceability/lookup.py` |
 
 **Current ownership (2026-11-09 user direction):** versioned project contracts,
 invariants, documentation and development specs belong only in SuicideSquad;
