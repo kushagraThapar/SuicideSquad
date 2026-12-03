@@ -1406,7 +1406,7 @@ Components: `core.query`. Best evidence: **V1**. Concepts: cosmosdb-design-docs:
 
 Gaps:
 - **G-QUERY-004-1** (high; unit; risk 8; full on unmerged SDK branch `kushagrathapar-dotnet-unit-gap-tests` @4540869a; in-memory blocked by EMU-QUERY-OFFSET-CONTINUATION): No PR unit test asserts streaming ORDER BY output is in sort order and duplicate-free when resuming from continuations across a split/merge; the split test checks only the count.
-- **G-QUERY-004-2** (medium; unit; risk 6; full on unmerged SDK branch `kushagrathapar-unit-gaps-query-change-feed` @51acd6fd; in-memory blocked by EMU-QUERY-OFFSET-CONTINUATION): Ties (equal ORDER BY values spanning partitions and page boundaries) resumed via continuation are not specifically asserted to be neither skipped nor repeated.
+- **G-QUERY-004-2** (medium; unit; risk 6; full on unmerged SDK branch `kushagrathapar-unit-gaps-query-change-feed` @8c37596b; in-memory blocked by EMU-QUERY-OFFSET-CONTINUATION): Ties (equal ORDER BY values spanning partitions and page boundaries) resumed via continuation are not specifically asserted to be neither skipped nor repeated.
 
 ### B-QUERY-005: Continuation tokens are parsed and validated per pipeline; malformed tokens fail with MalformedContinuationToken (400) and parallel tokens map onto split/merged ranges on resume
 
@@ -1422,7 +1422,7 @@ Components: `core.query`. Best evidence: **V2**. Concepts: cosmosdb-design-docs:
 | `Microsoft.Azure.Cosmos.Tests.Query.ContinuationResumeLogicTests.ResumeOnASplit` (ContinuationResumeLogicTests.cs:143) | V1 | Parallel token for a parent range maps onto both children after a split; assertions in helper RunTryGetInitializationInfo (outside span). | Microsoft.Azure.Cosmos.Tests, Microsoft.Azure.Cosmos.Tests Coverage, Preview Tests Release (PREVIEW Microsoft.Azure.Cosmos.Tests) |
 
 Gaps:
-- **G-QUERY-005-1** (medium; unit #4; risk 5; partial on unmerged SDK branch `kushagrathapar-unit-gaps-query-change-feed` @51acd6fd): QueryTests.TestQueryNonExistentRangeInContinuationToken (resume with a token naming a range that no longer exists) is [Ignore]d and in no PR job; the end-to-end 400-vs-resume outcome is unasserted.
+- **G-QUERY-005-1** (medium; unit #4; risk 5; partial on unmerged SDK branch `kushagrathapar-unit-gaps-query-change-feed` @8c37596b): QueryTests.TestQueryNonExistentRangeInContinuationToken (resume with a token naming a range that no longer exists) is [Ignore]d and in no PR job; the end-to-end 400-vs-resume outcome is unasserted.
 
 ### B-QUERY-006: Aggregates (COUNT/SUM/MIN/MAX/AVG and DCOUNT) are combined client-side across partitions and pages into a single result
 
@@ -1482,7 +1482,7 @@ Components: `core.query`, `core.pagination-readfeed`. Best evidence: **V2**. Con
 | `Microsoft.Azure.Cosmos.EmulatorTests.Query.SanityQueryTests.QueryIteratorsDoNotMutateMaxItemCount` (SanityQueryTests.cs:80) | V2 | TOP 2 ORDER BY on a multi-partition container: asserts the caller QueryRequestOptions.MaxItemCount is unchanged after iteration and results are as expected. | EmulatorTests Release - Client Telemetry, Query, ChangeFeed, ReadFeed, Batch |
 
 Gaps:
-- **G-QUERY-009-1** (medium; unit #5; risk 4; partial on unmerged SDK branch `kushagrathapar-unit-gaps-query-change-feed` @51acd6fd): No test identified asserts MaxItemCount defaults/negative values on the wire (x-ms-max-item-count) or that MaxBufferedItemCount bounds client buffering.
+- **G-QUERY-009-1** (medium; unit #5; risk 4; partial on unmerged SDK branch `kushagrathapar-unit-gaps-query-change-feed` @8c37596b): No test identified asserts MaxItemCount defaults/negative values on the wire (x-ms-max-item-count) or that MaxBufferedItemCount bounds client buffering.
 
 ### B-QUERY-010: Query requests carry isquery=true, application/query+json content type, continuation, correlated activity id and ODE headers; query-plan requests carry IsQueryPlanRequest and SupportedQueryFeatures
 
@@ -1794,7 +1794,7 @@ Components: `core.session`. Best evidence: **E1**. Concepts: cosmosdb-design-doc
 | `Microsoft.Azure.Cosmos.SessionContainerTest.TestSetSessionTokenOverwritesLowerLSN` (SessionContainerTest.cs:713) | E1 | Captures LSN 100 then 105; asserts LSN 105 stored. Same version/regions only. | Microsoft.Azure.Cosmos.Tests, Microsoft.Azure.Cosmos.Tests Coverage, Preview Tests Release (PREVIEW Microsoft.Azure.Cosmos.Tests) |
 
 Gaps:
-- **B-014-G1** (medium; unit; risk 6; full on unmerged SDK branch `kushagrathapar-unit-gaps-query-change-feed` @51acd6fd): Container-level capture is only tested with same-version, same-region tokens; version change (failover) and the InternalServerError on same-version region mismatch are only tested on VectorSessionToken directly, not through SessionContainer.SetSessionToken (where an exception would surface on a response path).
+- **B-014-G1** (medium; unit; risk 6; full on unmerged SDK branch `kushagrathapar-unit-gaps-query-change-feed` @8c37596b): Container-level capture is only tested with same-version, same-region tokens; version change (failover) and the InternalServerError on same-version region mismatch are only tested on VectorSessionToken directly, not through SessionContainer.SetSessionToken (where an exception would surface on a response path).
 
 ### B-SESSION-003: Vector session token parsing, Merge and IsValid follow version/global-LSN/region rules, including false-progress handling and same-version region mismatch rejection
 
@@ -2220,10 +2220,10 @@ Not coverage at the pin. Run evidence is as reported; re-read the assertions whe
 | G-QUERY-003-2 | closed-on-branch | full | `QuerySplitRefreshTests.SplitWithStaleChildLookup_RefreshesAndRetries` (V2) | - |
 | G-QUERY-004-1 | closed-on-branch | full | `OrderByCrossPartitionQueryPipelineStageTests.TestDrainWithStateSplitsAndMergeAsync` (V2) | - |
 | G-QUERY-004-2 | closed-on-branch | full | `QueryAdditionalGapTests.OrderByTies_ResumeEveryPageWithoutSkippingOrRepeating` (V2) | - |
-| G-QUERY-005-1 | partially-covered | partial | `ContinuationResumeLogicTests.ResumeOnASplit` (V2) | No end-to-end resume after split asserting remaining documents returned exactly once, or explicit 400 for an unmappable token. |
+| G-QUERY-005-1 | partially-covered | partial | `ContinuationResumeLogicTests.ResumeOnASplit` (V2)<br>`QueryAdditionalGapTests.ParallelResume_AfterTokenRangesSplit_ReturnsRemainingDocumentsExactlyOnce` (V2)<br>`QueryAdditionalGapTests.ParallelResume_TokenRangeNotResolvableInTopology_FailsWith400` (V2) | Both source branches of the proposed contract are now tested at 8c37596b (exactly-once resume after split; 400 for a token range absent from the target ranges). Closure still requires owner acceptance of the proposed criterion correction (the recorded criterion leaves the contract as 'whichever is documented'); the single-token realignment path and service-backed topology are not asserted. |
 | G-QUERY-007-1 | closed-on-branch | full | `GroupByQueryPipelineStageTests.MultiplePagesAcrossRanges` (V2) | - |
 | G-QUERY-008-1 | closed-on-branch | full | `TakeQueryPipelineStageTests.ResumeFromContinuation_RespectsRemainingTake` (V2) | - |
-| G-QUERY-009-1 | open | partial | `QueryAdditionalGapTests.ItemQuery_SendsWireHeadersAndResumes` (V2) | Negative MaxItemCount case not asserted on branch (probe row removed). MaxBufferedItemCount bound untested. |
+| G-QUERY-009-1 | open | partial | `QueryAdditionalGapTests.ItemQuery_SendsWireHeadersAndResumes` (V2) | Negative MaxItemCount row not asserted on branch (source normalizes it to int.MaxValue at CosmosQueryExecutionContextFactory.cs:894-898). MaxBufferedItemCount bound untested; source at 8c37596b shows no v3 pipeline consumer, so the owner must decide whether B is an honored bound or a documented no-op before acceptance can be met. |
 | G-QUERY-010-1 | closed-on-branch | full | `QueryAdditionalGapTests.ItemQuery_SendsWireHeadersAndResumes` (V2) | - |
 | G-QUERY-012-1 | closed-on-branch | full | `NameCacheStaleRetryQueryPipelineStageTests.RetriesOnceOnNameCacheStale` (V2) | - |
 | G-QUERY-014-1 | closed-on-branch | full | `LinqTranslationUnitTests.RepresentativeExpressionsTranslate` (V2) | - |

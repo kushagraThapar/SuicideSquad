@@ -2501,14 +2501,14 @@
         "cosmosdb-design-docs:src/content/docs/16-session-tokens.mdx#worked-version-change-example",
         "cosmosdb-design-docs:src/content/docs/16-session-tokens.mdx#validation-and-handling-boundaries"
       ],
-      "notes": "Whether an InternalServerErrorException surfacing from response capture (GatewayStoreModel/StoreClient) is the intended contract is uncertain; the test should lock in current behavior and flag the propagation question. Closed on unmerged branch kushagrathapar-unit-gaps-query-change-feed @ 51acd6fd after assertion-level verification.",
+      "notes": "Whether an InternalServerErrorException surfacing from response capture (GatewayStoreModel/StoreClient) is the intended contract is uncertain; the test should lock in current behavior and flag the propagation question. Closed on unmerged branch kushagrathapar-unit-gaps-query-change-feed after assertion-level verification (51acd6fd; evidence rebound at 8c37596b, test unchanged).",
       "branch_evidence": {
         "repository": "Azure/azure-cosmos-dotnet-v3",
         "branch": "kushagrathapar-unit-gaps-query-change-feed",
-        "commit": "51acd6fdcd4ed84fbbedccf39ee817fe7e4b8019",
+        "commit": "8c37596b0e286381dc00bf6d4c64cfe8f247b1f2",
         "merged": false,
         "coverage": "full",
-        "run_evidence": "E1-limited local receipts inspected in session d5a94d85 files: combined-debug.trx (GA Debug net6.0, 50/50, finished after head commit 51acd6fd) and combined-preview.trx (preview Release net6.0, 50/50, finished about 12 s before the head commit but after the final fixture fix; the IsPreview flag is not visible in the log); cf-misc-{baseline,mutants,restored}.trx, 408-retry-mutant.trx, and query-gap-validation/*-mutant(s).trx with patches. The mutation and baseline runs predate commits 161e422/076e5cf/51acd6fd and some query runs used a pre-fix wire-header fixture, so they bind by test name only; several mutations were compiled together. Tests were built with SDK 9 and executed on an isolated .NET 6 runtime on macOS ARM64. Branch base is upstream main 04e7bfa, not the map pin. No CI receipt. The disabled false-progress-merge value ran in a separate process (session-merge-disabled.trx, 1 passed), but the TRX does not show the environment variable, so that configuration's execution is report-only. No mutation exercised the equal-version region-mismatch rejection.",
+        "run_evidence": "E1-limited head-bound local receipts inspected in session d5a94d85 files/query-gap-validation/followup: final-ga-debug.log/.trx (HEAD=8c37596b, clean git status, DefineConstants TRACE;DEBUG, IsPreview empty, 52/52 passed, SHA256 6e949289...) and final-preview-release.log/.trx (HEAD=8c37596b, clean, IsPreview=true with PREVIEW;ENCRYPTIONPREVIEW defined, 52/52, SHA256 5c94e226...). Built with SDK 9, executed on isolated .NET 6.0.36 runtime, macOS ARM64. Branch base is upstream main 04e7bfa, not the map pin. No CI receipt. Disabled false-progress configuration: final-falseprogress-disabled-debug.log/.trx records HEAD=8c37596b, clean tree, AZURE_COSMOS_SESSION_TOKEN_FALSE_PROGRESS_MERGE_DISABLED=true in the receipt script's environment echo, and the test passing 1/1 in a separate process (SHA256 e6667f25...); this upgrades that branch from report-only to locally receipted. Earlier mutation runs predate the commits and bind by test name; no mutation exercised the equal-version region-mismatch rejection.",
         "reported_by": "SDK unit-test session d5a94d85 (unit-gap-results.md), relayed by coordinator; exact branch assertions independently verified by this map at 51acd6fd",
         "tests": [
           {
@@ -7382,7 +7382,7 @@
         "cosmosdb-design-docs:src/content/docs/07-query-engine.mdx#paging-without-early-exit",
         "cosmosdb-design-docs:src/content/docs/04-partitioning.mdx#topology-changes-the-serving-entries"
       ],
-      "notes": "The emulator helper validates order with continuations but its data is not built to stress ties. Closed on unmerged branch kushagrathapar-unit-gaps-query-change-feed @ 51acd6fd after assertion-level verification.",
+      "notes": "The emulator helper validates order with continuations but its data is not built to stress ties. Closed on unmerged branch kushagrathapar-unit-gaps-query-change-feed; first verified at 51acd6fd, re-verified at 8c37596b where the RID resume-filter wire field is now asserted.",
       "rank_in_class": null,
       "emulator_limitations": [
         "EMU-QUERY-OFFSET-CONTINUATION"
@@ -7390,33 +7390,32 @@
       "branch_evidence": {
         "repository": "Azure/azure-cosmos-dotnet-v3",
         "branch": "kushagrathapar-unit-gaps-query-change-feed",
-        "commit": "51acd6fdcd4ed84fbbedccf39ee817fe7e4b8019",
+        "commit": "8c37596b0e286381dc00bf6d4c64cfe8f247b1f2",
         "merged": false,
         "coverage": "full",
-        "run_evidence": "E1-limited local receipts inspected in session d5a94d85 files: combined-debug.trx (GA Debug net6.0, 50/50, finished after head commit 51acd6fd) and combined-preview.trx (preview Release net6.0, 50/50, finished about 12 s before the head commit but after the final fixture fix; the IsPreview flag is not visible in the log); cf-misc-{baseline,mutants,restored}.trx, 408-retry-mutant.trx, and query-gap-validation/*-mutant(s).trx with patches. The mutation and baseline runs predate commits 161e422/076e5cf/51acd6fd and some query runs used a pre-fix wire-header fixture, so they bind by test name only; several mutations were compiled together. Tests were built with SDK 9 and executed on an isolated .NET 6 runtime on macOS ARM64. Branch base is upstream main 04e7bfa, not the map pin. No CI receipt. A mutant dropping the RID from SqlQueryResumeFilter survived because the client-side RID seek compensates, so the RID wire field is not pinned; the seek comparison mutant at line 1476 is killed. The scripted backend's fidelity to the real service is assumed.",
+        "run_evidence": "E1-limited head-bound local receipts inspected in session d5a94d85 files/query-gap-validation/followup: final-ga-debug.log/.trx (HEAD=8c37596b, clean git status, DefineConstants TRACE;DEBUG, IsPreview empty, 52/52 passed, SHA256 6e949289...) and final-preview-release.log/.trx (HEAD=8c37596b, clean, IsPreview=true with PREVIEW;ENCRYPTIONPREVIEW defined, 52/52, SHA256 5c94e226...). Built with SDK 9, executed on isolated .NET 6.0.36 runtime, macOS ARM64. Branch base is upstream main 04e7bfa, not the map pin. No CI receipt. Mutation evidence: rid-null-mutant-recheck.log/.trx (finished 16:50:04, after 2022fcf 16:46:47 which introduced the RID-filter assertion; the later commit 8c37596b only makes the filter recorder thread-safe) replaces token?.Rid with null at OrderByCrossPartitionQueryPipelineStage.cs:981 and fails on the new assertion ('No target-range resume filter carried the last emitted _rid for document 24'); the log records no HEAD, so it binds by timestamp and test name. The earlier 2022fcf run raced on a non-thread-safe List recorder (superseded). The scripted backend's fidelity to the real service is assumed.",
         "reported_by": "SDK unit-test session d5a94d85 (unit-gap-results.md), relayed by coordinator; exact branch assertions independently verified by this map at 51acd6fd",
         "tests": [
           {
             "test_id": "Microsoft.Azure.Cosmos.Tests::Microsoft.Azure.Cosmos.Tests.Query.QueryAdditionalGapTests.OrderByTies_ResumeEveryPageWithoutSkippingOrRepeating",
             "file": "Microsoft.Azure.Cosmos/tests/Microsoft.Azure.Cosmos.Tests/Query/QueryAdditionalGapTests.cs",
-            "line": 119,
-            "end_line": 230,
+            "line": 213,
+            "end_line": 342,
             "kind": "unit",
             "categories": [],
             "evidence_level": "V2",
             "assertion_lines": [
-              204,
-              205,
-              207,
-              215,
-              220,
-              224,
-              225,
-              226,
-              227,
-              229
+              304,
+              307,
+              315,
+              325,
+              332,
+              336,
+              337,
+              339,
+              341
             ],
-            "assertion_summary": "Real OrderByCrossPartitionQueryPipelineStage.MonadicCreate over 4 ranges, 100 rows with 50/50 tied sort values, page size 7, stage recreated from each continuation: <=7 per page, >10 and <100 resumptions, ids equivalent 0..99, 100 distinct, non-decreasing order."
+            "assertion_summary": "Real OrderByCrossPartitionQueryPipelineStage.MonadicCreate over 4 ranges, 100 rows with 50/50 tied sort values, page size 7, stage recreated from each continuation: <=7 per page; after every resume some newly issued backend query carries a ResumeFilter with Exclude=false and non-null Rid whose ResourceId.Parse(Rid).Document == lastEmittedId+1 (line 325; filters captured in a ConcurrentQueue); >10 and <100 resumptions; ids equivalent 0..99, 100 distinct, non-decreasing order. Pins the RID wire field (previous surviving mutant now killed)."
           }
         ]
       }
@@ -7463,15 +7462,15 @@
         "cosmosdb-design-docs:src/content/docs/07-query-engine.mdx#paging-without-early-exit",
         "cosmosdb-design-docs:src/content/docs/04-partitioning.mdx#topology-changes-the-serving-entries"
       ],
-      "notes": "QueryTests.TestQueryNonExistentRangeInContinuationToken is [Ignore]d and not in any PR job; ResumeOnASplit (V1) only checks initialization info mapping. Partially covered on unmerged branch kushagrathapar-unit-gaps-query-change-feed @ 51acd6fd; remains unit. Proposed criterion correction needing owner acceptance: Contract is source-determinable: tokens carry EPK ranges; PartitionMapper maps by overlap; unresolvable target with >1 split range -> MalformedContinuationTokenException (400), single range realigns. Criterion should require exactly-once remaining docs for overlap-resolvable tokens and 400 for unresolvable ones rather than leave it open.",
+      "notes": "QueryTests.TestQueryNonExistentRangeInContinuationToken is [Ignore]d and not in any PR job; ResumeOnASplit (V1) only checks initialization info mapping. Partially covered on unmerged branch kushagrathapar-unit-gaps-query-change-feed (51acd6fd; strengthened at 8c37596b with split-resume and unresolvable-token tests); remains unit and not closed pending owner acceptance of the contract. Proposed criterion correction needing owner acceptance: Contract is source-determinable: tokens carry EPK ranges; PartitionMapper maps by overlap; unresolvable target with >1 split range -> MalformedContinuationTokenException (400), single range realigns. Criterion should require exactly-once remaining docs for overlap-resolvable tokens and 400 for unresolvable ones rather than leave it open.",
       "rank_in_class": 4,
       "branch_evidence": {
         "repository": "Azure/azure-cosmos-dotnet-v3",
         "branch": "kushagrathapar-unit-gaps-query-change-feed",
-        "commit": "51acd6fdcd4ed84fbbedccf39ee817fe7e4b8019",
+        "commit": "8c37596b0e286381dc00bf6d4c64cfe8f247b1f2",
         "merged": false,
         "coverage": "partial",
-        "run_evidence": "E1-limited local receipts inspected in session d5a94d85 files: combined-debug.trx (GA Debug net6.0, 50/50, finished after head commit 51acd6fd) and combined-preview.trx (preview Release net6.0, 50/50, finished about 12 s before the head commit but after the final fixture fix; the IsPreview flag is not visible in the log); cf-misc-{baseline,mutants,restored}.trx, 408-retry-mutant.trx, and query-gap-validation/*-mutant(s).trx with patches. The mutation and baseline runs predate commits 161e422/076e5cf/51acd6fd and some query runs used a pre-fix wire-header fixture, so they bind by test name only; several mutations were compiled together. Tests were built with SDK 9 and executed on an isolated .NET 6 runtime on macOS ARM64. Branch base is upstream main 04e7bfa, not the map pin. No CI receipt.",
+        "run_evidence": "E1-limited head-bound local receipts inspected in session d5a94d85 files/query-gap-validation/followup: final-ga-debug.log/.trx (HEAD=8c37596b, clean git status, DefineConstants TRACE;DEBUG, IsPreview empty, 52/52 passed, SHA256 6e949289...) and final-preview-release.log/.trx (HEAD=8c37596b, clean, IsPreview=true with PREVIEW;ENCRYPTIONPREVIEW defined, 52/52, SHA256 5c94e226...). Built with SDK 9, executed on isolated .NET 6.0.36 runtime, macOS ARM64. Branch base is upstream main 04e7bfa, not the map pin. No CI receipt. Mutation evidence (logs record no HEAD; both finished 16:44, before 2022fcf was committed at 16:46:47, and 8c37596b changes only the OrderBy tie test, so they bind by test name and timestamp): split-first-child-mutant (childRanges.Take(1) at CrossPartitionRangePageAsyncEnumerator.cs:147) fails CollectionAssert.AreEquivalent with 79/200; unresolvable-realign-mutant (splitRangesAndTokens.Count != 1 -> < 0 at PartitionMapper.cs:258) fails 'An unresolvable continuation must not silently resume on other ranges.'",
         "reported_by": "SDK unit-test session d5a94d85 (unit-gap-results.md), relayed by coordinator; exact branch assertions independently verified by this map at 51acd6fd",
         "tests": [
           {
@@ -7484,9 +7483,43 @@
             "evidence_level": "V2",
             "assertion_lines": [],
             "assertion_summary": "Pre-existing (not branch): parent-range token mapped onto child ranges."
+          },
+          {
+            "test_id": "Microsoft.Azure.Cosmos.Tests::Microsoft.Azure.Cosmos.Tests.Query.QueryAdditionalGapTests.ParallelResume_AfterTokenRangesSplit_ReturnsRemainingDocumentsExactlyOnce",
+            "file": "Microsoft.Azure.Cosmos/tests/Microsoft.Azure.Cosmos.Tests/Query/QueryAdditionalGapTests.cs",
+            "line": 121,
+            "end_line": 177,
+            "kind": "unit",
+            "categories": [],
+            "evidence_level": "V2",
+            "assertion_lines": [
+              141,
+              151,
+              168,
+              172,
+              173
+            ],
+            "assertion_summary": "Real ParallelCrossPartitionQueryPipelineStage.MonadicCreate over a FullPipelineTests in-memory document container (200 docs, numSplits:1, page size 7). For the first 3 pages every range named by the continuation is split before the stage is recreated from that continuation (provider refreshed). Asserts the topology grew to >=16 ranges and the resumed drain returns ids equivalent to all 200 exactly once. Covers overlap-resolvable tokens after split."
+          },
+          {
+            "test_id": "Microsoft.Azure.Cosmos.Tests::Microsoft.Azure.Cosmos.Tests.Query.QueryAdditionalGapTests.ParallelResume_TokenRangeNotResolvableInTopology_FailsWith400",
+            "file": "Microsoft.Azure.Cosmos/tests/Microsoft.Azure.Cosmos.Tests/Query/QueryAdditionalGapTests.cs",
+            "line": 179,
+            "end_line": 211,
+            "kind": "unit",
+            "categories": [],
+            "evidence_level": "V2",
+            "assertion_lines": [
+              187,
+              207,
+              208,
+              209,
+              210
+            ],
+            "assertion_summary": "Continuation for ranges[1] while target ranges are [ranges[0], ranges[2]] (token range absent from targets, multiple tokens): MonadicCreate fails with MalformedContinuationTokenException and ExceptionToCosmosException maps it to HttpStatusCode.BadRequest. Exercises the PartitionMapper.cs:256-261 rejection branch; the single-token realign branch (262-264) is not separately asserted here."
           }
         ],
-        "remaining": "No end-to-end resume after split asserting remaining documents returned exactly once, or explicit 400 for an unmappable token."
+        "remaining": "Both source branches of the proposed contract are now tested at 8c37596b (exactly-once resume after split; 400 for a token range absent from the target ranges). Closure still requires owner acceptance of the proposed criterion correction (the recorded criterion leaves the contract as 'whichever is documented'); the single-token realignment path and service-backed topology are not asserted."
       }
     },
     {
@@ -7690,15 +7723,15 @@
       "concept_refs": [
         "cosmosdb-design-docs:src/content/docs/07-query-engine.mdx#paging-without-early-exit"
       ],
-      "notes": "QueryIteratorsDoNotMutateMaxItemCount (V2) only checks the options object is not mutated. Partially covered on unmerged branch kushagrathapar-unit-gaps-query-change-feed @ 51acd6fd; remains unit. Proposed criterion correction needing owner acceptance: Criterion error: negative MaxItemCount is deliberately normalized to int.MaxValue (CosmosQueryExecutionContextFactory.cs:894-898, same pattern as maxConcurrency 888-892 and MaxBufferedItemCount 900-904; value also used as positive pageSizeHint at lines 522/565). QueryRequestOptions.cs:83 \"-1 used for dynamic page size\" describes semantics, not wire value. Expected wire value for negative input is 2147483647, and that row should be asserted.",
+      "notes": "QueryIteratorsDoNotMutateMaxItemCount (V2) only checks the options object is not mutated. Partially covered on unmerged branch kushagrathapar-unit-gaps-query-change-feed @ 51acd6fd; remains unit. Proposed criterion correction needing owner acceptance: Criterion error: negative MaxItemCount is deliberately normalized to int.MaxValue (CosmosQueryExecutionContextFactory.cs:894-898, same pattern as maxConcurrency 888-892 and MaxBufferedItemCount 900-904; value also used as positive pageSizeHint at lines 522/565). QueryRequestOptions.cs:83 \"-1 used for dynamic page size\" describes semantics, not wire value. Expected wire value for negative input is 2147483647, and that row should be asserted. Status stays open because no test at the SDK pin asserts this criterion (QueryIteratorsDoNotMutateMaxItemCount does not); branch-level coverage is partial (unset->1000 and 5->5 asserted). Re-checked at 8c37596b; criterion unchanged.",
       "rank_in_class": 5,
       "branch_evidence": {
         "repository": "Azure/azure-cosmos-dotnet-v3",
         "branch": "kushagrathapar-unit-gaps-query-change-feed",
-        "commit": "51acd6fdcd4ed84fbbedccf39ee817fe7e4b8019",
+        "commit": "8c37596b0e286381dc00bf6d4c64cfe8f247b1f2",
         "merged": false,
         "coverage": "partial",
-        "run_evidence": "E1-limited local receipts inspected in session d5a94d85 files: combined-debug.trx (GA Debug net6.0, 50/50, finished after head commit 51acd6fd) and combined-preview.trx (preview Release net6.0, 50/50, finished about 12 s before the head commit but after the final fixture fix; the IsPreview flag is not visible in the log); cf-misc-{baseline,mutants,restored}.trx, 408-retry-mutant.trx, and query-gap-validation/*-mutant(s).trx with patches. The mutation and baseline runs predate commits 161e422/076e5cf/51acd6fd and some query runs used a pre-fix wire-header fixture, so they bind by test name only; several mutations were compiled together. Tests were built with SDK 9 and executed on an isolated .NET 6 runtime on macOS ARM64. Branch base is upstream main 04e7bfa, not the map pin. No CI receipt.",
+        "run_evidence": "E1-limited head-bound local receipts inspected in session d5a94d85 files/query-gap-validation/followup: final-ga-debug.log/.trx (HEAD=8c37596b, clean git status, DefineConstants TRACE;DEBUG, IsPreview empty, 52/52 passed, SHA256 6e949289...) and final-preview-release.log/.trx (HEAD=8c37596b, clean, IsPreview=true with PREVIEW;ENCRYPTIONPREVIEW defined, 52/52, SHA256 5c94e226...). Built with SDK 9, executed on isolated .NET 6.0.36 runtime, macOS ARM64. Branch base is upstream main 04e7bfa, not the map pin. No CI receipt. Test unchanged since 51acd6fd. An uncommitted probe (followup/TempBufferProbeTests.cs.txt, buffer-probe.trx, reported) observed exactly one backend request for every MaxBufferedItemCount value tried; it is not on the branch and not used as coverage.",
         "reported_by": "SDK unit-test session d5a94d85 (unit-gap-results.md), relayed by coordinator; exact branch assertions independently verified by this map at 51acd6fd",
         "tests": [
           {
@@ -7715,7 +7748,7 @@
             "assertion_summary": "Page-size header \"1000\" when MaxItemCount unset, \"5\" when 5."
           }
         ],
-        "remaining": "Negative MaxItemCount case not asserted on branch (probe row removed). MaxBufferedItemCount bound untested."
+        "remaining": "Negative MaxItemCount row not asserted on branch (source normalizes it to int.MaxValue at CosmosQueryExecutionContextFactory.cs:894-898). MaxBufferedItemCount bound untested; source at 8c37596b shows no v3 pipeline consumer, so the owner must decide whether B is an honored bound or a documented no-op before acceptance can be met."
       }
     },
     {
@@ -13241,7 +13274,7 @@
     {
       "id": "OBS-QUERY-MAXBUFFERED-NOT-CONSUMED",
       "area": "query",
-      "text": "QueryRequestOptions.MaxBufferedItemCount is normalized and stored in InputParameters (CosmosQueryExecutionContextFactory.cs:852,900-904) and cloned (951), but no v3 query pipeline consumer was found, although QueryRequestOptions.cs:54-67 documents it as a (suggestive) buffering limit. Not proven ignored by execution; needs a product decision on whether the bound is part of the contract.",
+      "text": "QueryRequestOptions.MaxBufferedItemCount is normalized and stored in InputParameters (CosmosQueryExecutionContextFactory.cs:852,900-904) and cloned (951), but no v3 query pipeline consumer was found, although QueryRequestOptions.cs:54-67 documents it as a (suggestive) buffering limit. Not proven ignored by execution; needs a product decision on whether the bound is part of the contract. Re-checked at branch 8c37596b: the only readers are the InputParameters constructor/clone and QueryIterator.cs:146 (input), plus an unused v2 protected property (DocumentQueryExecutionContextBase.cs:153). A reported, uncommitted probe saw one backend request for every B; not branch evidence.",
       "gap_ids": [
         "G-QUERY-009-1"
       ]

@@ -478,7 +478,8 @@ closure claim never overrides that re-read):
     three suspected-bug probes reproduce in both configurations. macOS only,
     no CI.
   - `kushagrathapar-unit-gaps-query-change-feed` at
-    `51acd6fdcd4ed84fbbedccf39ee817fe7e4b8019`: 19 closed on branch
+    `8c37596b0e286381dc00bf6d4c64cfe8f247b1f2` (first verified at
+    `51acd6fd`): 19 closed on branch
     (B-013-G1, B-014-G1; G-B004-01; G-CF-003-1, -004-1, -005-1, -009-1,
     -010-1, -023-1; GAP-005-a; G-QUERY-001-1, -002-1, -003-2, -004-2, -007-1,
     -008-1, -010-1, -012-1, -014-1). Partial: G-QUERY-005-1 (no end-to-end
@@ -489,9 +490,15 @@ closure claim never overrides that re-read):
     OBS-QUERY-MAXBUFFERED-NOT-CONSUMED). G-QUERY-001-2 has no test: native
     interop needs a Linux x64/arm64 or Windows x64 runner. G-B001-01 moves to
     (d) as a suspected bug: an STJ serializer selection can never be cleared.
-    Boundaries: G-QUERY-004-2 does not pin the RID resume-filter field (that
-    mutant survived), the disabled session-merge configuration run is
-    report-only, and mutation runs predate the commits.
+    At `8c37596b`, G-QUERY-004-2 now asserts the RID resume filter on the
+    wire (the RID-null mutant is killed). G-QUERY-005-1 gains split-resume
+    exactly-once and unresolvable-token 400 tests (each kills its mutant) but
+    stays partial pending owner acceptance of the contract. G-QUERY-009-1 is
+    unchanged: branch coverage partial, and no `MaxBufferedItemCount` consumer.
+    Head-bound receipts: GA Debug 52/52, preview Release 52/52 with
+    `IsPreview=true`, and the disabled session-merge configuration 1/1 in a
+    separate process. The mutation logs record no HEAD, so they bind by
+    timestamp and test name.
   - Criterion corrections grounded in source are recorded in notes, e.g. the
     `json_patch` typo is fixed to `application/json-patch+json`, idle closure
     fires at 30 s, and the Gone backoff starts with an immediate retry.
