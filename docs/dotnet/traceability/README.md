@@ -468,7 +468,15 @@ closure claim never overrides that re-read):
     product bugs moved to (d): B-SESSION-010-G2 (first retry delayed to the
     minimum window when max retries is 2), B-SESSION-011-G1 (404/1002 session
     token captured on the status-code path) and G-BATCH-002-2 (schema-header
-    corruption escapes as `ContractViolationException`).
+    corruption escapes as `ContractViolationException`; qualified as an
+    unhandled decoder-exception path pending decision, since the SDK has no
+    catch and converts only non-success HybridRow results to 500). Evidence is
+    revision-bound: each receipt records head = origin = `cf1402bd` with a
+    clean tree; GA Debug and preview Release cohorts pass (focused 53/53,
+    related 331/331, post-mutation 53/53); 27 single-mutant runs (GA Debug,
+    focused filter) each kill their target test and restore cleanly; the
+    three suspected-bug probes reproduce in both configurations. macOS only,
+    no CI.
   - `kushagrathapar-unit-gaps-query-change-feed` at
     `51acd6fdcd4ed84fbbedccf39ee817fe7e4b8019`: 19 closed on branch
     (B-013-G1, B-014-G1; G-B004-01; G-CF-003-1, -004-1, -005-1, -009-1,
