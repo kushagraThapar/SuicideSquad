@@ -551,7 +551,7 @@ Components: `core.diagnostics-telemetry`. Best evidence: **V1**. Concepts: none
 | `Microsoft.Azure.Cosmos.SDK.EmulatorTests.CosmosItemTests.CreateDropItemTest` (CosmosItemTests.cs:144) | V1 | Asserts elapsed > 0 and start time not null. Does not compare with the root trace duration or check it includes retry/backoff time. | EmulatorTests Release - Others |
 
 Gaps:
-- **G-DIAG-003-1** (low; unit #8; risk 2; partial on unmerged SDK branch `kushagrathapar-unit-options-diagnostics` @ce136756): No test asserts GetClientElapsedTime equals the root trace Duration and covers retry delays (e.g. >= injected 429 RetryAfter).
+- **G-DIAG-003-1** (low; unit; risk 2; full on unmerged SDK branch `kushagrathapar-unit-options-diagnostics` @c977b327): No test asserts GetClientElapsedTime equals the root trace Duration and covers retry delays (e.g. >= injected 429 RetryAfter).
 
 ### B-DIAG-004: GetFailedRequestCount counts failed Direct store responses only (excluding 404/0, 409/0, 412/0); gateway failures are not counted
 
@@ -566,7 +566,7 @@ Components: `core.diagnostics-telemetry`. Best evidence: **V1**. Concepts: none
 
 Gaps:
 - **G-DIAG-004-1** (medium; product-decision; risk 4; suspected product bug): Gateway-mode GetFailedRequestCount is always 0 for failed HTTP responses; undocumented whether intended. Exclusion set (404/0, 409/0, 412/0) is not asserted either.
-- **G-DIAG-004-2** (medium; unit; risk 3; full on unmerged SDK branch `kushagrathapar-unit-options-diagnostics` @ce136756): Exact failed-count == fault-hit-count assertions exist only in FaultInjection tests (FaultInjectionDirectModeTests.cs:1964/1974/1987), which no PR job selects.
+- **G-DIAG-004-2** (medium; unit; risk 3; full on unmerged SDK branch `kushagrathapar-unit-options-diagnostics` @c977b327): Exact failed-count == fault-hit-count assertions exist only in FaultInjection tests (FaultInjectionDirectModeTests.cs:1964/1974/1987), which no PR job selects.
 
 ### B-DIAG-005: CosmosException exposes StatusCode, SubStatusCode, ActivityId, RequestCharge, RetryAfter and Diagnostics; Message and ToString include diagnostics
 
@@ -598,7 +598,7 @@ Components: `core.diagnostics-telemetry`. Best evidence: **V2**. Concepts: cosmo
 | `Microsoft.Azure.Cosmos.Tests.ReadManyQueryHelperUnitTests.BuildSyntheticQueryResponseHeaders_ForwardsRequestChargeActivityIdAndSubStatusCode_FromUpstream` (ReadManyQueryHelperUnitTests.cs:500) | V1 | Asserts synthetic ReadMany headers forward RequestCharge 12.5, ActivityId and substatus. Forwarding only, not summation. | Microsoft.Azure.Cosmos.Tests, Microsoft.Azure.Cosmos.Tests Coverage, Preview Tests Release (PREVIEW Microsoft.Azure.Cosmos.Tests) |
 
 Gaps:
-- **G-DIAG-006-1** (medium; unit; risk 5; full on unmerged SDK branch `kushagrathapar-unit-options-diagnostics` @ce136756): The ToCosmosResponseMessage floor (header RequestCharge raised to RequestChargeTracker.TotalRequestCharge) has no direct unit test; store tests use the tracker but not this mapping, and CosmosDatabaseTests.CreateIfNotExists reaches it in Direct mode but compares against the already-floored header, so removing the floor would not fail it. Also the warning trace logs the header after overwriting it (both values equal).
+- **G-DIAG-006-1** (medium; unit; risk 5; full on unmerged SDK branch `kushagrathapar-unit-options-diagnostics` @c977b327): The ToCosmosResponseMessage floor (header RequestCharge raised to RequestChargeTracker.TotalRequestCharge) has no direct unit test; store tests use the tracker but not this mapping, and CosmosDatabaseTests.CreateIfNotExists reaches it in Direct mode but compares against the already-floored header, so removing the floor would not fail it. Also the warning trace logs the header after overwriting it (both values equal).
 - **G-DIAG-006-2** (medium; product-decision; risk 5): Whether RequestCharge of an operation that was retried by the SDK (429 throttle retry, cross-region 503/404-1002 retry) includes the failed attempts' RU is undocumented and untested.
 
 ### B-DIAG-007: OpenTelemetry operation activities are created only when DisableDistributedTracing is false (GA default true, PREVIEW default false)
@@ -613,7 +613,7 @@ Components: `core.diagnostics-telemetry`. Best evidence: **V1**. Concepts: none
 | `Microsoft.Azure.Cosmos.EmulatorTests.Tracing.EndToEndTraceWriterBaselineTests.ReadFeedAsync` (EndToEndTraceWriterBaselineTests.cs:164) | I1 | Distributed tracing enabled in ClassInit; recorded activity attributes go into the baseline compared by the helper (outside span) and AssertActivity.AreEqualAcrossListeners in TestCleanup (line 158, outside span). Enabled+Direct only. | EmulatorTests Release - Others |
 
 Gaps:
-- **G-DIAG-007-1** (medium; unit; risk 4; full on unmerged SDK branch `kushagrathapar-unit-options-diagnostics` @ce136756): No test asserts that no Activity is started on Azure.Cosmos.Operation when DisableDistributedTracing is true (GA default), nor that one is started when false; nor the Gateway=Internal / Direct=Client ActivityKind split.
+- **G-DIAG-007-1** (medium; unit; risk 4; full on unmerged SDK branch `kushagrathapar-unit-options-diagnostics` @c977b327): No test asserts that no Activity is started on Azure.Cosmos.Operation when DisableDistributedTracing is true (GA default), nor that one is started when false; nor the Gateway=Internal / Direct=Client ActivityKind split.
 
 ### B-DIAG-008: OTel span attributes follow the semantic-convention mode selected by OTEL_SEMCONV_STABILITY_OPT_IN (database default, database/dup, appinsightssdk)
 
@@ -627,7 +627,7 @@ Components: `core.diagnostics-telemetry`. Best evidence: **V2**. Concepts: none
 | `Microsoft.Azure.Cosmos.Tests.Telemetry.OpenTelemetryRecorderTests.CheckExceptionsCompatibility` (OpenTelemetryRecorderTests.cs:36) | V2 | Reflection: asserts every Cosmos *Exception type is in OTelCompatibleExceptions. | Microsoft.Azure.Cosmos.Tests, Microsoft.Azure.Cosmos.Tests Coverage, Preview Tests Release (PREVIEW Microsoft.Azure.Cosmos.Tests) |
 
 Gaps:
-- **G-DIAG-008-1** (low; unit; risk 2; full on unmerged SDK branch `kushagrathapar-unit-options-diagnostics` @ce136756): Attribute-name assertions live only in helpers (unit) and baselines (E2E); unrecognized OTEL_SEMCONV_STABILITY_OPT_IN values are not tested to fall back to 'database'.
+- **G-DIAG-008-1** (low; unit; risk 2; full on unmerged SDK branch `kushagrathapar-unit-options-diagnostics` @c977b327): Attribute-name assertions live only in helpers (unit) and baselines (E2E); unrecognized OTEL_SEMCONV_STABILITY_OPT_IN values are not tested to fall back to 'database'.
 
 ### B-DIAG-009: Privacy: query text is not emitted on spans by default (QueryTextMode None); ParameterizedOnly emits it only for parameterized queries; request option overrides client option
 
@@ -657,7 +657,7 @@ Components: `core.diagnostics-telemetry`. Best evidence: **V2**. Concepts: none
 | `Microsoft.Azure.Cosmos.CosmosExceptionTests.GenerateEventWithDiagnosticWithFilterOnStatusCodeTest` (CosmosExceptionTests.cs:426) | V2 | EventListener: 400 exception emits 1 event; 404/0 emits 0. | Microsoft.Azure.Cosmos.Tests, Microsoft.Azure.Cosmos.Tests Coverage, Preview Tests Release (PREVIEW Microsoft.Azure.Cosmos.Tests) |
 
 Gaps:
-- **G-DIAG-010-1** (medium; unit; risk 3; full on unmerged SDK branch `kushagrathapar-unit-options-diagnostics` @ce136756): CosmosDbEventSource.RecordDiagnosticsForRequests is not unit-tested: event 3 vs event 2 selection, RequestChargeThreshold trigger, and no event below thresholds.
+- **G-DIAG-010-1** (medium; unit; risk 3; full on unmerged SDK branch `kushagrathapar-unit-options-diagnostics` @c977b327): CosmosDbEventSource.RecordDiagnosticsForRequests is not unit-tested: event 3 vs event 2 selection, RequestChargeThreshold trigger, and no event below thresholds.
 
 ### B-DIAG-011: OpenTelemetry metrics: operation and network histograms with fixed names and dimensions per connection mode
 
@@ -701,7 +701,7 @@ Components: `core.diagnostics-telemetry`. Best evidence: **V2**. Concepts: none
 | `Microsoft.Azure.Cosmos.Core.Trace.Tests.Unit.EtwTraceListenerTests.TestMaxLength` (EtwTraceListenerTests.cs:65) | V2 | Asserts formatted ETW message is truncated to MaxEtwEventLength. [WindowsIntegration]; requires an ETW session. | Microsoft.Azure.Cosmos.Tests, Microsoft.Azure.Cosmos.Tests Coverage, Preview Tests Release (PREVIEW Microsoft.Azure.Cosmos.Tests) |
 
 Gaps:
-- **G-DIAG-013-1** (low; unit; risk 4; full on unmerged SDK branch `kushagrathapar-unit-options-diagnostics` @ce136756): No test shows the emitting Request(...) wrapper invokes the redaction before WriteEvent (tests call the static helper).
+- **G-DIAG-013-1** (low; unit; risk 4; full on unmerged SDK branch `kushagrathapar-unit-options-diagnostics` @c977b327): No test shows the emitting Request(...) wrapper invokes the redaction before WriteEvent (tests call the static helper).
 
 ### B-DIAG-014: Each operation runs under one ActivityId scope that is stable across its retries and restored afterwards
 
@@ -838,7 +838,7 @@ Components: `core.direct-consistency`. Best evidence: **V2**. Concepts: cosmosdb
 | `Microsoft.Azure.Cosmos.GatewayAddressCacheTests.TryGetAddressesAsync_WhenReplicaVlidationDisabled_ShouldNotValidateUnhealthyReplicas` (GatewayAddressCacheTests.cs:1598) | V2 | Replica validation disabled: no open-connection validation calls. | Microsoft.Azure.Cosmos.Tests, Microsoft.Azure.Cosmos.Tests Coverage, Preview Tests Release (PREVIEW Microsoft.Azure.Cosmos.Tests) |
 
 Gaps:
-- **G-DIRECT-007-1** (low; unit #9; risk 2; partial on unmerged SDK branch `kushagrathapar-unit-direct-retry-availability` @5d5f78d6): TestGatewayAddressCacheAutoRefreshOnSuboptimalPartition relies on Task.Delay(3000) wall-clock timing for the background refresh.
+- **G-DIRECT-007-1** (low; unit #8; risk 2; partial on unmerged SDK branch `kushagrathapar-unit-direct-retry-availability` @5d5f78d6): TestGatewayAddressCacheAutoRefreshOnSuboptimalPartition relies on Task.Delay(3000) wall-clock timing for the background refresh.
 
 ### B-DIRECT-008: QuorumReader: Strong/BoundedStaleness reads require a read quorum of replicas at the same LSN; otherwise retry, then Gone (ReadQuorumNotMet)
 
@@ -935,8 +935,8 @@ Components: `core.client-options`, `core.gateway-transport`. Best evidence: **E1
 | `Microsoft.Azure.Cosmos.Tests.CosmosClientOptionsUnitTests.VerifyCorrectProtocolIsSet` (CosmosClientOptionsUnitTests.cs:1424) | E1 | Setting ConnectionMode Gateway forces Https; Direct forces Tcp. | Microsoft.Azure.Cosmos.Tests, Microsoft.Azure.Cosmos.Tests Coverage, Preview Tests Release (PREVIEW Microsoft.Azure.Cosmos.Tests) |
 
 Gaps:
-- **G-OPTIONS-001-01** (medium; unit; risk 6; full on unmerged SDK branch `kushagrathapar-unit-options-diagnostics` @ce136756): No test asserts the absolute documented defaults RequestTimeout=6s, GatewayModeMaxConnectionLimit=50, MaxRetryAttemptsOnThrottledRequests=9, MaxRetryWaitTimeInSeconds=30 on a default-built client's ConnectionPolicy; a silent default change would pass the existing equality-based asserts.
-- **G-OPTIONS-001-02** (low; unit; risk 2; full on unmerged SDK branch `kushagrathapar-unit-options-diagnostics` @ce136756): Sub-second truncation of MaxRetryWaitTimeOnRateLimitedRequests ((int)TotalSeconds) is only exercised with a whole-second value.
+- **G-OPTIONS-001-01** (medium; unit; risk 6; full on unmerged SDK branch `kushagrathapar-unit-options-diagnostics` @c977b327): No test asserts the absolute documented defaults RequestTimeout=6s, GatewayModeMaxConnectionLimit=50, MaxRetryAttemptsOnThrottledRequests=9, MaxRetryWaitTimeInSeconds=30 on a default-built client's ConnectionPolicy; a silent default change would pass the existing equality-based asserts.
+- **G-OPTIONS-001-02** (low; unit; risk 2; full on unmerged SDK branch `kushagrathapar-unit-options-diagnostics` @c977b327): Sub-second truncation of MaxRetryWaitTimeOnRateLimitedRequests ((int)TotalSeconds) is only exercised with a whole-second value.
 
 ### B-001: Mutually exclusive serializer selections reject with ArgumentException
 
@@ -1003,7 +1003,7 @@ Components: `core.client-options`. Best evidence: **E1**. Concepts: none
 | `Microsoft.Azure.Cosmos.Tests.CosmosClientOptionsUnitTests.VerifyGetConnectionPolicyThrowIfDirectTcpSettingAreUsedInGatewayMode` (CosmosClientOptionsUnitTests.cs:1194) | E1 | Under Gateway, setting Idle/Open timeout, MaxRequestsPerTcpConnection and MaxTcpConnectionsPerEndpoint each throws ArgumentException. | Microsoft.Azure.Cosmos.Tests, Microsoft.Azure.Cosmos.Tests Coverage, Preview Tests Release (PREVIEW Microsoft.Azure.Cosmos.Tests) |
 
 Gaps:
-- **G-OPTIONS-002-01** (low; unit; risk 2; full on unmerged SDK branch `kushagrathapar-unit-options-diagnostics` @ce136756): PortReuseMode under Gateway is not tested; despite its name the test never calls GetConnectionPolicy, so the construction-time re-validation (settings set under Direct then mode switched to Gateway) is untested.
+- **G-OPTIONS-002-01** (low; unit; risk 2; full on unmerged SDK branch `kushagrathapar-unit-options-diagnostics` @c977b327): PortReuseMode under Gateway is not tested; despite its name the test never calls GetConnectionPolicy, so the construction-time re-validation (settings set under Direct then mode switched to Gateway) is untested.
 
 ### B-OPTIONS-003: Region and endpoint-pinning option conflicts are rejected when the connection policy is built
 
@@ -1018,7 +1018,7 @@ Components: `core.client-options`, `core.regional-routing`. Best evidence: **V1*
 | `Microsoft.Azure.Cosmos.Tests.CosmosClientOptionsUnitTests.VerifyApplicationRegionSettingsWithPreferredRegions` (CosmosClientOptionsUnitTests.cs:1454) | V1 | ExpectedException(ArgumentException) for ApplicationRegion+PreferredRegions; message/branch not checked. | Microsoft.Azure.Cosmos.Tests, Microsoft.Azure.Cosmos.Tests Coverage, Preview Tests Release (PREVIEW Microsoft.Azure.Cosmos.Tests) |
 
 Gaps:
-- **G-OPTIONS-003-01** (low; unit; risk 2; full on unmerged SDK branch `kushagrathapar-unit-options-diagnostics` @ce136756): Tests accept any ArgumentException (e.g. from region-name mapping) so the specific conflict branch is not proven; no test pins that setters accept the conflicting combination and only construction fails.
+- **G-OPTIONS-003-01** (low; unit; risk 2; full on unmerged SDK branch `kushagrathapar-unit-options-diagnostics` @c977b327): Tests accept any ArgumentException (e.g. from region-name mapping) so the specific conflict branch is not proven; no test pins that setters accept the conflicting combination and only construction fails.
 
 ### B-OPTIONS-004: HttpClientFactory is mutually exclusive with WebProxy and a non-default GatewayModeMaxConnectionLimit
 
@@ -1034,7 +1034,7 @@ Components: `core.client-options`, `core.gateway-transport`. Best evidence: **E1
 | `Microsoft.Azure.Cosmos.Tests.CosmosClientOptionsUnitTests.HttpClientFactoryBuildsConnectionPolicy` (CosmosClientOptionsUnitTests.cs:1510) | E1 | Builder WithHttpClientFactory delegate is present on client options and on ConnectionPolicy. | Microsoft.Azure.Cosmos.Tests, Microsoft.Azure.Cosmos.Tests Coverage, Preview Tests Release (PREVIEW Microsoft.Azure.Cosmos.Tests) |
 
 Gaps:
-- **G-OPTIONS-004-01** (low; unit; risk 2; full on unmerged SDK branch `kushagrathapar-unit-options-diagnostics` @ce136756): GatewayModeMaxConnectionLimit<=0 ArgumentOutOfRangeException is not tested; WithConnectionModeGateway(maxConnectionLimit, webProxy) combined with WithHttpClientFactory not tested.
+- **G-OPTIONS-004-01** (low; unit; risk 2; full on unmerged SDK branch `kushagrathapar-unit-options-diagnostics` @c977b327): GatewayModeMaxConnectionLimit<=0 ArgumentOutOfRangeException is not tested; WithConnectionModeGateway(maxConnectionLimit, webProxy) combined with WithHttpClientFactory not tested.
 
 ### B-OPTIONS-005: Builder methods and option setters map into ConnectionPolicy (mode, limits, timeouts, retry budget, preferred regions, endpoint discovery, TCP knobs)
 
@@ -1048,7 +1048,7 @@ Components: `core.client-options`, `core.gateway-transport`. Best evidence: **E1
 | `Microsoft.Azure.Cosmos.Tests.CosmosClientOptionsUnitTests.WithLimitToEndpointAffectsEndpointDiscovery` (CosmosClientOptionsUnitTests.cs:1526) | E1 | Default LimitToEndpoint=false yields EnableEndpointDiscovery=true; WithLimitToEndpoint(true) yields false. | Microsoft.Azure.Cosmos.Tests, Microsoft.Azure.Cosmos.Tests Coverage, Preview Tests Release (PREVIEW Microsoft.Azure.Cosmos.Tests) |
 
 Gaps:
-- **G-OPTIONS-005-01** (low; unit; risk 2; full on unmerged SDK branch `kushagrathapar-unit-options-diagnostics` @ce136756): Test asserts the policy produced by calling GetConnectionPolicy on the client's options copy, not the ConnectionPolicy actually held by DocumentClient (MockDocumentClient is injected), so wiring into the live DocumentClient is not observed.
+- **G-OPTIONS-005-01** (low; unit; risk 2; full on unmerged SDK branch `kushagrathapar-unit-options-diagnostics` @c977b327): Test asserts the policy produced by calling GetConnectionPolicy on the client's options copy, not the ConnectionPolicy actually held by DocumentClient (MockDocumentClient is injected), so wiring into the live DocumentClient is not observed.
 
 ### B-OPTIONS-006: Request options take precedence over client options for ConsistencyLevel, PriorityLevel and ThroughputBucket; consistency is validated against the account
 
@@ -1069,7 +1069,7 @@ Components: `core.request-options`, `core.client-options`. Best evidence: **E1**
 Gaps:
 - **G-OPTIONS-006-01** (medium; unit; risk 7; full on unmerged SDK branch `kushagrathapar-dotnet-unit-gap-tests` @4540869a): No test passes a non-null client ConsistencyLevel together with a different request ConsistencyLevel to RequestInvokerHandler; ConsistencyLevelClientAndRequestOption passes null for the client value, so a client-wins regression would not fail.
 - **G-OPTIONS-006-02** (medium; unit; risk 6; full on unmerged SDK branch `kushagrathapar-in-memory-emulator-gap-tests` @8642d9ee): Handler-level ArgumentException for an invalid consistency override (e.g. request Strong on a Session account) is not tested; only the helper predicate is.
-- **G-OPTIONS-006-03** (low; unit; risk 3; full on unmerged SDK branch `kushagrathapar-unit-options-diagnostics` @ce136756): Precedence tests inject the client value directly into RequestInvokerHandler; the ClientContextCore/ClientPipelineBuilder wiring of client PriorityLevel/ThroughputBucket/ConsistencyLevel into the handler is not observed.
+- **G-OPTIONS-006-03** (low; unit; risk 3; full on unmerged SDK branch `kushagrathapar-unit-options-diagnostics` @c977b327): Precedence tests inject the client value directly into RequestInvokerHandler; the ClientContextCore/ClientPipelineBuilder wiring of client PriorityLevel/ThroughputBucket/ConsistencyLevel into the handler is not observed.
 
 ### B-OPTIONS-007: Client construction snapshots CosmosClientOptions via shallow Clone
 
@@ -1095,7 +1095,7 @@ Components: `core.client-options`. Best evidence: **E1**. Concepts: none
 | `Microsoft.Azure.Cosmos.Tests.CosmosClientOptionsUnitTests.FullTextStatisticsCacheSettingsRejectInvalidLimits` (CosmosClientOptionsUnitTests.cs:164) | E1 | 0, -1, int.MinValue MaxEntries throw ArgumentOutOfRangeException with ParamName/ActualValue; prior value 4 preserved. | Microsoft.Azure.Cosmos.Tests, Microsoft.Azure.Cosmos.Tests Coverage, Preview Tests Release (PREVIEW Microsoft.Azure.Cosmos.Tests) |
 
 Gaps:
-- **G-OPTIONS-008-01** (low; unit; risk 2; full on unmerged SDK branch `kushagrathapar-unit-options-diagnostics` @ce136756): FullTextStatisticsCacheMaxAge lower bound and GatewayModeMaxConnectionLimit<=0 rejection not covered by tests in this lane.
+- **G-OPTIONS-008-01** (low; unit; risk 2; full on unmerged SDK branch `kushagrathapar-unit-options-diagnostics` @c977b327): FullTextStatisticsCacheMaxAge lower bound and GatewayModeMaxConnectionLimit<=0 rejection not covered by tests in this lane.
 
 ### B-OPTIONS-009: Environment flags combine with options: env can only disable barrier early-yield; option overrides replica-validation env; batch size env is range-validated
 
@@ -1112,8 +1112,8 @@ Components: `core.client-options`, `core.direct-transport`. Best evidence: **E1*
 
 Gaps:
 - **G-OPTIONS-009-01** (medium; unit #3; risk 5): The DocumentClient option&&env combination (DocumentClient.cs:7009-7010) is not exercised; the kill-switch test hard-codes 'true && env' so removing the env term from DocumentClient would still pass.
-- **G-OPTIONS-009-02** (low; unit; risk 3; full on unmerged SDK branch `kushagrathapar-unit-options-diagnostics` @ce136756): No test pins option-over-env precedence for EnableAdvancedReplicaSelectionForTcp vs the replica-validation env var, nor env-derived EnablePartitionLevelCircuitBreaker default.
-- **G-OPTIONS-009-03** (low; unit; risk 2; full on unmerged SDK branch `kushagrathapar-unit-options-diagnostics` @ce136756): MaxOperationsInDirectModeBatchRequest invalid range values (0, negative, >100), inclusive endpoints (1, 100) and unset/empty default 100 are not tested; existing 50 is an accepted non-default sample.
+- **G-OPTIONS-009-02** (low; unit; risk 3; full on unmerged SDK branch `kushagrathapar-unit-options-diagnostics` @c977b327): No test pins option-over-env precedence for EnableAdvancedReplicaSelectionForTcp vs the replica-validation env var, nor env-derived EnablePartitionLevelCircuitBreaker default.
+- **G-OPTIONS-009-03** (low; unit; risk 2; full on unmerged SDK branch `kushagrathapar-unit-options-diagnostics` @c977b327): MaxOperationsInDirectModeBatchRequest invalid range values (0, negative, >100), inclusive endpoints (1, 100) and unset/empty default 100 are not tested; existing 50 is an accepted non-default sample.
 
 
 ## Partition keys, EPK/feed ranges and metadata caches (`behaviors/partitioning-caches.json`)
@@ -2016,6 +2016,7 @@ Gaps:
 | unit | - | G-CF-009-1 | B-CHANGEFEED-009 | closed-on-branch | 4 | `Microsoft.Azure.Cosmos.ChangeFeed.Tests.LeaseRenewerCoreTests.RenewLoop_ContinuesOnTransientErrors_StopsOnLeaseLost` | - |
 | unit | - | G-CF-010-1 | B-CHANGEFEED-010 | closed-on-branch | 6 | `Microsoft.Azure.Cosmos.ChangeFeed.Tests.AutoCheckPointTests.ProcessChanges_WhenObserverThrows_ShouldNotCheckpoint` | - |
 | unit | - | G-CF-023-1 | B-023 | closed-on-branch | 3 | `Microsoft.Azure.Cosmos.ChangeFeed.Tests.ChangeFeedProcessorCoreTests.StopAsync_ShutsDownLeaseStoreBeforeStoppingPartitionManager` | - |
+| unit | - | G-DIAG-003-1 | B-DIAG-003 | closed-on-branch | 2 | `CosmosDiagnosticsUnitTests.ClientElapsedTimeIncludesRetryDelayAndEqualsRootDuration` | - |
 | unit | - | G-DIAG-004-2 | B-DIAG-004 | closed-on-branch | 3 | `CosmosDiagnosticsUnitTests.FailedRequestCountMatchesDirectFailures` | - |
 | unit | - | G-DIAG-006-1 | B-DIAG-006 | closed-on-branch | 5 | `ExtensionsTests.ToCosmosResponseMessageFloorsRequestChargeToTrackerTotal` | - |
 | unit | - | G-DIAG-007-1 | B-DIAG-007 | closed-on-branch | 4 | `OpenTelemetryRecorderTests.OperationActivityGatedByDisableDistributedTracing` | - |
@@ -2086,8 +2087,7 @@ Gaps:
 | unit | 5 | G-QUERY-009-1 | B-QUERY-009 | open | 4 | `QueryOptionsWireTests.MaxItemCountHeaderAndBufferingBound` | - |
 | unit | 6 | G-DIAG-001-1 | B-DIAG-001 | partially-covered | 3 | `TraceWriterBaselineTests.QueryTraceShapeMatchesBaseline` | - |
 | unit | 7 | G-QUERY-001-2 | B-QUERY-001 | open | 3 | `QueryPlanRetrieverTests.NonWindowsDefault_UsesGatewayUnlessInteropEnabled` | - |
-| unit | 8 | G-DIAG-003-1 | B-DIAG-003 | partially-covered | 2 | `CosmosDiagnosticsUnitTests.ClientElapsedTimeIncludesRetryDelayAndEqualsRootDuration` | - |
-| unit | 9 | G-DIRECT-007-1 | B-DIRECT-007 | partially-covered | 2 | `GatewayAddressCacheTests.SuboptimalPartition_TriggersSingleBackgroundRefresh_Deterministic` | - |
+| unit | 8 | G-DIRECT-007-1 | B-DIRECT-007 | partially-covered | 2 | `GatewayAddressCacheTests.SuboptimalPartition_TriggersSingleBackgroundRefresh_Deterministic` | - |
 | real-emulator-or-live | - | G-BATCH-006-2 | B-BATCH-006 | open | 4 | `BulkTests.BulkCreatesAcrossPartitionsSucceed` | - |
 | real-emulator-or-live | - | G-BATCH-007-1 | B-BATCH-007 | partially-covered | 4 | `CosmosItemBulkTests.BulkUnderThrottlingCompletesWithRetries` | - |
 | real-emulator-or-live | - | G-BATCH-008-3 | B-BATCH-008 | open | 6 | `FaultInjectionBulkTests.BulkSurvivesPartitionKeyRangeGone` | - |
@@ -2170,7 +2170,7 @@ Not coverage at the pin. Run evidence is as reported; re-read the assertions whe
 | G-CF-023-1 | closed-on-branch | full | `ChangeFeedProcessorCoreTests.StopAsyncAwaitsShutdownBeforePartitionManagerFailure` (V2) | - |
 | G-DIAG-001-2 | closed-on-branch | full | `DiagnosticsTests.GatewayCreateDiagnosticsJsonContainsGatewayStatistics` (V2) | - |
 | G-DIAG-002-1 | closed-on-branch | full | `ReplicationRoutingTests.SessionReadRetryRecordsBothContactedRegions` (V2) | - |
-| G-DIAG-003-1 | partially-covered | partial | `DiagnosticsGapTests.ClientElapsedTimeIncludesRetryDelayAndEqualsRootDuration` (V2) | Not an operation through the client: proposed/behavior is 'an operation' (ReadItemAsync on a MockCosmosUtil client) whose root trace is created and disposed by the SDK (ClientContextCore.OperationHelperWithRootTraceAsync) with diagnostics taken from the ItemResponse. Here the test owns and disposes the root trace, so the equality asserts (lines 90-92) are structural tautologies (CosmosTraceDiagnostics.GetClientElapsedTime returns Value.Duration; ctor walks to root). Only the >=50ms retry-delay inclusion is substantive, and only at handler level. Remaining: client-level ReadItemAsync with 429 then 200 asserting response.Diagnostics elapsed >=50ms and equality to the SDK-owned root trace. |
+| G-DIAG-003-1 | closed-on-branch | full | `DiagnosticsGapTests.ClientReadItemRetryAfterThrottleIsCapturedInOperationTrace` (V2) | - |
 | G-DIAG-004-2 | closed-on-branch | full | `DiagnosticsGapTests.FailedRequestCountMatchesDirectFailures` (V2) | - |
 | G-DIAG-005-1 | closed-on-branch | full | `ThrottlingRetryTests.RateLimitedExceptionCarriesDiagnosticFields` (V2) | - |
 | G-DIAG-006-1 | closed-on-branch | full | `DiagnosticsGapTests.ToCosmosResponseMessageFloorsRequestChargeToTrackerTotal` (V2) | - |

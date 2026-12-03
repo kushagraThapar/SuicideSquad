@@ -214,7 +214,7 @@ assert. Each open gap gets the cheapest closure class that can fully close it:
 | Class | Meaning | Open gaps |
 |---|---|---|
 | (a) `inmemory` | Test in `Microsoft.Azure.Cosmos.InMemoryEmulatorTests` using only host capabilities at the pin (Gateway mode, split/merge, multi-region, replication pause/resume, throttling, consistency) | 0 |
-| (b) `unit` | Unit test with mocks or fakes in `Microsoft.Azure.Cosmos.Tests` | 9 (6 partially covered) |
+| (b) `unit` | Unit test with mocks or fakes in `Microsoft.Azure.Cosmos.Tests` | 8 (5 partially covered) |
 | (c) `real-emulator-or-live` | Windows emulator, Direct mode, live or multi-region account; also gaps the in-memory host cannot reach yet | 12 (8 partially covered) |
 | (d) `product-decision` | Expected behavior undecided, or a suspected product bug | 20 (9 suspected bugs) |
 
@@ -223,8 +223,8 @@ GAP-REGION-001-a (`LocationCacheTests.VerifyRegionExcludedTest`, single-master
 write rows) and G-CF-007E-1
 (`ChangeFeedIteratorCore_OnRetriableCosmosException_HasMoreResults`).
 
-103 more gaps are `closed-on-branch` (see below), so
-2 + 103 + 0 + 9 + 12 + 20 = 146.
+104 more gaps are `closed-on-branch` (see below), so
+2 + 104 + 0 + 8 + 12 + 20 = 146.
 
 `inmemory` and `unit` gaps that still need work carry `rank_in_class` (risk
 score, then severity, then id) across all lanes. The extension re-ranked the
@@ -428,22 +428,26 @@ closure claim never overrides that re-read):
 - Three further unit branches, all unmerged, based on upstream main
   `04e7bfa` (a descendant of the pin), tests only. Each gap was re-read at
   assertion level; author closure claims were not accepted on their own.
-  Local receipts were inspected but none binds a recorded SDK revision, and
-  no CI run exists, so execution is E1-limited (details in each gap's
-  `run_evidence`).
-  - `kushagrathapar-unit-options-diagnostics` at
-    `ce136756a075741187c796277f77a77504462c7b`: 16 closed on branch
+  Local receipts were inspected. Unless noted below, none binds a recorded
+  SDK revision. No CI run exists, so execution is E1-limited (details in
+  each gap's `run_evidence`).
+  - `kushagrathapar-unit-options-diagnostics`, first verified at
+    `ce136756` and re-verified at
+    `c977b3279535c823bcf478cb0e0939422832d6e7`: 17 closed on branch
     (G-OPTIONS-001-01, -001-02, -002-01, -003-01, -004-01, -005-01, -006-03,
-    -008-01, -009-02, -009-03; G-DIAG-004-2, -006-1, -007-1, -008-1, -010-1,
-    -013-1). G-DIAG-003-1 is **partial**, contrary to the author report: the
-    test drives `RetryHandler` with a test-owned root trace, so its equality
-    checks are tautological; a client-level `ReadItemAsync` 429-then-200
-    test against the SDK-owned trace remains. G-OPTIONS-009-01 and
-    G-DIAG-001-1 have no new test. G-DIAG-012-1 moves to (d): max 5.01 vs 5 is
-    HDR bucket precision, an acceptance decision. For G-OPTIONS-009-03 the
-    retained TRXs predate the revised test; its head-level pass and the
-    100-to-50 mutant are report-only. G-DIAG-007-1's mutant covered only the
-    enabled rows.
+    -008-01, -009-02, -009-03; G-DIAG-003-1, -004-2, -006-1, -007-1, -008-1,
+    -010-1, -013-1). Unlike the other unit branches, this one has head-bound
+    receipts: every log records `head=c977b327`; GA Debug passed 225/225 and
+    preview Release 229/229, with separate per-mutant TRXs. At `ce136756`,
+    G-DIAG-003-1 was partial (test-owned root trace, handler only). It now
+    closes with a public `ReadItemAsync` against a mocked store (429, then
+    200) asserting the SDK-owned root trace and both transport attempts,
+    killed by four mutants. The Direct path that converts a thrown 429 is not
+    exercised. G-DIAG-007-1 now has disabled-row negative controls at the
+    factory and the `ShouldRecordTelemetry` gate. G-OPTIONS-009-03's 9 rows,
+    the 100-to-50 mutant and the lower-bound mutant are now receipt-backed.
+    G-OPTIONS-009-01 and G-DIAG-001-1 have no new test. G-DIAG-012-1 moves to
+    (d): max 5.01 vs 5 is HDR bucket precision, an acceptance decision.
   - `kushagrathapar-unit-direct-retry-availability` at
     `5d5f78d652128357b124a32aca8783ce89785f82`: 18 closed on branch
     (GAP-AVAIL-001-a, -003-a; GAP-REGION-002-a; GAP-RETRY-001-b, -002-a,

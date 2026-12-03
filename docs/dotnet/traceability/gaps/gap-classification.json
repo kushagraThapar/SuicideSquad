@@ -2952,15 +2952,15 @@
         "cosmosdb-design-docs:src/content/docs/17-status-codes-and-sdk-retries.mdx#429-evaluate-the-wait-budget",
         "cosmosdb-design-docs:src/content/docs/11-request-units-throttling.mdx#match-the-mitigation-to-the-constraint"
       ],
-      "notes": "Defaults are public documented contract (9 retries / 30s wait / 6s timeout / 50 connections). Changing them silently alters 429 handling for every customer who relies on defaults. Closed on unmerged branch kushagrathapar-unit-options-diagnostics @ ce136756 after assertion-level verification.",
+      "notes": "Defaults are public documented contract (9 retries / 30s wait / 6s timeout / 50 connections). Changing them silently alters 429 handling for every customer who relies on defaults. Closed on unmerged branch kushagrathapar-unit-options-diagnostics @ ce136756 after assertion-level verification; re-verified at c977b327.",
       "branch_evidence": {
         "repository": "Azure/azure-cosmos-dotnet-v3",
         "branch": "kushagrathapar-unit-options-diagnostics",
-        "commit": "ce136756a075741187c796277f77a77504462c7b",
+        "commit": "c977b3279535c823bcf478cb0e0939422832d6e7",
         "merged": false,
         "coverage": "full",
-        "run_evidence": "E1-limited local receipts inspected in session 5e076ebe files/validation: options-diagnostics-ga.trx (GA Debug, 221 passed) and options-diagnostics-preview.trx (preview Release, 225 passed), net6.0 on an isolated .NET 6.0.428 host, plus per-batch mutation logs. These were produced 16:08-16:09 from a working tree before commit ce136756 (16:16:08). ce136756 differs from b60d1fb6 only in OptionsGapTests.cs:208-234 (G-OPTIONS-009-03), so for the other tests the receipts bind by test name and unchanged content, not by a recorded sdkRevision. Mutation runs were batched. Branch base is upstream main 04e7bfa, not the map pin. No CI receipt.",
-        "reported_by": "SDK unit-test session 5e076ebe (options-diagnostics-gap-report.md), relayed by coordinator; exact branch assertions independently verified by this map at ce136756",
+        "run_evidence": "E1 head-bound local receipts inspected in session 5e076ebe files/validation/c977b3279535c823bcf478cb0e0939422832d6e7/: every log records head=c977b3279535c823bcf478cb0e0939422832d6e7 and runtime Microsoft.NETCore.App 6.0.36 (net6.0); ga-cohort.trx GA Debug 225/225 (SHA256 df0fcd26edc6423a469595440c2df3d6f4c325a67e2cf91f4f05e8b28af12dfd) and preview-cohort.trx preview Release 229/229 (SHA256 5eae5a0328dfb0c77ee8cb872b188725dcf9f02fb59d4ccc6a47058714c7afa1), with this gap's test Passed in both; post-restore GA Debug targeted 16/16 after mutants. Clean tree is asserted by the runner log ('0 src changes remain' after each mutant), not by a recorded git status. Supersedes the name-bound receipts at ce136756. Branch base is upstream main 04e7bfa (src identical to map pin 417ca338). No CI receipt.",
+        "reported_by": "SDK unit-test session 5e076ebe (options-diagnostics-gap-report.md), relayed by coordinator; exact branch assertions independently verified by this map at ce136756 and re-verified at c977b327",
         "tests": [
           {
             "test_id": "Microsoft.Azure.Cosmos.Tests::Microsoft.Azure.Cosmos.Tests.OptionsGapTests.DefaultConnectionPolicyPinsDocumentedAbsoluteValues",
@@ -4933,15 +4933,15 @@
       "concept_refs": [
         "cosmosdb-design-docs:src/content/docs/11-request-units-throttling.mdx#allocation-depends-on-topology-and-policy"
       ],
-      "notes": "ConsistencyLevel wiring is already V2 in EmulatorTests (not in in-memory CI manifest); remaining gap is PriorityLevel/ThroughputBucket. Closed on unmerged branch kushagrathapar-unit-options-diagnostics @ ce136756 after assertion-level verification.",
+      "notes": "ConsistencyLevel wiring is already V2 in EmulatorTests (not in in-memory CI manifest); remaining gap is PriorityLevel/ThroughputBucket. Closed on unmerged branch kushagrathapar-unit-options-diagnostics @ ce136756 after assertion-level verification; re-verified at c977b327.",
       "branch_evidence": {
         "repository": "Azure/azure-cosmos-dotnet-v3",
         "branch": "kushagrathapar-unit-options-diagnostics",
-        "commit": "ce136756a075741187c796277f77a77504462c7b",
+        "commit": "c977b3279535c823bcf478cb0e0939422832d6e7",
         "merged": false,
         "coverage": "full",
-        "run_evidence": "E1-limited local receipts inspected in session 5e076ebe files/validation: options-diagnostics-ga.trx (GA Debug, 221 passed) and options-diagnostics-preview.trx (preview Release, 225 passed), net6.0 on an isolated .NET 6.0.428 host, plus per-batch mutation logs. These were produced 16:08-16:09 from a working tree before commit ce136756 (16:16:08). ce136756 differs from b60d1fb6 only in OptionsGapTests.cs:208-234 (G-OPTIONS-009-03), so for the other tests the receipts bind by test name and unchanged content, not by a recorded sdkRevision. Mutation runs were batched. Branch base is upstream main 04e7bfa, not the map pin. No CI receipt.",
-        "reported_by": "SDK unit-test session 5e076ebe (options-diagnostics-gap-report.md), relayed by coordinator; exact branch assertions independently verified by this map at ce136756",
+        "run_evidence": "E1 head-bound local receipts inspected in session 5e076ebe files/validation/c977b3279535c823bcf478cb0e0939422832d6e7/: every log records head=c977b3279535c823bcf478cb0e0939422832d6e7 and runtime Microsoft.NETCore.App 6.0.36 (net6.0); ga-cohort.trx GA Debug 225/225 (SHA256 df0fcd26edc6423a469595440c2df3d6f4c325a67e2cf91f4f05e8b28af12dfd) and preview-cohort.trx preview Release 229/229 (SHA256 5eae5a0328dfb0c77ee8cb872b188725dcf9f02fb59d4ccc6a47058714c7afa1), with this gap's test Passed in both; post-restore GA Debug targeted 16/16 after mutants. Clean tree is asserted by the runner log ('0 src changes remain' after each mutant), not by a recorded git status. Supersedes the name-bound receipts at ce136756. Branch base is upstream main 04e7bfa (src identical to map pin 417ca338). No CI receipt.",
+        "reported_by": "SDK unit-test session 5e076ebe (options-diagnostics-gap-report.md), relayed by coordinator; exact branch assertions independently verified by this map at ce136756 and re-verified at c977b327",
         "tests": [
           {
             "test_id": "Microsoft.Azure.Cosmos.Tests::Microsoft.Azure.Cosmos.Tests.OptionsGapTests.ClientPriorityAndThroughputBucketFlowThroughClientPipeline",
@@ -5027,15 +5027,15 @@
       "concept_refs": [
         "cosmosdb-design-docs:src/content/docs/02-gateway-layer.mdx#410-gone-handling-in-the-gateway"
       ],
-      "notes": "Environment-variable tests must be DoNotParallelize. Closed on unmerged branch kushagrathapar-unit-options-diagnostics @ ce136756 after assertion-level verification.",
+      "notes": "Environment-variable tests must be DoNotParallelize. Closed on unmerged branch kushagrathapar-unit-options-diagnostics @ ce136756 after assertion-level verification; re-verified at c977b327.",
       "branch_evidence": {
         "repository": "Azure/azure-cosmos-dotnet-v3",
         "branch": "kushagrathapar-unit-options-diagnostics",
-        "commit": "ce136756a075741187c796277f77a77504462c7b",
+        "commit": "c977b3279535c823bcf478cb0e0939422832d6e7",
         "merged": false,
         "coverage": "full",
-        "run_evidence": "E1-limited local receipts inspected in session 5e076ebe files/validation: options-diagnostics-ga.trx (GA Debug, 221 passed) and options-diagnostics-preview.trx (preview Release, 225 passed), net6.0 on an isolated .NET 6.0.428 host, plus per-batch mutation logs. These were produced 16:08-16:09 from a working tree before commit ce136756 (16:16:08). ce136756 differs from b60d1fb6 only in OptionsGapTests.cs:208-234 (G-OPTIONS-009-03), so for the other tests the receipts bind by test name and unchanged content, not by a recorded sdkRevision. Mutation runs were batched. Branch base is upstream main 04e7bfa, not the map pin. No CI receipt.",
-        "reported_by": "SDK unit-test session 5e076ebe (options-diagnostics-gap-report.md), relayed by coordinator; exact branch assertions independently verified by this map at ce136756",
+        "run_evidence": "E1 head-bound local receipts inspected in session 5e076ebe files/validation/c977b3279535c823bcf478cb0e0939422832d6e7/: every log records head=c977b3279535c823bcf478cb0e0939422832d6e7 and runtime Microsoft.NETCore.App 6.0.36 (net6.0); ga-cohort.trx GA Debug 225/225 (SHA256 df0fcd26edc6423a469595440c2df3d6f4c325a67e2cf91f4f05e8b28af12dfd) and preview-cohort.trx preview Release 229/229 (SHA256 5eae5a0328dfb0c77ee8cb872b188725dcf9f02fb59d4ccc6a47058714c7afa1), with this gap's test Passed in both; post-restore GA Debug targeted 16/16 after mutants. Clean tree is asserted by the runner log ('0 src changes remain' after each mutant), not by a recorded git status. Supersedes the name-bound receipts at ce136756. Branch base is upstream main 04e7bfa (src identical to map pin 417ca338). No CI receipt.",
+        "reported_by": "SDK unit-test session 5e076ebe (options-diagnostics-gap-report.md), relayed by coordinator; exact branch assertions independently verified by this map at ce136756 and re-verified at c977b327",
         "tests": [
           {
             "test_id": "Microsoft.Azure.Cosmos.Tests::Microsoft.Azure.Cosmos.Tests.OptionsGapTests.ReplicaValidationOptionOverridesEnvironmentAndCircuitBreakerEnvironmentSetsDefault",
@@ -5650,15 +5650,15 @@
       "concept_refs": [
         "cosmosdb-design-docs:src/content/docs/17-status-codes-and-sdk-retries.mdx#429-evaluate-the-wait-budget"
       ],
-      "notes": "A 500ms setting truncating to 0 effectively disables waiting on 429; the test should document this edge rather than decide it. If maintainers consider a 0 result undesirable, reclassify as product-decision. Closed on unmerged branch kushagrathapar-unit-options-diagnostics @ ce136756 after assertion-level verification.",
+      "notes": "A 500ms setting truncating to 0 effectively disables waiting on 429; the test should document this edge rather than decide it. If maintainers consider a 0 result undesirable, reclassify as product-decision. Closed on unmerged branch kushagrathapar-unit-options-diagnostics @ ce136756 after assertion-level verification; re-verified at c977b327.",
       "branch_evidence": {
         "repository": "Azure/azure-cosmos-dotnet-v3",
         "branch": "kushagrathapar-unit-options-diagnostics",
-        "commit": "ce136756a075741187c796277f77a77504462c7b",
+        "commit": "c977b3279535c823bcf478cb0e0939422832d6e7",
         "merged": false,
         "coverage": "full",
-        "run_evidence": "E1-limited local receipts inspected in session 5e076ebe files/validation: options-diagnostics-ga.trx (GA Debug, 221 passed) and options-diagnostics-preview.trx (preview Release, 225 passed), net6.0 on an isolated .NET 6.0.428 host, plus per-batch mutation logs. These were produced 16:08-16:09 from a working tree before commit ce136756 (16:16:08). ce136756 differs from b60d1fb6 only in OptionsGapTests.cs:208-234 (G-OPTIONS-009-03), so for the other tests the receipts bind by test name and unchanged content, not by a recorded sdkRevision. Mutation runs were batched. Branch base is upstream main 04e7bfa, not the map pin. No CI receipt.",
-        "reported_by": "SDK unit-test session 5e076ebe (options-diagnostics-gap-report.md), relayed by coordinator; exact branch assertions independently verified by this map at ce136756",
+        "run_evidence": "E1 head-bound local receipts inspected in session 5e076ebe files/validation/c977b3279535c823bcf478cb0e0939422832d6e7/: every log records head=c977b3279535c823bcf478cb0e0939422832d6e7 and runtime Microsoft.NETCore.App 6.0.36 (net6.0); ga-cohort.trx GA Debug 225/225 (SHA256 df0fcd26edc6423a469595440c2df3d6f4c325a67e2cf91f4f05e8b28af12dfd) and preview-cohort.trx preview Release 229/229 (SHA256 5eae5a0328dfb0c77ee8cb872b188725dcf9f02fb59d4ccc6a47058714c7afa1), with this gap's test Passed in both; post-restore GA Debug targeted 16/16 after mutants. Clean tree is asserted by the runner log ('0 src changes remain' after each mutant), not by a recorded git status. Supersedes the name-bound receipts at ce136756. Branch base is upstream main 04e7bfa (src identical to map pin 417ca338). No CI receipt.",
+        "reported_by": "SDK unit-test session 5e076ebe (options-diagnostics-gap-report.md), relayed by coordinator; exact branch assertions independently verified by this map at ce136756 and re-verified at c977b327",
         "tests": [
           {
             "test_id": "Microsoft.Azure.Cosmos.Tests::Microsoft.Azure.Cosmos.Tests.OptionsGapTests.MaxRetryWaitTimeOnRateLimitedRequestsTruncatesSubSecond",
@@ -5734,15 +5734,15 @@
       "concept_refs": [
         "cosmosdb-design-docs:src/content/docs/06-transport-layer-rntbd.mdx#two-connectivity-modes"
       ],
-      "notes": "The ConnectionMode setter validates before assigning connectionMode, so the late failure is only at client construction. Whether the setter should reject eagerly is a minor contract question; the test should pin current behavior. Closed on unmerged branch kushagrathapar-unit-options-diagnostics @ ce136756 after assertion-level verification.",
+      "notes": "The ConnectionMode setter validates before assigning connectionMode, so the late failure is only at client construction. Whether the setter should reject eagerly is a minor contract question; the test should pin current behavior. Closed on unmerged branch kushagrathapar-unit-options-diagnostics @ ce136756 after assertion-level verification; re-verified at c977b327.",
       "branch_evidence": {
         "repository": "Azure/azure-cosmos-dotnet-v3",
         "branch": "kushagrathapar-unit-options-diagnostics",
-        "commit": "ce136756a075741187c796277f77a77504462c7b",
+        "commit": "c977b3279535c823bcf478cb0e0939422832d6e7",
         "merged": false,
         "coverage": "full",
-        "run_evidence": "E1-limited local receipts inspected in session 5e076ebe files/validation: options-diagnostics-ga.trx (GA Debug, 221 passed) and options-diagnostics-preview.trx (preview Release, 225 passed), net6.0 on an isolated .NET 6.0.428 host, plus per-batch mutation logs. These were produced 16:08-16:09 from a working tree before commit ce136756 (16:16:08). ce136756 differs from b60d1fb6 only in OptionsGapTests.cs:208-234 (G-OPTIONS-009-03), so for the other tests the receipts bind by test name and unchanged content, not by a recorded sdkRevision. Mutation runs were batched. Branch base is upstream main 04e7bfa, not the map pin. No CI receipt.",
-        "reported_by": "SDK unit-test session 5e076ebe (options-diagnostics-gap-report.md), relayed by coordinator; exact branch assertions independently verified by this map at ce136756",
+        "run_evidence": "E1 head-bound local receipts inspected in session 5e076ebe files/validation/c977b3279535c823bcf478cb0e0939422832d6e7/: every log records head=c977b3279535c823bcf478cb0e0939422832d6e7 and runtime Microsoft.NETCore.App 6.0.36 (net6.0); ga-cohort.trx GA Debug 225/225 (SHA256 df0fcd26edc6423a469595440c2df3d6f4c325a67e2cf91f4f05e8b28af12dfd) and preview-cohort.trx preview Release 229/229 (SHA256 5eae5a0328dfb0c77ee8cb872b188725dcf9f02fb59d4ccc6a47058714c7afa1), with this gap's test Passed in both; post-restore GA Debug targeted 16/16 after mutants. Clean tree is asserted by the runner log ('0 src changes remain' after each mutant), not by a recorded git status. Supersedes the name-bound receipts at ce136756. Branch base is upstream main 04e7bfa (src identical to map pin 417ca338). No CI receipt.",
+        "reported_by": "SDK unit-test session 5e076ebe (options-diagnostics-gap-report.md), relayed by coordinator; exact branch assertions independently verified by this map at ce136756 and re-verified at c977b327",
         "tests": [
           {
             "test_id": "Microsoft.Azure.Cosmos.Tests::Microsoft.Azure.Cosmos.Tests.OptionsGapTests.DirectTcpSettingsRejectedAfterSwitchToGatewayAndForPortReuseMode",
@@ -5833,15 +5833,15 @@
       "concept_refs": [
         "cosmosdb-design-docs:src/content/docs/09-global-distribution.mdx#scoped-multi-write-eligibility"
       ],
-      "notes": "Attribute line numbers approximate. Closed on unmerged branch kushagrathapar-unit-options-diagnostics @ ce136756 after assertion-level verification.",
+      "notes": "Attribute line numbers approximate. Closed on unmerged branch kushagrathapar-unit-options-diagnostics @ ce136756 after assertion-level verification; re-verified at c977b327.",
       "branch_evidence": {
         "repository": "Azure/azure-cosmos-dotnet-v3",
         "branch": "kushagrathapar-unit-options-diagnostics",
-        "commit": "ce136756a075741187c796277f77a77504462c7b",
+        "commit": "c977b3279535c823bcf478cb0e0939422832d6e7",
         "merged": false,
         "coverage": "full",
-        "run_evidence": "E1-limited local receipts inspected in session 5e076ebe files/validation: options-diagnostics-ga.trx (GA Debug, 221 passed) and options-diagnostics-preview.trx (preview Release, 225 passed), net6.0 on an isolated .NET 6.0.428 host, plus per-batch mutation logs. These were produced 16:08-16:09 from a working tree before commit ce136756 (16:16:08). ce136756 differs from b60d1fb6 only in OptionsGapTests.cs:208-234 (G-OPTIONS-009-03), so for the other tests the receipts bind by test name and unchanged content, not by a recorded sdkRevision. Mutation runs were batched. Branch base is upstream main 04e7bfa, not the map pin. No CI receipt.",
-        "reported_by": "SDK unit-test session 5e076ebe (options-diagnostics-gap-report.md), relayed by coordinator; exact branch assertions independently verified by this map at ce136756",
+        "run_evidence": "E1 head-bound local receipts inspected in session 5e076ebe files/validation/c977b3279535c823bcf478cb0e0939422832d6e7/: every log records head=c977b3279535c823bcf478cb0e0939422832d6e7 and runtime Microsoft.NETCore.App 6.0.36 (net6.0); ga-cohort.trx GA Debug 225/225 (SHA256 df0fcd26edc6423a469595440c2df3d6f4c325a67e2cf91f4f05e8b28af12dfd) and preview-cohort.trx preview Release 229/229 (SHA256 5eae5a0328dfb0c77ee8cb872b188725dcf9f02fb59d4ccc6a47058714c7afa1), with this gap's test Passed in both; post-restore GA Debug targeted 16/16 after mutants. Clean tree is asserted by the runner log ('0 src changes remain' after each mutant), not by a recorded git status. Supersedes the name-bound receipts at ce136756. Branch base is upstream main 04e7bfa (src identical to map pin 417ca338). No CI receipt.",
+        "reported_by": "SDK unit-test session 5e076ebe (options-diagnostics-gap-report.md), relayed by coordinator; exact branch assertions independently verified by this map at ce136756 and re-verified at c977b327",
         "tests": [
           {
             "test_id": "Microsoft.Azure.Cosmos.Tests::Microsoft.Azure.Cosmos.Tests.OptionsGapTests.RegionEndpointConflictsFailAtPolicyBuildWithSpecificMessage",
@@ -5929,15 +5929,15 @@
       },
       "required_host_capabilities": [],
       "concept_refs": [],
-      "notes": "Setter throws ArgumentOutOfRangeException(nameof(value)) so ParamName is 'value', not the property name (minor inconsistency vs FullTextStatisticsCache* setters). Overlaps G-OPTIONS-008-01; one test can close both. Closed on unmerged branch kushagrathapar-unit-options-diagnostics @ ce136756 after assertion-level verification.",
+      "notes": "Setter throws ArgumentOutOfRangeException(nameof(value)) so ParamName is 'value', not the property name (minor inconsistency vs FullTextStatisticsCache* setters). Overlaps G-OPTIONS-008-01; one test can close both. Closed on unmerged branch kushagrathapar-unit-options-diagnostics @ ce136756 after assertion-level verification; re-verified at c977b327.",
       "branch_evidence": {
         "repository": "Azure/azure-cosmos-dotnet-v3",
         "branch": "kushagrathapar-unit-options-diagnostics",
-        "commit": "ce136756a075741187c796277f77a77504462c7b",
+        "commit": "c977b3279535c823bcf478cb0e0939422832d6e7",
         "merged": false,
         "coverage": "full",
-        "run_evidence": "E1-limited local receipts inspected in session 5e076ebe files/validation: options-diagnostics-ga.trx (GA Debug, 221 passed) and options-diagnostics-preview.trx (preview Release, 225 passed), net6.0 on an isolated .NET 6.0.428 host, plus per-batch mutation logs. These were produced 16:08-16:09 from a working tree before commit ce136756 (16:16:08). ce136756 differs from b60d1fb6 only in OptionsGapTests.cs:208-234 (G-OPTIONS-009-03), so for the other tests the receipts bind by test name and unchanged content, not by a recorded sdkRevision. Mutation runs were batched. Branch base is upstream main 04e7bfa, not the map pin. No CI receipt.",
-        "reported_by": "SDK unit-test session 5e076ebe (options-diagnostics-gap-report.md), relayed by coordinator; exact branch assertions independently verified by this map at ce136756",
+        "run_evidence": "E1 head-bound local receipts inspected in session 5e076ebe files/validation/c977b3279535c823bcf478cb0e0939422832d6e7/: every log records head=c977b3279535c823bcf478cb0e0939422832d6e7 and runtime Microsoft.NETCore.App 6.0.36 (net6.0); ga-cohort.trx GA Debug 225/225 (SHA256 df0fcd26edc6423a469595440c2df3d6f4c325a67e2cf91f4f05e8b28af12dfd) and preview-cohort.trx preview Release 229/229 (SHA256 5eae5a0328dfb0c77ee8cb872b188725dcf9f02fb59d4ccc6a47058714c7afa1), with this gap's test Passed in both; post-restore GA Debug targeted 16/16 after mutants. Clean tree is asserted by the runner log ('0 src changes remain' after each mutant), not by a recorded git status. Supersedes the name-bound receipts at ce136756. Branch base is upstream main 04e7bfa (src identical to map pin 417ca338). No CI receipt.",
+        "reported_by": "SDK unit-test session 5e076ebe (options-diagnostics-gap-report.md), relayed by coordinator; exact branch assertions independently verified by this map at ce136756 and re-verified at c977b327",
         "tests": [
           {
             "test_id": "Microsoft.Azure.Cosmos.Tests::Microsoft.Azure.Cosmos.Tests.OptionsGapTests.GatewayModeMaxConnectionLimitRejectsNonPositiveWithoutChangingValue",
@@ -6046,15 +6046,15 @@
       },
       "required_host_capabilities": [],
       "concept_refs": [],
-      "notes": "No test in any tree reads DocumentClient.ConnectionPolicy fields on a real (non-mock) client; grep confirmed. Check that DocumentClient construction does not start background network calls before Initialize. Closed on unmerged branch kushagrathapar-unit-options-diagnostics @ ce136756 after assertion-level verification.",
+      "notes": "No test in any tree reads DocumentClient.ConnectionPolicy fields on a real (non-mock) client; grep confirmed. Check that DocumentClient construction does not start background network calls before Initialize. Closed on unmerged branch kushagrathapar-unit-options-diagnostics @ ce136756 after assertion-level verification; re-verified at c977b327.",
       "branch_evidence": {
         "repository": "Azure/azure-cosmos-dotnet-v3",
         "branch": "kushagrathapar-unit-options-diagnostics",
-        "commit": "ce136756a075741187c796277f77a77504462c7b",
+        "commit": "c977b3279535c823bcf478cb0e0939422832d6e7",
         "merged": false,
         "coverage": "full",
-        "run_evidence": "E1-limited local receipts inspected in session 5e076ebe files/validation: options-diagnostics-ga.trx (GA Debug, 221 passed) and options-diagnostics-preview.trx (preview Release, 225 passed), net6.0 on an isolated .NET 6.0.428 host, plus per-batch mutation logs. These were produced 16:08-16:09 from a working tree before commit ce136756 (16:16:08). ce136756 differs from b60d1fb6 only in OptionsGapTests.cs:208-234 (G-OPTIONS-009-03), so for the other tests the receipts bind by test name and unchanged content, not by a recorded sdkRevision. Mutation runs were batched. Branch base is upstream main 04e7bfa, not the map pin. No CI receipt.",
-        "reported_by": "SDK unit-test session 5e076ebe (options-diagnostics-gap-report.md), relayed by coordinator; exact branch assertions independently verified by this map at ce136756",
+        "run_evidence": "E1 head-bound local receipts inspected in session 5e076ebe files/validation/c977b3279535c823bcf478cb0e0939422832d6e7/: every log records head=c977b3279535c823bcf478cb0e0939422832d6e7 and runtime Microsoft.NETCore.App 6.0.36 (net6.0); ga-cohort.trx GA Debug 225/225 (SHA256 df0fcd26edc6423a469595440c2df3d6f4c325a67e2cf91f4f05e8b28af12dfd) and preview-cohort.trx preview Release 229/229 (SHA256 5eae5a0328dfb0c77ee8cb872b188725dcf9f02fb59d4ccc6a47058714c7afa1), with this gap's test Passed in both; post-restore GA Debug targeted 16/16 after mutants. Clean tree is asserted by the runner log ('0 src changes remain' after each mutant), not by a recorded git status. Supersedes the name-bound receipts at ce136756. Branch base is upstream main 04e7bfa (src identical to map pin 417ca338). No CI receipt.",
+        "reported_by": "SDK unit-test session 5e076ebe (options-diagnostics-gap-report.md), relayed by coordinator; exact branch assertions independently verified by this map at ce136756 and re-verified at c977b327",
         "tests": [
           {
             "test_id": "Microsoft.Azure.Cosmos.Tests::Microsoft.Azure.Cosmos.Tests.OptionsGapTests.BuilderSettingsReachDocumentClientConnectionPolicy",
@@ -6148,15 +6148,15 @@
       },
       "required_host_capabilities": [],
       "concept_refs": [],
-      "notes": "Only the GatewayModeMaxConnectionLimit half remains; same test as G-OPTIONS-004-01 first assert. Closed on unmerged branch kushagrathapar-unit-options-diagnostics @ ce136756 after assertion-level verification.",
+      "notes": "Only the GatewayModeMaxConnectionLimit half remains; same test as G-OPTIONS-004-01 first assert. Closed on unmerged branch kushagrathapar-unit-options-diagnostics @ ce136756 after assertion-level verification; re-verified at c977b327.",
       "branch_evidence": {
         "repository": "Azure/azure-cosmos-dotnet-v3",
         "branch": "kushagrathapar-unit-options-diagnostics",
-        "commit": "ce136756a075741187c796277f77a77504462c7b",
+        "commit": "c977b3279535c823bcf478cb0e0939422832d6e7",
         "merged": false,
         "coverage": "full",
-        "run_evidence": "E1-limited local receipts inspected in session 5e076ebe files/validation: options-diagnostics-ga.trx (GA Debug, 221 passed) and options-diagnostics-preview.trx (preview Release, 225 passed), net6.0 on an isolated .NET 6.0.428 host, plus per-batch mutation logs. These were produced 16:08-16:09 from a working tree before commit ce136756 (16:16:08). ce136756 differs from b60d1fb6 only in OptionsGapTests.cs:208-234 (G-OPTIONS-009-03), so for the other tests the receipts bind by test name and unchanged content, not by a recorded sdkRevision. Mutation runs were batched. Branch base is upstream main 04e7bfa, not the map pin. No CI receipt.",
-        "reported_by": "SDK unit-test session 5e076ebe (options-diagnostics-gap-report.md), relayed by coordinator; exact branch assertions independently verified by this map at ce136756",
+        "run_evidence": "E1 head-bound local receipts inspected in session 5e076ebe files/validation/c977b3279535c823bcf478cb0e0939422832d6e7/: every log records head=c977b3279535c823bcf478cb0e0939422832d6e7 and runtime Microsoft.NETCore.App 6.0.36 (net6.0); ga-cohort.trx GA Debug 225/225 (SHA256 df0fcd26edc6423a469595440c2df3d6f4c325a67e2cf91f4f05e8b28af12dfd) and preview-cohort.trx preview Release 229/229 (SHA256 5eae5a0328dfb0c77ee8cb872b188725dcf9f02fb59d4ccc6a47058714c7afa1), with this gap's test Passed in both; post-restore GA Debug targeted 16/16 after mutants. Clean tree is asserted by the runner log ('0 src changes remain' after each mutant), not by a recorded git status. Supersedes the name-bound receipts at ce136756. Branch base is upstream main 04e7bfa (src identical to map pin 417ca338). No CI receipt.",
+        "reported_by": "SDK unit-test session 5e076ebe (options-diagnostics-gap-report.md), relayed by coordinator; exact branch assertions independently verified by this map at ce136756 and re-verified at c977b327",
         "tests": [
           {
             "test_id": "Microsoft.Azure.Cosmos.Tests::Microsoft.Azure.Cosmos.Tests.OptionsGapTests.GatewayModeMaxConnectionLimitRejectsNonPositiveWithoutChangingValue",
@@ -6220,15 +6220,15 @@
       },
       "required_host_capabilities": [],
       "concept_refs": [],
-      "notes": "File name is ConfigurationManagerBatchTests.cs but class is ConfigurationManagerTests. Corrected the stale 50 ceiling/default after independently reading SDK pin 417ca338: Microsoft.Azure.Cosmos/Direct/src/ServiceModel/Constants/Constants.cs:24-25 defines 100; src/Util/ConfigurationManager.cs:249-271 returns that constant when unset/empty and validates 1..100. src/Batch/BatchAsyncContainerExecutorCache.cs:36-40 passes the option to bulk execution. The existing test's 50 is a sample, not a default or boundary; no closure or risk/rank change is inferred from this correction. Microsoft Learn https://learn.microsoft.com/azure/cosmos-db/concepts-limits#per-request-limits separately corroborates the service's 100-operation transactional-batch quota, not the SDK option/default by itself. Triage: SuicideSquad d061da98, docs/dotnet/traceability/product-decision-gap-triage.md section G-OPTIONS-009-03. Canonical concept docs at 22484103 contain no operation-count limit; implementation-specific bounds are grounded in the inspected .NET source. Await the options session's test before closing. Closed on unmerged branch kushagrathapar-unit-options-diagnostics @ ce136756 after assertion-level verification. Criterion note: Uses the corrected map criterion (valid 1..100, unset/empty 100, invalid throws ArgumentException); confirmed against Direct/src/ServiceModel/Constants/Constants.cs:25 (=100) and ConfigurationManager.cs:249-271. Test also checks message text 'between 1 and 100' (stronger than criterion).",
+      "notes": "File name is ConfigurationManagerBatchTests.cs but class is ConfigurationManagerTests. Corrected the stale 50 ceiling/default after independently reading SDK pin 417ca338: Microsoft.Azure.Cosmos/Direct/src/ServiceModel/Constants/Constants.cs:24-25 defines 100; src/Util/ConfigurationManager.cs:249-271 returns that constant when unset/empty and validates 1..100. src/Batch/BatchAsyncContainerExecutorCache.cs:36-40 passes the option to bulk execution. The existing test's 50 is a sample, not a default or boundary; no closure or risk/rank change is inferred from this correction. Microsoft Learn https://learn.microsoft.com/azure/cosmos-db/concepts-limits#per-request-limits separately corroborates the service's 100-operation transactional-batch quota, not the SDK option/default by itself. Triage: SuicideSquad d061da98, docs/dotnet/traceability/product-decision-gap-triage.md section G-OPTIONS-009-03. Canonical concept docs at 22484103 contain no operation-count limit; implementation-specific bounds are grounded in the inspected .NET source. Await the options session's test before closing. Closed on unmerged branch kushagrathapar-unit-options-diagnostics @ ce136756 after assertion-level verification; re-verified at c977b327. Criterion note: Uses the corrected map criterion (valid 1..100, unset/empty 100, invalid throws ArgumentException); confirmed against Direct/src/ServiceModel/Constants/Constants.cs:25 (=100) and ConfigurationManager.cs:249-271. Test also checks message text 'between 1 and 100' (stronger than criterion).",
       "branch_evidence": {
         "repository": "Azure/azure-cosmos-dotnet-v3",
         "branch": "kushagrathapar-unit-options-diagnostics",
-        "commit": "ce136756a075741187c796277f77a77504462c7b",
+        "commit": "c977b3279535c823bcf478cb0e0939422832d6e7",
         "merged": false,
         "coverage": "full",
-        "run_evidence": "E1-limited local receipts inspected in session 5e076ebe files/validation: options-diagnostics-ga.trx (GA Debug, 221 passed) and options-diagnostics-preview.trx (preview Release, 225 passed), net6.0 on an isolated .NET 6.0.428 host, plus per-batch mutation logs. These were produced 16:08-16:09 from a working tree before commit ce136756 (16:16:08). ce136756 differs from b60d1fb6 only in OptionsGapTests.cs:208-234 (G-OPTIONS-009-03), so for the other tests the receipts bind by test name and unchanged content, not by a recorded sdkRevision. Mutation runs were batched. Branch base is upstream main 04e7bfa, not the map pin. No CI receipt. For G-OPTIONS-009-03 specifically, the retained TRXs contain the pre-revision 7-row (string,bool) test, not the 9 literal rows at ce136756; the revised-test pass (GA 223/223, preview 227/227) and the 100->50 mutant (7 of 9 rows fail) are reported only in the author session's console output, GA Debug only for mutants, with no retained TRX. Assertion coverage is verified; execution at this head is report-only.",
-        "reported_by": "SDK unit-test session 5e076ebe (options-diagnostics-gap-report.md), relayed by coordinator; exact branch assertions independently verified by this map at ce136756",
+        "run_evidence": "E1 head-bound local receipts inspected in session 5e076ebe files/validation/c977b3279535c823bcf478cb0e0939422832d6e7/: every log records head=c977b3279535c823bcf478cb0e0939422832d6e7 and runtime Microsoft.NETCore.App 6.0.36 (net6.0); ga-cohort.trx GA Debug 225/225 (SHA256 df0fcd26edc6423a469595440c2df3d6f4c325a67e2cf91f4f05e8b28af12dfd) and preview-cohort.trx preview Release 229/229 (SHA256 5eae5a0328dfb0c77ee8cb872b188725dcf9f02fb59d4ccc6a47058714c7afa1), with this gap's test Passed in both; post-restore GA Debug targeted 16/16 after mutants. Clean tree is asserted by the runner log ('0 src changes remain' after each mutant), not by a recorded git status. Supersedes the name-bound receipts at ce136756. Branch base is upstream main 04e7bfa (src identical to map pin 417ca338). No CI receipt. G-OPTIONS-009-03 at this head: all 9 literal rows Passed in GA, preview and post-restore TRXs. Mutants (per-mutant TRX, GA Debug): limit/default 100->50 fails 7 of 9 rows (null, \"\", \"0\", \"-1\", \"101\", \"51\", \"100\"; SHA256 3e55f2f29359206b33de4e76992d2f1905067f5b2fc695cf0edb8cb30039c210); lower bound <=0 -> <0 fails only the \"0\" row (SHA256 ef4046253432dd0d6a3067286b80750f1ae3add826acc9b8d0c545ee5bc8261a). This replaces the earlier report-only execution for the revised test. The 100->50 mutant's '0' and '-1' failures come from the changed message text, not the range check.",
+        "reported_by": "SDK unit-test session 5e076ebe (options-diagnostics-gap-report.md), relayed by coordinator; exact branch assertions independently verified by this map at ce136756 and re-verified at c977b327",
         "tests": [
           {
             "test_id": "Microsoft.Azure.Cosmos.Tests::Microsoft.Azure.Cosmos.Tests.OptionsGapTests.DirectModeBatchOperationCountValidatesServiceQuota",
@@ -10038,7 +10038,7 @@
         "cosmosdb-design-docs:src/content/docs/06-transport-layer-rntbd.mdx#connectivity-routes"
       ],
       "notes": "Partially covered on unmerged branch kushagrathapar-unit-direct-retry-availability @ 5d5f78d6; remains unit. Proposed criterion correction needing owner acceptance: 'Background' refresh is inaccurate: GatewayAddressCache.TryGetAddressesAsync checks the suboptimal timestamp on a subsequent lookup (239-246) and awaits the forced refresh inline (254-289); 313-315 only record when a short set was observed. Corrected criterion: after the threshold, the next lookup(s) trigger exactly one coalesced refresh, and none before the threshold.",
-      "rank_in_class": 9,
+      "rank_in_class": 8,
       "branch_evidence": {
         "repository": "Azure/azure-cosmos-dotnet-v3",
         "branch": "kushagrathapar-unit-direct-retry-availability",
@@ -11963,7 +11963,7 @@
       "gap_id": "G-DIAG-003-1",
       "behavior_id": "B-DIAG-003",
       "original_severity": "low",
-      "status": "partially-covered",
+      "status": "closed-on-branch",
       "existing_tests": [
         {
           "test_id": "Microsoft.Azure.Cosmos.EmulatorTests::Microsoft.Azure.Cosmos.SDK.EmulatorTests.CosmosItemTests.CreateDropItemTest",
@@ -12003,37 +12003,43 @@
       },
       "risk_score": 2,
       "concept_refs": [],
-      "notes": "Partially covered on unmerged branch kushagrathapar-unit-options-diagnostics @ ce136756; remains unit.",
-      "rank_in_class": 8,
+      "notes": "Closed on unmerged branch kushagrathapar-unit-options-diagnostics @ c977b327 after assertion-level verification; was partially-covered at ce136756, where the test owned the root trace and only exercised RetryHandler. The criterion's 'operation' is now a public ReadItemAsync whose root trace the SDK creates; the equality assertions are structurally simple (CosmosTraceDiagnostics returns Value.Duration/StartTime) but are made against the SDK-owned root, and the substantive retry-delay inclusion is killed by the no-retry and no-delay mutants. Boundaries: the mocked store returns the 429 as a DocumentServiceResponse; the Direct path where StoreClient throws RequestRateTooLargeException and TransportHandler converts it (TransportHandler.cs:158-195) is not exercised, nor are real Gateway HTTP or Direct transports. Single 429 then success only.",
+      "rank_in_class": null,
       "branch_evidence": {
         "repository": "Azure/azure-cosmos-dotnet-v3",
         "branch": "kushagrathapar-unit-options-diagnostics",
-        "commit": "ce136756a075741187c796277f77a77504462c7b",
+        "commit": "c977b3279535c823bcf478cb0e0939422832d6e7",
         "merged": false,
-        "coverage": "partial",
-        "run_evidence": "E1-limited local receipts inspected in session 5e076ebe files/validation: options-diagnostics-ga.trx (GA Debug, 221 passed) and options-diagnostics-preview.trx (preview Release, 225 passed), net6.0 on an isolated .NET 6.0.428 host, plus per-batch mutation logs. These were produced 16:08-16:09 from a working tree before commit ce136756 (16:16:08). ce136756 differs from b60d1fb6 only in OptionsGapTests.cs:208-234 (G-OPTIONS-009-03), so for the other tests the receipts bind by test name and unchanged content, not by a recorded sdkRevision. Mutation runs were batched. Branch base is upstream main 04e7bfa, not the map pin. No CI receipt.",
-        "reported_by": "SDK unit-test session 5e076ebe (options-diagnostics-gap-report.md), relayed by coordinator; exact branch assertions independently verified by this map at ce136756",
+        "coverage": "full",
+        "run_evidence": "E1 head-bound local receipts inspected in session 5e076ebe files/validation/c977b3279535c823bcf478cb0e0939422832d6e7/: every log records head=c977b3279535c823bcf478cb0e0939422832d6e7 and runtime Microsoft.NETCore.App 6.0.36 (net6.0); ga-cohort.trx GA Debug 225/225 (SHA256 df0fcd26edc6423a469595440c2df3d6f4c325a67e2cf91f4f05e8b28af12dfd) and preview-cohort.trx preview Release 229/229 (SHA256 5eae5a0328dfb0c77ee8cb872b188725dcf9f02fb59d4ccc6a47058714c7afa1), with this gap's test Passed in both; post-restore GA Debug targeted 16/16 after mutants. Clean tree is asserted by the runner log ('0 src changes remain' after each mutant), not by a recorded git status. Supersedes the name-bound receipts at ce136756. Branch base is upstream main 04e7bfa (src identical to map pin 417ca338). No CI receipt. Negative controls at c977b327 (per-mutant TRX, GA Debug, each fails this test only): no-retry (AbstractRetryHandler returns after first response; SHA256 8a69efc2f1193307d578071c2c6f3bd6fd44445237584fbe99d82166e785e31f), no-delay (Task.Delay removed; SHA256 2f7c44fa2606cf759de2937b7995d980188ad37645551cae6b03123e44f69eae), detached-attempt-trace (TransportHandler starts a new root instead of a child; SHA256 567a2cc956f4e53044ebef7ad4e90686da87a37da8f4db845488db27f7024c47), attempt-stats-not-recorded (AddDatum removed; SHA256 c532dead88d519c4cba5b58e507e8805549c7bb519cd777992a5e1db9362990d).",
+        "reported_by": "SDK unit-test session 5e076ebe (options-diagnostics-gap-report.md), relayed by coordinator; exact branch assertions independently verified by this map at ce136756 and re-verified at c977b327",
         "tests": [
           {
-            "test_id": "Microsoft.Azure.Cosmos.Tests::Microsoft.Azure.Cosmos.Tests.DiagnosticsGapTests.ClientElapsedTimeIncludesRetryDelayAndEqualsRootDuration",
+            "test_id": "Microsoft.Azure.Cosmos.Tests::Microsoft.Azure.Cosmos.Tests.DiagnosticsGapTests.ClientReadItemRetryAfterThrottleIsCapturedInOperationTrace",
             "file": "Microsoft.Azure.Cosmos/tests/Microsoft.Azure.Cosmos.Tests/DiagnosticsGapTests.cs",
             "line": 64,
-            "end_line": 93,
+            "end_line": 122,
             "kind": "unit",
             "categories": [],
             "evidence_level": "V2",
             "assertion_lines": [
-              87,
-              88,
-              89,
-              90,
-              91,
-              92
+              95,
+              96,
+              97,
+              100,
+              101,
+              102,
+              103,
+              104,
+              111,
+              114,
+              115,
+              116,
+              119
             ],
-            "assertion_summary": "Handler-level only: a test-created root trace on a hand-built RequestMessage sent through a real RetryHandler whose inner TestHandler returns 429 (x-ms-retry-after-ms 50) then 200. Test disposes the root trace itself, then asserts status OK, 2 calls, GetClientElapsedTime() >= 50ms, == trace.Duration, GetStartTimeUtc() == trace.StartTime, and diagnostics Value is the same trace."
+            "assertion_summary": "Client-level: MockCosmosUtil client whose DocumentClient.StoreModel is a mocked IStoreModelExtension returning 429 with x-ms-retry-after-ms 50, then 200. Public ReadItemAsync through the real handler pipeline. Asserts OK, exactly 2 store attempts >=45ms apart; response.Diagnostics root is SDK-owned (Parent null, Name 'ReadItemAsync', created by ClientContextCore.OperationHelperWithRootTraceAsync); GetClientElapsedTime() >= 50ms, == root.Duration; GetStartTimeUtc() == root.StartTime; both '<store> Transport Request' child traces exist, carry the per-attempt ClientSideRequestStatistics datum (AreSame), lie within the root span, and are separated by >=45ms."
           }
-        ],
-        "remaining": "Not an operation through the client: proposed/behavior is 'an operation' (ReadItemAsync on a MockCosmosUtil client) whose root trace is created and disposed by the SDK (ClientContextCore.OperationHelperWithRootTraceAsync) with diagnostics taken from the ItemResponse. Here the test owns and disposes the root trace, so the equality asserts (lines 90-92) are structural tautologies (CosmosTraceDiagnostics.GetClientElapsedTime returns Value.Duration; ctor walks to root). Only the >=50ms retry-delay inclusion is substantive, and only at handler level. Remaining: client-level ReadItemAsync with 429 then 200 asserting response.Diagnostics elapsed >=50ms and equality to the SDK-owned root trace."
+        ]
       }
     },
     {
@@ -12136,31 +12142,31 @@
       "alternatives": "faultinjection: FaultInjectionDirectModeTests helpers (FaultInjectionDirectModeTests.cs:1950-1987) assert exact counts but no PR job selects that project.",
       "risk_score": 3,
       "concept_refs": [],
-      "notes": "FaultInjection helper asserts are outside the test spans (would be I1) and those tests are not run in PR CI. Closed on unmerged branch kushagrathapar-unit-options-diagnostics @ ce136756 after assertion-level verification. Criterion note: Exercised at StoreClient level (not via CosmosClient.CreateItemAsync), with the test attaching ClientSideRequestStatisticsTraceDatum to the trace as the SDK does; the count itself is produced by production recording (ClientSideRequestStatisticsTraceDatum.cs:295-303), not hand-injected. 404/0 = 0 is discriminating because production explicitly excludes NotFound/Unknown. Acceptable as the proposed setup was a mock Direct transport.",
+      "notes": "FaultInjection helper asserts are outside the test spans (would be I1) and those tests are not run in PR CI. Closed on unmerged branch kushagrathapar-unit-options-diagnostics @ ce136756 after assertion-level verification; re-verified at c977b327. Criterion note: Exercised at StoreClient level (not via CosmosClient.CreateItemAsync), with the test attaching ClientSideRequestStatisticsTraceDatum to the trace as the SDK does; the count itself is produced by production recording (ClientSideRequestStatisticsTraceDatum.cs:295-303), not hand-injected. 404/0 = 0 is discriminating because production explicitly excludes NotFound/Unknown. Acceptable as the proposed setup was a mock Direct transport.",
       "rank_in_class": null,
       "branch_evidence": {
         "repository": "Azure/azure-cosmos-dotnet-v3",
         "branch": "kushagrathapar-unit-options-diagnostics",
-        "commit": "ce136756a075741187c796277f77a77504462c7b",
+        "commit": "c977b3279535c823bcf478cb0e0939422832d6e7",
         "merged": false,
         "coverage": "full",
-        "run_evidence": "E1-limited local receipts inspected in session 5e076ebe files/validation: options-diagnostics-ga.trx (GA Debug, 221 passed) and options-diagnostics-preview.trx (preview Release, 225 passed), net6.0 on an isolated .NET 6.0.428 host, plus per-batch mutation logs. These were produced 16:08-16:09 from a working tree before commit ce136756 (16:16:08). ce136756 differs from b60d1fb6 only in OptionsGapTests.cs:208-234 (G-OPTIONS-009-03), so for the other tests the receipts bind by test name and unchanged content, not by a recorded sdkRevision. Mutation runs were batched. Branch base is upstream main 04e7bfa, not the map pin. No CI receipt.",
-        "reported_by": "SDK unit-test session 5e076ebe (options-diagnostics-gap-report.md), relayed by coordinator; exact branch assertions independently verified by this map at ce136756",
+        "run_evidence": "E1 head-bound local receipts inspected in session 5e076ebe files/validation/c977b3279535c823bcf478cb0e0939422832d6e7/: every log records head=c977b3279535c823bcf478cb0e0939422832d6e7 and runtime Microsoft.NETCore.App 6.0.36 (net6.0); ga-cohort.trx GA Debug 225/225 (SHA256 df0fcd26edc6423a469595440c2df3d6f4c325a67e2cf91f4f05e8b28af12dfd) and preview-cohort.trx preview Release 229/229 (SHA256 5eae5a0328dfb0c77ee8cb872b188725dcf9f02fb59d4ccc6a47058714c7afa1), with this gap's test Passed in both; post-restore GA Debug targeted 16/16 after mutants. Clean tree is asserted by the runner log ('0 src changes remain' after each mutant), not by a recorded git status. Supersedes the name-bound receipts at ce136756. Branch base is upstream main 04e7bfa (src identical to map pin 417ca338). No CI receipt.",
+        "reported_by": "SDK unit-test session 5e076ebe (options-diagnostics-gap-report.md), relayed by coordinator; exact branch assertions independently verified by this map at ce136756 and re-verified at c977b327",
         "tests": [
           {
             "test_id": "Microsoft.Azure.Cosmos.Tests::Microsoft.Azure.Cosmos.Tests.DiagnosticsGapTests.FailedRequestCountMatchesDirectFailures",
             "file": "Microsoft.Azure.Cosmos/tests/Microsoft.Azure.Cosmos.Tests/DiagnosticsGapTests.cs",
-            "line": 205,
-            "end_line": 280,
+            "line": 248,
+            "end_line": 323,
             "kind": "unit",
             "categories": [],
             "evidence_level": "V2",
             "assertion_lines": [
-              263,
-              264,
-              265,
-              278,
-              279
+              306,
+              307,
+              308,
+              321,
+              322
             ],
             "assertion_summary": "Real StoreClient (mocked address resolver, config reader, TransportClient) with Tcp: transport throws GoneException twice then returns 201 for a Create; asserts response Created, 3 transport calls, CosmosTraceDiagnostics(trace).GetFailedRequestCount() == 2. Separate Read whose transport throws NotFoundException: ThrowsExceptionAsync<NotFoundException> and failure count == 0 on its own trace."
           }
@@ -12340,16 +12346,16 @@
       "concept_refs": [
         "cosmosdb-design-docs:src/content/docs/11-request-units-throttling.mdx#diagnose-demand-allocation-and-outcomes-separately"
       ],
-      "notes": "Also observed: the warning trace in Extensions.cs logs the header after it was overwritten, so both logged values are equal (logging defect, low impact). CosmosDatabaseTests.CreateIfNotExists is V2 on B-DIAG-006 for CreateDatabaseIfNotExists summation but only I1 here: no existing test makes tracker total exceed the header, which is the only case that distinguishes the floor. A Direct emulator/inmemory test cannot force that state, hence unit. Closed on unmerged branch kushagrathapar-unit-options-diagnostics @ ce136756 after assertion-level verification.",
+      "notes": "Also observed: the warning trace in Extensions.cs logs the header after it was overwritten, so both logged values are equal (logging defect, low impact). CosmosDatabaseTests.CreateIfNotExists is V2 on B-DIAG-006 for CreateDatabaseIfNotExists summation but only I1 here: no existing test makes tracker total exceed the header, which is the only case that distinguishes the floor. A Direct emulator/inmemory test cannot force that state, hence unit. Closed on unmerged branch kushagrathapar-unit-options-diagnostics @ ce136756 after assertion-level verification; re-verified at c977b327.",
       "rank_in_class": null,
       "branch_evidence": {
         "repository": "Azure/azure-cosmos-dotnet-v3",
         "branch": "kushagrathapar-unit-options-diagnostics",
-        "commit": "ce136756a075741187c796277f77a77504462c7b",
+        "commit": "c977b3279535c823bcf478cb0e0939422832d6e7",
         "merged": false,
         "coverage": "full",
-        "run_evidence": "E1-limited local receipts inspected in session 5e076ebe files/validation: options-diagnostics-ga.trx (GA Debug, 221 passed) and options-diagnostics-preview.trx (preview Release, 225 passed), net6.0 on an isolated .NET 6.0.428 host, plus per-batch mutation logs. These were produced 16:08-16:09 from a working tree before commit ce136756 (16:16:08). ce136756 differs from b60d1fb6 only in OptionsGapTests.cs:208-234 (G-OPTIONS-009-03), so for the other tests the receipts bind by test name and unchanged content, not by a recorded sdkRevision. Mutation runs were batched. Branch base is upstream main 04e7bfa, not the map pin. No CI receipt.",
-        "reported_by": "SDK unit-test session 5e076ebe (options-diagnostics-gap-report.md), relayed by coordinator; exact branch assertions independently verified by this map at ce136756",
+        "run_evidence": "E1 head-bound local receipts inspected in session 5e076ebe files/validation/c977b3279535c823bcf478cb0e0939422832d6e7/: every log records head=c977b3279535c823bcf478cb0e0939422832d6e7 and runtime Microsoft.NETCore.App 6.0.36 (net6.0); ga-cohort.trx GA Debug 225/225 (SHA256 df0fcd26edc6423a469595440c2df3d6f4c325a67e2cf91f4f05e8b28af12dfd) and preview-cohort.trx preview Release 229/229 (SHA256 5eae5a0328dfb0c77ee8cb872b188725dcf9f02fb59d4ccc6a47058714c7afa1), with this gap's test Passed in both; post-restore GA Debug targeted 16/16 after mutants. Clean tree is asserted by the runner log ('0 src changes remain' after each mutant), not by a recorded git status. Supersedes the name-bound receipts at ce136756. Branch base is upstream main 04e7bfa (src identical to map pin 417ca338). No CI receipt.",
+        "reported_by": "SDK unit-test session 5e076ebe (options-diagnostics-gap-report.md), relayed by coordinator; exact branch assertions independently verified by this map at ce136756 and re-verified at c977b327",
         "tests": [
           {
             "test_id": "Microsoft.Azure.Cosmos.Tests::Microsoft.Azure.Cosmos.Tests.DiagnosticsGapTests.ToCosmosResponseMessageFloorsRequestChargeToTrackerTotal",
@@ -12467,31 +12473,31 @@
       },
       "risk_score": 4,
       "concept_refs": [],
-      "notes": "GA default DisableDistributedTracing=true vs PREVIEW false (preprocessor-guarded); the test must pin the option explicitly and run in both pr.unit and pr.preview.unit. Closed on unmerged branch kushagrathapar-unit-options-diagnostics @ ce136756 after assertion-level verification.",
+      "notes": "GA default DisableDistributedTracing=true vs PREVIEW false (preprocessor-guarded); the test must pin the option explicitly and run in both pr.unit and pr.preview.unit. Closed on unmerged branch kushagrathapar-unit-options-diagnostics @ ce136756 after assertion-level verification; re-verified at c977b327.",
       "rank_in_class": null,
       "branch_evidence": {
         "repository": "Azure/azure-cosmos-dotnet-v3",
         "branch": "kushagrathapar-unit-options-diagnostics",
-        "commit": "ce136756a075741187c796277f77a77504462c7b",
+        "commit": "c977b3279535c823bcf478cb0e0939422832d6e7",
         "merged": false,
         "coverage": "full",
-        "run_evidence": "E1-limited local receipts inspected in session 5e076ebe files/validation: options-diagnostics-ga.trx (GA Debug, 221 passed) and options-diagnostics-preview.trx (preview Release, 225 passed), net6.0 on an isolated .NET 6.0.428 host, plus per-batch mutation logs. These were produced 16:08-16:09 from a working tree before commit ce136756 (16:16:08). ce136756 differs from b60d1fb6 only in OptionsGapTests.cs:208-234 (G-OPTIONS-009-03), so for the other tests the receipts bind by test name and unchanged content, not by a recorded sdkRevision. Mutation runs were batched. Branch base is upstream main 04e7bfa, not the map pin. No CI receipt. The single mutant failed only the enabled rows; a negative control for the disabled rows was not demonstrated.",
-        "reported_by": "SDK unit-test session 5e076ebe (options-diagnostics-gap-report.md), relayed by coordinator; exact branch assertions independently verified by this map at ce136756",
+        "run_evidence": "E1 head-bound local receipts inspected in session 5e076ebe files/validation/c977b3279535c823bcf478cb0e0939422832d6e7/: every log records head=c977b3279535c823bcf478cb0e0939422832d6e7 and runtime Microsoft.NETCore.App 6.0.36 (net6.0); ga-cohort.trx GA Debug 225/225 (SHA256 df0fcd26edc6423a469595440c2df3d6f4c325a67e2cf91f4f05e8b28af12dfd) and preview-cohort.trx preview Release 229/229 (SHA256 5eae5a0328dfb0c77ee8cb872b188725dcf9f02fb59d4ccc6a47058714c7afa1), with this gap's test Passed in both; post-restore GA Debug targeted 16/16 after mutants. Clean tree is asserted by the runner log ('0 src changes remain' after each mutant), not by a recorded git status. Supersedes the name-bound receipts at ce136756. Branch base is upstream main 04e7bfa (src identical to map pin 417ca338). No CI receipt. Negative controls at c977b327 (separate per-mutant TRX): factory-ignores-flag (OpenTelemetryRecorderFactory gate -> ClientOptions not null) fails the two disabled+metrics-enabled rows (SHA256 97b94009534ed75e3400418aaad3f2e75b0893a23b1b5eaf16ac8b31bfc6a74a); flag-ignored-everywhere (also ClientContextCore.ShouldRecordTelemetry -> true) fails all four disabled rows (SHA256 7a3d7b5ea2563e277e2fc4de8d14c3518d4bcc9c901ed12e19fcea4c87c6b9da). This closes the earlier missing disabled-row negative control. Boundary: with metrics off, the factory-only mutant does not fail because ShouldRecordTelemetry already short-circuits; the gate is witnessed at two layers but enabled-side coverage is metrics-off only.",
+        "reported_by": "SDK unit-test session 5e076ebe (options-diagnostics-gap-report.md), relayed by coordinator; exact branch assertions independently verified by this map at ce136756 and re-verified at c977b327",
         "tests": [
           {
             "test_id": "Microsoft.Azure.Cosmos.Tests::Microsoft.Azure.Cosmos.Tests.DiagnosticsGapTests.OperationActivityGatedByDisableDistributedTracing",
             "file": "Microsoft.Azure.Cosmos/tests/Microsoft.Azure.Cosmos.Tests/DiagnosticsGapTests.cs",
-            "line": 95,
-            "end_line": 127,
+            "line": 136,
+            "end_line": 170,
             "kind": "unit",
             "categories": [],
             "evidence_level": "V2",
             "assertion_lines": [
-              121,
-              124,
-              125
+              164,
+              167,
+              168
             ],
-            "assertion_summary": "Rows (disabled true/false) x (Gateway/Direct), DisableDistributedTracing set explicitly; ActivityListener on 'Azure.Cosmos.Operation'; one ReadItemAsync: disabled -> 0 activities; enabled -> exactly 1, Kind Internal (Gateway) / Client (Direct), DisplayName 'read_item container'. TestInitialize sets AppContext switch Azure.Experimental.EnableActivitySource=true."
+            "assertion_summary": "Six rows: (disabled true) x (Gateway, Direct) x (IsClientMetricsEnabled false, true), and (disabled false) x (Gateway, Direct) with metrics off; DisableDistributedTracing and IsClientMetricsEnabled set explicitly; ActivityListener on 'Azure.Cosmos.Operation'; one ReadItemAsync: disabled -> 0 activities; enabled -> exactly 1, Kind Internal (Gateway) / Client (Direct), DisplayName 'read_item container'. TestInitialize sets AppContext switch Azure.Experimental.EnableActivitySource=true."
           }
         ]
       }
@@ -12535,29 +12541,29 @@
       },
       "risk_score": 2,
       "concept_refs": [],
-      "notes": "Existing assertions are in helpers (TracesStabilityFactoryTests.cs:130-223), so current tests are I1. Closed on unmerged branch kushagrathapar-unit-options-diagnostics @ ce136756 after assertion-level verification.",
+      "notes": "Existing assertions are in helpers (TracesStabilityFactoryTests.cs:130-223), so current tests are I1. Closed on unmerged branch kushagrathapar-unit-options-diagnostics @ ce136756 after assertion-level verification; re-verified at c977b327.",
       "rank_in_class": null,
       "branch_evidence": {
         "repository": "Azure/azure-cosmos-dotnet-v3",
         "branch": "kushagrathapar-unit-options-diagnostics",
-        "commit": "ce136756a075741187c796277f77a77504462c7b",
+        "commit": "c977b3279535c823bcf478cb0e0939422832d6e7",
         "merged": false,
         "coverage": "full",
-        "run_evidence": "E1-limited local receipts inspected in session 5e076ebe files/validation: options-diagnostics-ga.trx (GA Debug, 221 passed) and options-diagnostics-preview.trx (preview Release, 225 passed), net6.0 on an isolated .NET 6.0.428 host, plus per-batch mutation logs. These were produced 16:08-16:09 from a working tree before commit ce136756 (16:16:08). ce136756 differs from b60d1fb6 only in OptionsGapTests.cs:208-234 (G-OPTIONS-009-03), so for the other tests the receipts bind by test name and unchanged content, not by a recorded sdkRevision. Mutation runs were batched. Branch base is upstream main 04e7bfa, not the map pin. No CI receipt.",
-        "reported_by": "SDK unit-test session 5e076ebe (options-diagnostics-gap-report.md), relayed by coordinator; exact branch assertions independently verified by this map at ce136756",
+        "run_evidence": "E1 head-bound local receipts inspected in session 5e076ebe files/validation/c977b3279535c823bcf478cb0e0939422832d6e7/: every log records head=c977b3279535c823bcf478cb0e0939422832d6e7 and runtime Microsoft.NETCore.App 6.0.36 (net6.0); ga-cohort.trx GA Debug 225/225 (SHA256 df0fcd26edc6423a469595440c2df3d6f4c325a67e2cf91f4f05e8b28af12dfd) and preview-cohort.trx preview Release 229/229 (SHA256 5eae5a0328dfb0c77ee8cb872b188725dcf9f02fb59d4ccc6a47058714c7afa1), with this gap's test Passed in both; post-restore GA Debug targeted 16/16 after mutants. Clean tree is asserted by the runner log ('0 src changes remain' after each mutant), not by a recorded git status. Supersedes the name-bound receipts at ce136756. Branch base is upstream main 04e7bfa (src identical to map pin 417ca338). No CI receipt.",
+        "reported_by": "SDK unit-test session 5e076ebe (options-diagnostics-gap-report.md), relayed by coordinator; exact branch assertions independently verified by this map at ce136756 and re-verified at c977b327",
         "tests": [
           {
             "test_id": "Microsoft.Azure.Cosmos.Tests::Microsoft.Azure.Cosmos.Tests.DiagnosticsGapTests.UnknownStabilityModeFallsBackToDatabaseAttributes",
             "file": "Microsoft.Azure.Cosmos/tests/Microsoft.Azure.Cosmos.Tests/DiagnosticsGapTests.cs",
-            "line": 129,
-            "end_line": 159,
+            "line": 172,
+            "end_line": 202,
             "kind": "unit",
             "categories": [],
             "evidence_level": "V2",
             "assertion_lines": [
-              150,
-              151,
-              152
+              193,
+              194,
+              195
             ],
             "assertion_summary": "OTEL_SEMCONV_STABILITY_OPT_IN='bogus' + TracesStabilityFactory.RefreshStabilityMode(); real client ReadItemAsync with tracing enabled; exactly 1 stopped activity with tag db.namespace == 'database' and no 'db.name' tag. Env and mode restored in finally. Tag-count equality vs 'database' mode (proposed only) not asserted."
           }
@@ -12691,28 +12697,28 @@
       },
       "risk_score": 3,
       "concept_refs": [],
-      "notes": "Closed on unmerged branch kushagrathapar-unit-options-diagnostics @ ce136756 after assertion-level verification.",
+      "notes": "Closed on unmerged branch kushagrathapar-unit-options-diagnostics @ ce136756 after assertion-level verification; re-verified at c977b327.",
       "rank_in_class": null,
       "branch_evidence": {
         "repository": "Azure/azure-cosmos-dotnet-v3",
         "branch": "kushagrathapar-unit-options-diagnostics",
-        "commit": "ce136756a075741187c796277f77a77504462c7b",
+        "commit": "c977b3279535c823bcf478cb0e0939422832d6e7",
         "merged": false,
         "coverage": "full",
-        "run_evidence": "E1-limited local receipts inspected in session 5e076ebe files/validation: options-diagnostics-ga.trx (GA Debug, 221 passed) and options-diagnostics-preview.trx (preview Release, 225 passed), net6.0 on an isolated .NET 6.0.428 host, plus per-batch mutation logs. These were produced 16:08-16:09 from a working tree before commit ce136756 (16:16:08). ce136756 differs from b60d1fb6 only in OptionsGapTests.cs:208-234 (G-OPTIONS-009-03), so for the other tests the receipts bind by test name and unchanged content, not by a recorded sdkRevision. Mutation runs were batched. Branch base is upstream main 04e7bfa, not the map pin. No CI receipt.",
-        "reported_by": "SDK unit-test session 5e076ebe (options-diagnostics-gap-report.md), relayed by coordinator; exact branch assertions independently verified by this map at ce136756",
+        "run_evidence": "E1 head-bound local receipts inspected in session 5e076ebe files/validation/c977b3279535c823bcf478cb0e0939422832d6e7/: every log records head=c977b3279535c823bcf478cb0e0939422832d6e7 and runtime Microsoft.NETCore.App 6.0.36 (net6.0); ga-cohort.trx GA Debug 225/225 (SHA256 df0fcd26edc6423a469595440c2df3d6f4c325a67e2cf91f4f05e8b28af12dfd) and preview-cohort.trx preview Release 229/229 (SHA256 5eae5a0328dfb0c77ee8cb872b188725dcf9f02fb59d4ccc6a47058714c7afa1), with this gap's test Passed in both; post-restore GA Debug targeted 16/16 after mutants. Clean tree is asserted by the runner log ('0 src changes remain' after each mutant), not by a recorded git status. Supersedes the name-bound receipts at ce136756. Branch base is upstream main 04e7bfa (src identical to map pin 417ca338). No CI receipt.",
+        "reported_by": "SDK unit-test session 5e076ebe (options-diagnostics-gap-report.md), relayed by coordinator; exact branch assertions independently verified by this map at ce136756 and re-verified at c977b327",
         "tests": [
           {
             "test_id": "Microsoft.Azure.Cosmos.Tests::Microsoft.Azure.Cosmos.Tests.DiagnosticsGapTests.RecordDiagnosticsSelectsEventByStatusAndThresholds",
             "file": "Microsoft.Azure.Cosmos/tests/Microsoft.Azure.Cosmos.Tests/DiagnosticsGapTests.cs",
-            "line": 161,
-            "end_line": 188,
+            "line": 204,
+            "end_line": 231,
             "kind": "unit",
             "categories": [],
             "evidence_level": "V2",
             "assertion_lines": [
-              183,
-              186
+              226,
+              229
             ],
             "assertion_summary": "EventListener (Verbose) on CosmosDbEventSource; RecordDiagnosticsForRequests with RequestChargeThreshold 10 and latency thresholds 1 day: 503/RU1 -> 1 event, EventId 3; 200/RU50 -> 1 event, EventId 2; 200/RU1 -> 0 events."
           }
@@ -12860,30 +12866,30 @@
       },
       "risk_score": 4,
       "concept_refs": [],
-      "notes": "Security-relevant (credential leak into ETW traces); existing coverage of the helper reduces likelihood. Closed on unmerged branch kushagrathapar-unit-options-diagnostics @ ce136756 after assertion-level verification.",
+      "notes": "Security-relevant (credential leak into ETW traces); existing coverage of the helper reduces likelihood. Closed on unmerged branch kushagrathapar-unit-options-diagnostics @ ce136756 after assertion-level verification; re-verified at c977b327.",
       "rank_in_class": null,
       "branch_evidence": {
         "repository": "Azure/azure-cosmos-dotnet-v3",
         "branch": "kushagrathapar-unit-options-diagnostics",
-        "commit": "ce136756a075741187c796277f77a77504462c7b",
+        "commit": "c977b3279535c823bcf478cb0e0939422832d6e7",
         "merged": false,
         "coverage": "full",
-        "run_evidence": "E1-limited local receipts inspected in session 5e076ebe files/validation: options-diagnostics-ga.trx (GA Debug, 221 passed) and options-diagnostics-preview.trx (preview Release, 225 passed), net6.0 on an isolated .NET 6.0.428 host, plus per-batch mutation logs. These were produced 16:08-16:09 from a working tree before commit ce136756 (16:16:08). ce136756 differs from b60d1fb6 only in OptionsGapTests.cs:208-234 (G-OPTIONS-009-03), so for the other tests the receipts bind by test name and unchanged content, not by a recorded sdkRevision. Mutation runs were batched. Branch base is upstream main 04e7bfa, not the map pin. No CI receipt.",
-        "reported_by": "SDK unit-test session 5e076ebe (options-diagnostics-gap-report.md), relayed by coordinator; exact branch assertions independently verified by this map at ce136756",
+        "run_evidence": "E1 head-bound local receipts inspected in session 5e076ebe files/validation/c977b3279535c823bcf478cb0e0939422832d6e7/: every log records head=c977b3279535c823bcf478cb0e0939422832d6e7 and runtime Microsoft.NETCore.App 6.0.36 (net6.0); ga-cohort.trx GA Debug 225/225 (SHA256 df0fcd26edc6423a469595440c2df3d6f4c325a67e2cf91f4f05e8b28af12dfd) and preview-cohort.trx preview Release 229/229 (SHA256 5eae5a0328dfb0c77ee8cb872b188725dcf9f02fb59d4ccc6a47058714c7afa1), with this gap's test Passed in both; post-restore GA Debug targeted 16/16 after mutants. Clean tree is asserted by the runner log ('0 src changes remain' after each mutant), not by a recorded git status. Supersedes the name-bound receipts at ce136756. Branch base is upstream main 04e7bfa (src identical to map pin 417ca338). No CI receipt.",
+        "reported_by": "SDK unit-test session 5e076ebe (options-diagnostics-gap-report.md), relayed by coordinator; exact branch assertions independently verified by this map at ce136756 and re-verified at c977b327",
         "tests": [
           {
             "test_id": "Microsoft.Azure.Cosmos.Tests::Microsoft.Azure.Cosmos.Tests.DiagnosticsGapTests.EmittedRequestEventRedactsAuthorization",
             "file": "Microsoft.Azure.Cosmos/tests/Microsoft.Azure.Cosmos.Tests/DiagnosticsGapTests.cs",
-            "line": 190,
-            "end_line": 203,
+            "line": 233,
+            "end_line": 246,
             "kind": "unit",
             "categories": [],
             "evidence_level": "V2",
             "assertion_lines": [
-              198,
-              199,
-              201,
-              202
+              241,
+              242,
+              244,
+              245
             ],
             "assertion_summary": "EventListener on 'DocumentDBClient'; DocumentClientEventSource.Instance.Request(...) with HttpRequestHeaders containing Authorization 'secret-token': exactly 1 event, EventId 1; joined payload contains 'REDACTED' and does not contain 'secret-token'."
           }
